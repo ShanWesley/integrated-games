@@ -405,7 +405,7 @@ h2 {
     var pageW = document.documentElement.clientWidth, pageH = window.innerHeight, shape = cur.game.width / cur.game.height;
     var topOfGame = canvas.getBoundingClientRect().top + window.scrollY;
     var roomW = Math.min(pageW - 40, 1500), roomH = Math.max(240, pageH - topOfGame - 92);
-    var fit = Math.max(Math.min(280, roomW), Math.min(roomW, roomH * shape));
+    var fit = Math.max(Math.min(400, roomW), Math.min(roomW, roomH * shape));   // never smaller than the old fixed size, even in a short window
     mainEl.style.maxWidth = Math.max(440, Math.round(fit) + 40) + "px";
     canvas.style.width = Math.round(fit) + "px";
     var w = canvas.clientWidth || cur.game.width;

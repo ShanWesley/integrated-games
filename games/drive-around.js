@@ -58,7 +58,7 @@
     id: "drive-around",
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the left lane turns left and the right lane turns right. One crash or one traffic violation ends the drive: a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Settings also has traffic, gravity, sound and a guide to the lights. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    how: "The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the left lane turns left and the right lane turns right. One crash or one traffic violation ends the drive: a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Settings also has traffic, gravity, sound and a guide to the lights. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
     height: 470,
     ownScene: true,                                       // it draws a whole world itself, so the page's moving backdrop rests while you drive
@@ -69,7 +69,12 @@
     },
 
     create: function (api) {
-      var W = 320, H = 470, VIEW_H = 290;                   // the road picture is the top part; the dashboard is below
+      // The shape follows the window. In a tall window (a phone) the game is 320 wide. In a wide
+      // one (a laptop) it is 600 wide, so the road picture fills the screen and shows much more to
+      // each side. The dashboard and the writing stay DW wide, in the middle (OX is where they start).
+      var wideWindow = window.innerWidth >= 820 && window.innerWidth > window.innerHeight * 1.15;
+      var DW = 320, W = wideWindow ? 600 : 320, OX = (W - DW) / 2, H = 470, VIEW_H = 290;   // the road picture is the top part; the dashboard is below
+      this.width = W;
       var n = api.level;                                    // 0 for level 1, with no top level
       // ---- The road, in metres
       var CAM_BACK = 9, CAM_H = 5, FOCAL = 190, HORIZON = 108;   // the camera sits 9 m behind and 5 m above the car
@@ -105,6 +110,7 @@
         aimV: 0,                                            // the speed the car is aiming for right now
         rpm: 800,                                           // engine speed, for the sound and the rev counter
         takeOver: false,                                    // the red "take over immediately" alert is showing
+        zeb: {}, zebNow: [], zebTold: "",                    // the people on each zebra crossing, the crossings near you, and the one you were last warned about
         redWait: -1,                                        // the junction whose red light you are stopped at, for the green light chime
         confirm: -1, lineShow: "", lineK: -1,                // the junction you told it to go through, and the stop line's colour
         turning: null, pendingTurn: null, pan: 0, turns: 0, told: -1, warned: -1, page: "settings",   // turning: the corner you are driving round. pan: how far the view has swung
@@ -157,7 +163,7 @@
       // itself. When you are steering, the road ahead stays straight until you actually turn.
       function turnDirAt(k) {
         if (g.turning && g.turning.k === k) return g.turning.dir;
-        return selfDriving() && g.acc && g.centring && g.s < junctionAt(k) - TURN_LEAD ? nearestLane() - 1 : 0;
+        return selfDriving() && g.acc && g.centring && g.s < junctionAt(k) - TURN_LEAD ? turnOf(k, nearestLane()) : 0;
       }
       function turnKappa(s) {
         var k = Math.max(0, Math.round((s - J_FIRST) / J_EVERY));
@@ -252,9 +258,42 @@
       // lane turns left on a green arrow, the middle lane goes straight on, and the right lane
       // turns right. At an ordinary junction one light covers all three lanes.
       function junctionAt(k) { return J_FIRST + k * J_EVERY + (hash(k) - 0.5) * 120; }
+      // No two junctions are alike. Each one is made up from these parts, picked by its number
+      // and the level, so the same level always has the same junctions:
+      //   cross:  the side road is two-way, or one-way to the right ("east") or to the left ("west")
+      //   half:   how wide the side road is (it has more lanes at some junctions than others)
+      //   left, right: at a major junction, whether there is a turn-only lane on that side. You
+      //           cannot turn the wrong way into a one-way street, so that side has no turn lane.
+      //   lights: "arrows" has a light for each lane, with its own green arrow for turning left.
+      //           "shared" has one light for all lanes: turning left on green, you give way to
+      //           the traffic coming towards you.
+      //   zebra:  a zebra crossing in front of your stop line.
+      var jnCache = {};
+      function jn(k) {
+        if (jnCache[k]) return jnCache[k];
+        var major = k % 2 === 1, r1 = hash(k * 5.7 + n * 1.3 + 2), r2 = hash(k * 9.1 + n * 2.9 + 5), r3 = hash(k * 3.9 + n * 4.1 + 8), r4 = hash(k * 7.3 + n * 0.7 + 1);
+        var j = { major: major, cross: r1 < 0.22 ? "east" : (r1 < 0.44 ? "west" : "two"), left: false, right: false, lights: "shared" };
+        if (major) {
+          j.half = r2 < 0.4 ? 14 : 11; j.back = j.half + 2;
+          j.left = j.cross !== "east"; j.right = j.cross !== "west";
+          if (j.cross === "two" && r3 < 0.5) { if (r3 < 0.25) j.right = false; else j.left = false; }
+          j.lights = r4 < 0.45 ? "shared" : "arrows";
+        } else { j.half = j.cross === "two" ? (r2 < 0.4 ? 9 : 7) : 5.5; j.back = j.half + 1; }
+        j.zebra = hash(k * 2.3 + n * 3.7 + 4) < 0.4;
+        if (j.zebra) j.back += 5;                             // the stop line sits before the crossing
+        return (jnCache[k] = j);
+      }
       function isMajor(k) { return k % 2 === 1; }
-      function halfOf(k) { return isMajor(k) ? 11 : J_HALF; }
-      function stopBack(k) { return isMajor(k) ? 13 : STOP_BACK; }
+      function halfOf(k) { return jn(k).half; }
+      function stopBack(k) { return jn(k).back; }
+      // Which way a lane takes you at junction k: -1 turn left, 0 straight on, 1 turn right.
+      function turnOf(k, lane) { var j = jn(k); return lane === 0 && j.left ? -1 : (lane === 2 && j.right ? 1 : 0); }
+      // Is it safe to turn left across the oncoming lanes at junction k? Not while a car is coming.
+      function leftClear(k) {
+        var J = junctionAt(k);
+        for (var i = 0; i < g.onc.length; i++) { var c = g.onc[i]; if (c.v > 0.8 && c.s > J - 8 && c.s < J + 16 + c.v * 4) return false; }
+        return true;
+      }
       // A major junction's cycle, in seconds: straight and right go (8), amber (2.5),
       // then the left arrow goes (5), amber (2), then everyone waits for the side road (6).
       var M_CYCLE = 23.5;
@@ -264,13 +303,21 @@
           return at < GREEN ? "green" : (at < GREEN + AMBER ? "amber" : "red");
         }
         var m = (g.t + hash(k + 7) * M_CYCLE) % M_CYCLE;
-        if (lane === 0) return m < 10.5 ? "red" : (m < 15.5 ? "green" : (m < 17.5 ? "amber" : "red"));
+        if (jn(k).lights === "shared") return m < 10 ? "green" : (m < 12.5 ? "amber" : "red");   // one light for every lane
+        if (lane === 0 && jn(k).left) return m < 10.5 ? "red" : (m < 15.5 ? "green" : (m < 17.5 ? "amber" : "red"));
         return m < 8 ? "green" : (m < 10.5 ? "amber" : "red");
       }
       function nextLight(s, lane) {                         // the next stop line at or ahead of this point, and the light for that lane
         var k = Math.max(0, Math.floor((s - J_FIRST) / J_EVERY) - 1);
         while (junctionAt(k) - stopBack(k) < s) k++;
         return { k: k, major: isMajor(k), stop: junctionAt(k) - stopBack(k), state: lightState(k, lane === undefined ? 1 : lane) };
+      }
+      // The light the oncoming cars see. At a shared light theirs turns red a little before yours,
+      // which leaves a gap at the end of your green for turning left.
+      function lightForOncoming(k) {
+        if (!isMajor(k) || jn(k).lights !== "shared") return lightState(k, 1);
+        var m = (g.t + hash(k + 7) * M_CYCLE) % M_CYCLE;
+        return m < 5.5 ? "green" : (m < 7.5 ? "amber" : "red");
       }
       function inJunction(s) {
         var k = Math.max(0, Math.round((s - J_FIRST) / J_EVERY));
@@ -285,9 +332,12 @@
       // The route: which way to go at each major junction. -1 left, 0 straight on, 1 right.
       // The first one of every level is always a turn, so every level asks you to turn at least once.
       function wantedAt(k) {
-        if (k === 1) return hash(n * 7 + 1) < 0.5 ? -1 : 1;
+        var j = jn(k), ways = [];                           // only the turns this junction offers
+        if (j.left) ways.push(-1);
+        if (j.right) ways.push(1);
+        if (k === 1) return ways[Math.floor(hash(n * 7 + 1) * ways.length)];
         var h = hash(k * 3.3 + n);
-        return h < 0.35 ? -1 : (h < 0.7 ? 1 : 0);
+        return h < 0.7 ? ways[Math.floor(h / 0.7 * ways.length)] : 0;
       }
       function nextMajor(s) {
         var k = nextLight(s).k;
@@ -355,9 +405,9 @@
       }
       function oncomingLight(c) {                           // the stop line this car reaches next (it is on the far side of the junction)
         var k = Math.max(0, Math.floor((c.s - J_FIRST) / J_EVERY) + 1);
-        while (k > 0 && junctionAt(k) + stopBack(k) > c.s - 2.3) k--;
-        if (junctionAt(k) + stopBack(k) > c.s - 2.3) return null;
-        return { k: k, stop: junctionAt(k) + stopBack(k), state: lightState(k, 1) };
+        while (k > 0 && junctionAt(k) + jn(k).half + 2 > c.s - 2.3) k--;
+        if (junctionAt(k) + jn(k).half + 2 > c.s - 2.3) return null;
+        return { k: k, stop: junctionAt(k) + jn(k).half + 2, state: lightForOncoming(k) };
       }
       function stepOncoming(dt) {
         g.onc.forEach(function (c) {
@@ -372,6 +422,8 @@
             if (light.state === "green") c.stopFor = -1;
             else if (light.state === "red" || c.stopFor === light.k || toLine > c.v * AMBER * 0.8) { c.stopFor = light.k; if (toLine < room) { room = toLine; frontV = 0; } }
           }
+          var folk = crossingAhead(c.s - 2.3, "theirs");
+          if (folk !== null && folk < room) { room = Math.max(0, folk); frontV = 0; }
           var closing = Math.max(0, c.v * c.v - frontV * frontV);
           if (room < 5 + c.v * 0.9 + closing / 8) c.v -= clamp(closing / (2 * Math.max(1, room - 3)) + (c.v > frontV ? 1 : 0), 0.5, 9) * dt;
           else c.v += clamp(Math.min(c.base, limitAt(c.s) / KMH) - c.v, -3 * dt, 1.6 * dt);
@@ -398,6 +450,8 @@
           var stopFor = light.state === "red" || (light.state === "amber" && (c.stopFor === light.k || toLine > c.v * AMBER * 0.8));
           if (stopFor) c.stopFor = light.k;
           if (stopFor && toLine < room) { room = toLine; frontV = 0; }
+          var folk = crossingAhead(c.s + 2.3, "ours");       // someone on a zebra crossing ahead: stop for them
+          if (folk !== null && folk < room) { room = Math.max(0, folk); frontV = 0; }
           var closing = Math.max(0, c.v * c.v - frontV * frontV);
           if (room < 5 + c.v * 0.9 + closing / 8) {
             c.v -= clamp(closing / (2 * Math.max(1, room - 3)) + (c.v > frontV ? 1 : 0), 0.5, 9) * dt;   // brake just hard enough
@@ -417,6 +471,68 @@
           }
           if (c.s < g.s - 70 || c.s > g.s + 520) placeCar(c, 300, 430);     // far behind or far ahead: use it again up the road
         });
+      }
+
+      // ---- Zebra crossings and the people on them.
+      // There is one in front of the stop line at some junctions, where people cross while your
+      // light is red, and one part-way along some roads with no light at all, where people cross
+      // whenever they like. Everyone gives way to a person on the crossing: the other traffic,
+      // Self-driving, and you. Driving over it while someone is crossing ends the drive.
+      function zebraList() {
+        var out = [], k0 = Math.max(0, Math.floor((g.s - J_FIRST) / J_EVERY) - 1);
+        for (var k = k0; k < k0 + 4; k++) {
+          if (jn(k).zebra) out.push({ id: "j" + k, s: junctionAt(k) - stopBack(k) + 3, k: k });
+          if (hash(k * 4.9 + n * 1.9 + 3) < 0.45) out.push({ id: "m" + k, s: junctionAt(k) + 170 + hash(k * 8.3 + n) * 80, k: -1 });
+        }
+        return out;
+      }
+      var PED_COLOURS = ["#d9534f", "#3d7dd8", "#f2c230", "#3fae5a", "#8e5bd0", "#ef8a3c"];
+      function stepPeople(dt) {
+        g.zebNow = zebraList();
+        g.zebNow.forEach(function (z) {
+          var st = g.zeb[z.id] || (g.zeb[z.id] = { people: [], next: g.t + 1 + Math.random() * 6, wasRed: false });
+          z.people = st.people;
+          var start = false;
+          if (z.k >= 0) {                                   // at a light: they set off when your light turns red
+            var red = lightState(z.k, 1) === "red" && lightState(z.k, 0) === "red";
+            start = red && !st.wasRed; st.wasRed = red;
+          } else if (g.t >= st.next) {                      // no light: now and then, but never right under your wheels
+            st.next = g.t + 7 + Math.random() * 11;
+            start = z.s - g.s > 45 || z.s < g.s - 6;
+          }
+          if (start) {
+            var count = 1 + rand(2), side = Math.random() < 0.5 ? -1 : 1;
+            for (var i = 0; i < count; i++) {
+              var from = (i ? -side : side) < 0 ? ROAD_HALF + 2.5 + i : ROAD_LEFT - 2.5 - i;
+              st.people.push({ x: from, dir: from > 0 ? -1 : 1, v: 1.6 + Math.random() * 0.5, colour: PED_COLOURS[rand(PED_COLOURS.length)], off: (Math.random() - 0.5) * 1.6 });
+            }
+          }
+          for (var q = st.people.length - 1; q >= 0; q--) {
+            var who = st.people[q]; who.x += who.dir * who.v * dt;
+            if (who.x > ROAD_HALF + 3.5 || who.x < ROAD_LEFT - 3.5) st.people.splice(q, 1);
+          }
+        });
+        for (var id in g.zeb) { var keep = false; g.zebNow.forEach(function (z) { if (z.id === id) keep = true; }); if (!keep) delete g.zeb[id]; }
+      }
+      // Is this person on, or about to step onto, the half of the road used by "ours" (your
+      // direction) or "theirs" (the oncoming cars)?
+      function inTheWay(who, side) {
+        if (side === "ours") return who.x > CENTRE - 1 - (who.dir > 0 ? 2.5 : 0) && who.x < ROAD_HALF + 0.8 + (who.dir < 0 ? 2 : 0);
+        return who.x < CENTRE + 1 + (who.dir < 0 ? 2.5 : 0) && who.x > ROAD_LEFT - 0.8 - (who.dir > 0 ? 2 : 0);
+      }
+      // How far from a car's front to where it must stop for the nearest occupied crossing ahead
+      // of it, or null if none. "near" (optional) only counts people within that many metres of x.
+      function crossingAhead(front, side, x, near) {
+        var best = null;
+        (g.zebNow || []).forEach(function (z) {
+          var d = side === "ours" ? z.s - 2.6 - front : front - (z.s + 2.6);
+          if (d < -1.2 || d > 140 || (best !== null && d >= best)) return;
+          for (var i = 0; i < z.people.length; i++) {
+            var who = z.people[i];
+            if (inTheWay(who, side) && (near === undefined || Math.abs(who.x - x) < near)) { best = d; return; }
+          }
+        });
+        return best;
       }
 
       // ---- Your car
@@ -476,6 +592,8 @@
       // A turn begins: from "start" the road bends that way for a quarter circle, and the route is checked.
       function beginTurn(k, dir, start) {
         g.turning = { k: k, dir: dir, start: start, lane: nearestLane() }; g.turns++;
+        // At a shared light a left turn crosses the oncoming lanes: turning in front of a car is a violation.
+        if (dir < 0 && jn(k).lights === "shared" && !(selfDriving() && g.centring) && !leftClear(k)) { gameOver("You turned left across oncoming traffic"); return; }
         if (g.signal !== dir) {
           if (selfDriving() && g.centring) { g.signal = dir; g.signalT = 0; g.signalTurn = true; }   // Self-driving signals for itself
           else addMinor("turn without a signal");
@@ -561,6 +679,10 @@
                 // Once it has decided to stop for a light it sticks to that until the light is green.
                 if (light.state === "green") g.stopFor = -1;
                 var mustStop = light.state === "red" || (light.state === "amber" && (g.stopFor === light.k || toLine > g.v * AMBER * 0.8));
+                if (selfDriving() && !mustStop && jn(light.k).lights === "shared" && turnOf(light.k, nearestLane()) < 0 && !leftClear(light.k)) {
+                  mustStop = true;                             // green, but cars are coming: wait at the line for a gap
+                  if (g.v < 0.5 && g.noteT <= 0) say("Giving way to oncoming traffic", 1.5);
+                }
                 var proceed = !mustStop;
                 if (!selfDriving()) {
                   // Driving assistance does not go through a green light on its own say-so. It needs you
@@ -576,9 +698,17 @@
                 }
                 if (toLine < 230 && !selfDriving()) { g.lineShow = proceed ? "go" : "stop"; g.lineK = light.k; }   // Self-driving is fully automatic, so it shows no stop or go line
               }
+              // Self-driving gives way at zebra crossings: it stops short of one while anyone is on your half of it.
+              if (selfDriving()) {
+                var people = crossingAhead(g.s + 2.3, "ours");
+                if (people !== null && people < g.v * g.v / (2 * 2.2) + 14 + g.v) {
+                  cruise = Math.min(cruise, people > 1.5 ? -(g.v * g.v) / (2 * (people - 0.8)) : -4);
+                  if (g.v < 0.5 && g.noteT <= 0) say("Waiting for people to cross", 1.5);
+                }
+              }
               // Slow to 24 km/h for a corner: when in a turn lane close to a major junction, and while going round.
               var corner = nextMajor(g.s), toCorner = corner.stop + stopBack(corner.k) - g.s;
-              if ((nearestLane() !== 1 && toCorner < 75) || turnTerm(g.s)) cruise = Math.min(cruise, clamp(0.8 * (24 / KMH - g.v), -3, 1.9));
+              if ((turnOf(corner.k, nearestLane()) && toCorner < 75) || turnTerm(g.s)) cruise = Math.min(cruise, clamp(0.8 * (24 / KMH - g.v), -3, 1.9));
               if (g.navWait && g.v > 5) cruise = Math.min(cruise, g.navNear ? -2.5 : -1);   // navigation is waiting for a gap in the next lane, and slows more as the junction gets close
               cruise = clamp(cruise, -brakes, 1.9);
               if (go && g.redHold) {
@@ -589,6 +719,14 @@
                 a = go ? Math.max(a, cruise) : cruise;        // pressing Go on top of cruise speeds you up for a moment
                 if (!go) g.redTold = false;
               }
+            }
+          }
+          // Emergency braking for a person right in your path on a crossing.
+          if (set.aeb && g.v > 1) {
+            var person = crossingAhead(g.s + 2.3, "ours", g.x, 2.4);
+            if (person !== null && person < g.v * g.v / (2 * 8) + 2 + g.v * 0.25) {
+              a = Math.min(a, -9 * Math.min(1.2, gr + 0.1)); g.aeb = true; g.hazardT = 3;
+              if (g.noteT <= 0 || g.note !== "Emergency braking: pedestrian") say("Emergency braking: pedestrian", 1.2);
             }
           }
           // Emergency braking: about to hit the car in front, so brake as hard as the road allows.
@@ -706,7 +844,7 @@
           var cornering = turnTerm(g.s), steerNow = clamp(hand, -1, 1);
           // Coming up to a corner in a turn lane, steering towards the turn early does no harm: the
           // car keeps its lane until the junction, and then takes the turn because you are steering.
-          var nextCorner = nextMajor(g.s + 2.3), toCornerNow = nextCorner.stop + stopBack(nextCorner.k) - TURN_LEAD - g.s, laneWay = nearestLane() - 1;
+          var nextCorner = nextMajor(g.s + 2.3), toCornerNow = nextCorner.stop + stopBack(nextCorner.k) - TURN_LEAD - g.s, laneWay = turnOf(nextCorner.k, nearestLane());
           if (!g.turning && laneWay !== 0 && toCornerNow > 0 && toCornerNow < 45 && steerNow * laneWay > 0) steerNow = 0;
           if (g.turning) {
             var sinceTurn = g.s - g.turning.start;
@@ -760,7 +898,7 @@
           // It is left on while you wait in a turn lane for a corner, however long the light takes.
           // That covers the whole corner: the approach, the junction itself, and the turn until you are out of it.
           var cornerK = nextMajor(g.s - 40), cornerAt = junctionAt(cornerK.k);
-          var forCorner = g.signalTurn || !!g.pendingTurn || (nearestLane() - 1 === g.signal && g.s > cornerAt - 235 && g.s < cornerAt + 2) ||
+          var forCorner = g.signalTurn || !!g.pendingTurn || (turnOf(cornerK.k, nearestLane()) === g.signal && g.signal && g.s > cornerAt - 235 && g.s < cornerAt + 2) ||
             (g.turning && g.turning.dir === g.signal && g.s - g.turning.start <= TURN_LEN + 6);
           if ((nearestLane() !== g.signalFrom && settled && !forCorner) || (g.signalT > 15 && !forCorner)) { g.signal = 0; g.signalTurn = false; }
         }
@@ -788,10 +926,24 @@
           if (g.s - g.turning.start > TURN_LEN + 6 && past > 0 && past < TURN_LEN + 60 && g.signal === g.turning.dir) { g.signal = 0; g.signalTurn = false; }   // out of the corner: signal off
           if (past > TURN_LEN + 320) g.turning = null;                            // the corner is far behind now
         }
+        // Zebra crossings: a warning in good time, and the rule itself.
+        (g.zebNow || []).forEach(function (z) {
+          var front = g.s + 2.3, busy = false, hit = false;
+          z.people.forEach(function (who) {
+            if (inTheWay(who, "ours") && Math.abs(who.x - g.x) < 5.5) busy = true;
+            if (Math.abs(who.x - g.x) < 1.5) hit = true;
+          });
+          if (busy && !(selfDriving() && g.acc) && g.v > 3 && z.s - front < 70 && z.s - front > 8 && g.zebTold !== z.id) { g.zebTold = z.id; say("Zebra crossing: give way to the people on it", 3); chime("warn"); }
+          var on = front > z.s - 1.5 && g.s - 2.3 < z.s + 1.5;
+          if (on && g.v > 0.8 && !g.over) {
+            if (hit) gameOver("You hit a pedestrian");
+            else if (busy && was + 2.3 <= z.s - 1.5) gameOver("You did not give way at a zebra crossing");
+          }
+        });
         g.pan += turnKappa(g.s) * g.v * dt * 270;              // the far hills swing right across as you turn
         var crossed = g.v > 0 ? majorCrossed(was, g.s) : -1;
         if (crossed >= 0) {
-          var way = nearestLane() - 1;                        // the lane you arrive in: -1 left turn lane, 0 straight on, 1 right turn lane
+          var way = turnOf(crossed, nearestLane());           // the lane you arrive in: -1 left turn lane, 0 straight on, 1 right turn lane
           if (way === 0) routeCheck(crossed, 0);
           else if (selfDriving() && g.centring) beginTurn(crossed, way, junctionAt(crossed) - TURN_LEAD);   // Self-driving takes the corner by itself
           else {
@@ -812,13 +964,15 @@
         }
         // Self-driving works the turn signal itself: on as it comes up to a corner in a turn lane,
         // and off again once it is round (that part is handled where the corner ends).
-        if (selfDriving() && g.acc && g.centring && nearestLane() !== 1 && g.lane === nearestLane()) {
-          var toCornerStart = major.stop + stopBack(major.k) - TURN_LEAD - g.s, turnWay = nearestLane() - 1;
+        if (selfDriving() && g.acc && g.centring && turnOf(major.k, nearestLane()) && g.lane === nearestLane()) {
+          var toCornerStart = major.stop + stopBack(major.k) - TURN_LEAD - g.s, turnWay = turnOf(major.k, nearestLane());
           if (toCornerStart < 70 && toCornerStart > -1 && g.signal !== turnWay) { g.signal = turnWay; g.signalT = 0; g.signalFrom = nearestLane(); g.signalTurn = true; }
         }
         // A warning in good time: in a turn-only lane without Self-driving, you will have to steer.
-        if (!(selfDriving() && g.centring) && g.v > 2 && nearestLane() !== 1 && major.k !== g.warned && major.stop + stopBack(major.k) - TURN_LEAD - g.s < 70) {
-          g.warned = major.k; say("Turn-only lane: steer " + (nearestLane() === 0 ? "left" : "right") + " at the junction", 3.5);
+        if (!(selfDriving() && g.centring) && g.v > 2 && turnOf(major.k, nearestLane()) && major.k !== g.warned && major.stop + stopBack(major.k) - TURN_LEAD - g.s < 70) {
+          var warnWay = turnOf(major.k, nearestLane());
+          g.warned = major.k;
+          say(warnWay < 0 && jn(major.k).lights === "shared" ? "Turn left on green, but give way to oncoming cars" : "Turn-only lane: steer " + (warnWay < 0 ? "left" : "right") + " at the junction", 4);
         }
         if (g.safe > 0) g.safe -= dt;
         else {
@@ -985,6 +1139,20 @@
             block(-95, 95, -half, half, roadA);               // the side road
             block(-95, ROAD_LEFT - 5, -half, -half + 0.2, paint); block(ROAD_HALF + 5, 95, -half, -half + 0.2, paint);
             block(-95, ROAD_LEFT - 5, half - 0.2, half, paint); block(ROAD_HALF + 5, 95, half - 0.2, half, paint);
+            // The side road's own markings show what kind of road it is.
+            var jd = jn(k);
+            [[-95, ROAD_LEFT - 6], [ROAD_HALF + 6, 95]].forEach(function (span) {
+              if (jd.cross === "two") {                        // two-way: a double line down the middle
+                block(span[0], span[1], -0.3, -0.12, paint); block(span[0], span[1], 0.12, 0.3, paint);
+              }
+              var lines = jd.cross === "two" ? (half >= 9 ? [-half / 2, half / 2] : []) : [0];   // dashes between lanes going the same way
+              lines.forEach(function (zz) { for (var dx = span[0]; dx < span[1] - 4; dx += 10) block(dx, dx + 4, zz - 0.08, zz + 0.08, paint); });
+            });
+            if (jd.cross !== "two") {                          // one-way: arrow signs on the far corners
+              var flow = jd.cross === "east" ? 1 : -1;
+              things.push({ at: inFrame(ROAD_HALF + 7, half + 1.6), oneway: flow, th: f.th });
+              things.push({ at: inFrame(ROAD_LEFT - 7, half + 1.6), oneway: flow, th: f.th });
+            }
             // Rounded kerbs: each corner is filled in with tarmac out to a quarter circle, edged with a painted line.
             var R = 5;
             [[ROAD_HALF, 1], [ROAD_LEFT, -1]].forEach(function (side) {
@@ -1010,17 +1178,20 @@
               }
             });
             var states = [lightState(k, 0), lightState(k, 1), lightState(k, 2)];
-            if (major) {
-              things.push({ at: inFrame(0, half + 2), gantry: states, th: f.th });
-              things.push({ at: inFrame(0, -back - 9), arrows: true, th: f.th });
-            } else {
+            var dirs = [turnOf(k, 0), 0, turnOf(k, 2)];
+            if (major) things.push({ at: inFrame(0, -back - 9), arrows: true, dirs: dirs, th: f.th });
+            if (major && jd.lights === "arrows") things.push({ at: inFrame(0, half + 2), gantry: states, dirs: dirs, th: f.th });
+            else {
               things.push({ at: inFrame(CENTRE - 0.07, half + 2), light: states[1], th: f.th });
               things.push({ at: inFrame(ROAD_HALF + 1.2, half + 2), light: states[1], th: f.th });
             }
             if (states[0] === "red" && states[1] === "red") {  // while every lane waits, cars cross on the side road
-              for (var cc = 0; cc < (major ? 3 : 2); cc++) {
-                var across = ((g.t * 11 + cc * 31 + k * 13) % 80) - 40, row = major ? (cc - 1) * 5 : (cc ? 2.5 : -2.5);
-                things.push({ at: inFrame(cc % 2 ? -across : across, row), side: CAR_COLOURS[(k + cc * 3) % CAR_COLOURS.length], th: f.th + (cc % 2 ? -1 : 1) * Math.PI / 2 });
+              for (var cc = 0; cc < (half >= 9 ? 3 : 2); cc++) {
+                // Each crossing car goes the way its side of the road goes: all one way in a one-way street.
+                var heads = jd.cross === "east" ? 1 : (jd.cross === "west" ? -1 : (cc % 2 ? -1 : 1));
+                var across = ((g.t * 11 + cc * 31 + k * 13) % 80) - 40;
+                var row = jd.cross === "two" ? -heads * half * (cc === 2 ? 0.72 : 0.4) : (cc - 0.5) * 3.4;
+                things.push({ at: inFrame(heads * across, row), side: CAR_COLOURS[(k + cc * 3) % CAR_COLOURS.length], th: f.th + heads * Math.PI / 2 });
               }
             }
           })(k, J, half, major, back, poseAt(frameS));
@@ -1028,6 +1199,13 @@
           if (J + back < sEnd - 2) (function (s) { marks.push(function () { strip(s - 0.5, s, ROAD_LEFT + 0.3, CENTRE - 0.4, paint); }); })(J + back);
         }
 
+        // Zebra crossings: stripes right across the road, and whoever is walking on them.
+        (g.zebNow || []).forEach(function (z) {
+          if (z.s < s0 + 3 || z.s > sEnd - 3) return;
+          marks.push(function () { for (var zx = ROAD_LEFT + 0.5; zx < ROAD_HALF - 0.6; zx += 1.25) strip(z.s - 1.5, z.s + 1.5, zx, zx + 0.62, paint); });
+          var facing = poseAt(z.s).th;
+          z.people.forEach(function (who) { things.push({ at: onRoad(z.s + who.off, who.x), person: who, th: facing, step: g.t * 7 + who.off * 9 }); });
+        });
         // 5. Your road and its markings.
         along(ROAD_LEFT, ROAD_HALF, roadA, function () { return true; });
         function isOpen(j) { return open[j]; }
@@ -1115,17 +1293,27 @@
             ctx.fillRect(p.x + (CENTRE - 0.18) * sc, p.y - 6.9 * sc, (ROAD_HALF - CENTRE + 1.1) * sc, 0.25 * sc);
             // Each head has three lamps: red at the top, amber in the middle, green at the bottom.
             // The turn lanes' lamps are arrow-shaped.
-            th.gantry.forEach(function (state, lane) { drawHead(ctx, p.x + LANES[lane] * sc, p.y - 6.0 * sc, sc * 1.6, state, lane - 1); });
+            th.gantry.forEach(function (state, lane) { drawHead(ctx, p.x + LANES[lane] * sc, p.y - 6.0 * sc, sc * 1.6, state, th.dirs[lane]); });
           } else if (th.arrows) {
             if (p.z < 14) return;
             // Lane arrows painted flat on the road: turn left, straight on, turn right.
             ctx.strokeStyle = paint; ctx.fillStyle = paint; ctx.lineWidth = Math.max(1, 0.3 * sc); ctx.lineJoin = "round";
             LANES.forEach(function (lx, lane) {
-              var ax = p.x + lx * sc, u = sc * 0.42, d = lane - 1;       // u squashes "up the road" to look flat
+              var ax = p.x + lx * sc, u = sc * 0.42, d = th.dirs[lane];       // u squashes "up the road" to look flat
               ctx.beginPath(); ctx.moveTo(ax, p.y);
               if (d === 0) { ctx.lineTo(ax, p.y - 4.6 * u); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ax, p.y - 6 * u); ctx.lineTo(ax - 0.6 * sc, p.y - 4.2 * u); ctx.lineTo(ax + 0.6 * sc, p.y - 4.2 * u); ctx.closePath(); ctx.fill(); }
               else { ctx.lineTo(ax, p.y - 4.2 * u); ctx.lineTo(ax + d * 0.7 * sc, p.y - 4.2 * u); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ax + d * 1.35 * sc, p.y - 4.2 * u); ctx.lineTo(ax + d * 0.6 * sc, p.y - 5.5 * u); ctx.lineTo(ax + d * 0.6 * sc, p.y - 2.9 * u); ctx.closePath(); ctx.fill(); }
             });
+          } else if (th.person) {                              // someone on a zebra crossing
+            ctx.fillStyle = th.person.colour; ctx.fillRect(p.x - 0.28 * sc, p.y - 1.5 * sc, 0.56 * sc, 1.5 * sc);
+            ctx.fillStyle = "#e8c9a6"; ctx.beginPath(); ctx.arc(p.x, p.y - 1.8 * sc, 0.26 * sc, 0, Math.PI * 2); ctx.fill();
+          } else if (th.oneway) {                              // a one-way sign: an arrow on a dark board
+            ctx.fillStyle = dark ? "#3a3f48" : "#2a2f38"; ctx.fillRect(p.x - 0.08 * sc, p.y - 3 * sc, 0.16 * sc, 3 * sc);
+            ctx.fillStyle = "#1b4fa0"; ctx.fillRect(p.x - 1.5 * sc, p.y - 4 * sc, 3 * sc, 1 * sc);
+            ctx.fillStyle = "#ffffff"; ctx.beginPath();
+            ctx.moveTo(p.x + th.oneway * 1.2 * sc, p.y - 3.5 * sc); ctx.lineTo(p.x + th.oneway * 0.5 * sc, p.y - 3.85 * sc); ctx.lineTo(p.x + th.oneway * 0.5 * sc, p.y - 3.62 * sc);
+            ctx.lineTo(p.x - th.oneway * 1.1 * sc, p.y - 3.62 * sc); ctx.lineTo(p.x - th.oneway * 1.1 * sc, p.y - 3.38 * sc); ctx.lineTo(p.x + th.oneway * 0.5 * sc, p.y - 3.38 * sc); ctx.lineTo(p.x + th.oneway * 0.5 * sc, p.y - 3.15 * sc);
+            ctx.closePath(); ctx.fill();
           } else if (th.side) {                                // a crossing car, seen from the side
             var w = 4.4 * sc, h = 1.3 * sc;
             ctx.fillStyle = th.side; ctx.fillRect(p.x - w / 2, p.y - h, w, h * 0.9);
@@ -1312,7 +1500,7 @@
       }
       function drawPanel(ctx) {
         var col = api.col, lay = layoutPanel();
-        ctx.globalAlpha = 0.55; ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+        ctx.globalAlpha = 0.55; ctx.fillStyle = "#000000"; ctx.fillRect(-OX, 0, W, H); ctx.globalAlpha = 1;
         ctx.fillStyle = col.paper; ctx.fillRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
         ctx.strokeStyle = col.ink; ctx.lineWidth = 2; ctx.strokeRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
         ctx.fillStyle = col.ink; ctx.textAlign = "left";
@@ -1440,7 +1628,7 @@
       }
       function paintDash(c) {
         var col = api.col;
-        c.fillStyle = col.paper; c.fillRect(0, VIEW_H, W, H - VIEW_H);
+        c.fillStyle = col.paper; c.fillRect(0, VIEW_H, DW, H - VIEW_H);
         button(c, B.laneL, "\u25C0 Steer", held("laneL"));
         if (selfDriving()) button(c, B.centring, g.acc ? "Self-driving ON" : "Self-driving OFF", g.acc && g.centring, "go");
         else button(c, B.centring, g.centring ? "Lane centring ON" : (g.overridden && g.acc ? "Centring OFF: tap to resume" : (g.centringWanted ? "Lane centring READY (needs ACC)" : "Lane centring OFF")), g.centring, "go");
@@ -1468,18 +1656,19 @@
         var scale = ctx.getTransform ? ctx.getTransform().a : 1, key = dashKey(scale);
         if (!dash.cv || dash.key !== key) {
           if (!dash.cv) dash.cv = document.createElement("canvas");
-          dash.cv.width = Math.round(W * scale); dash.cv.height = Math.round((H - VIEW_H) * scale);
+          dash.cv.width = Math.round(DW * scale); dash.cv.height = Math.round((H - VIEW_H) * scale);
           var c = dash.cv.getContext("2d");
           c.setTransform(scale, 0, 0, scale, 0, -VIEW_H * scale);
           paintDash(c);
           dash.key = key;
         }
-        ctx.drawImage(dash.cv, 0, VIEW_H, W, H - VIEW_H);
+        ctx.drawImage(dash.cv, 0, VIEW_H, DW, H - VIEW_H);
       }
       return {
         state: g,
         settings: set,
         layout: B,
+        junction: jn, junctionAt: junctionAt, lightState: lightState, zebras: zebraList, offsetX: OX,   // for looking inside while testing
         panel: layoutPanel,
         goal: GOAL,
         lights: { next: nextLight, state: lightState, at: junctionAt, major: isMajor, stopBack: stopBack },
@@ -1492,6 +1681,7 @@
           if (g.noteT > 0) g.noteT -= dt;
           if (g.done || g.menu || g.over) return;            // the drive waits while Settings is open, and stops for good when it is over
           g.t += dt;
+          stepPeople(dt);
           stepTraffic(dt);
           stepOncoming(dt);
           stepCar(dt);
@@ -1503,19 +1693,21 @@
           drawView(ctx);
           ctx.restore();
           var col = api.col;
+          ctx.fillStyle = col.paper; ctx.fillRect(0, VIEW_H, W, H - VIEW_H);   // the dashboard's background, right across
+          ctx.save(); ctx.translate(OX, 0);                    // everything from here on sits in the middle DW of the picture
           // Trip line across the top of the road picture
           ctx.fillStyle = col.card; ctx.globalAlpha = 0.85; ctx.fillRect(6, 6, 150, 22); ctx.globalAlpha = 1;
           ctx.fillStyle = col.ink; ctx.textAlign = "left";
           ctx.font = "700 12px 'Atkinson Hyperlegible', Arial, sans-serif";
           ctx.fillText((clamp(g.s, 0, g.goal) / 1000).toFixed(2) + " of " + (g.goal / 1000).toFixed(2) + " km", 12, 21);
           // Route line: what to do at the next major junction, and which lane that needs.
-          var nm = nextMajor(g.s + 2.3), toMajor = nm.stop - (g.s + 2.3), rightLane = nearestLane() - 1 === nm.want;
+          var nm = nextMajor(g.s + 2.3), toMajor = nm.stop - (g.s + 2.3), rightLane = turnOf(nm.k, nearestLane()) === nm.want;
           var routeText = toMajor > 400 ? "Route: stay on this road"
             : ["\u2190 Turn left", "\u2191 Straight on", "Turn right \u2192"][nm.want + 1] + " in " + Math.max(0, Math.round(toMajor / 10) * 10) + " m: use the " + ["left", "middle", "right"][nm.want + 1] + " lane";
           ctx.globalAlpha = 0.88; ctx.fillStyle = col.card; ctx.fillRect(6, 31, 308, 21); ctx.globalAlpha = 1;
           ctx.fillStyle = toMajor > 400 ? col.muted : (rightLane ? col.go : col.signal);
           ctx.font = "700 11.5px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "center";
-          ctx.fillText(routeText, W / 2, 45.5, 300); ctx.textAlign = "left"; ctx.fillStyle = col.ink;
+          ctx.fillText(routeText, DW / 2, 45.5, 300); ctx.textAlign = "left"; ctx.fillStyle = col.ink;
           // Lane departure lamp, top right: lit when it is watching, dim when it is not.
           if (set.depart !== "off") {
             var watching = !g.centring && g.v > 50 / KMH;
@@ -1527,24 +1719,24 @@
             ctx.globalAlpha = 1; ctx.textAlign = "left";
           }
           if (g.takeOver && !g.over) {                         // a flashing red bar: the most urgent thing on the screen
-            ctx.globalAlpha = Math.floor(g.t / 0.2) % 2 ? 1 : 0.78; ctx.fillStyle = "#d91e12"; ctx.fillRect(6, 56, W - 12, 40);
+            ctx.globalAlpha = Math.floor(g.t / 0.2) % 2 ? 1 : 0.78; ctx.fillStyle = "#d91e12"; ctx.fillRect(6, 56, DW - 12, 40);
             ctx.globalAlpha = 1; ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
             ctx.font = "700 17px 'Atkinson Hyperlegible', Arial, sans-serif";
-            ctx.fillText("TAKE OVER IMMEDIATELY", W / 2, 74);
+            ctx.fillText("TAKE OVER IMMEDIATELY", DW / 2, 74);
             ctx.font = "700 11.5px 'Atkinson Hyperlegible', Arial, sans-serif";
-            ctx.fillText("Red light ahead: brake now", W / 2, 89);
+            ctx.fillText("Red light ahead: brake now", DW / 2, 89);
             ctx.textAlign = "left";
           } else
-          if (g.done) api.big(ctx, "You have arrived", W / 2, 92);
-          else if (g.noteT > 0) api.plate(ctx, g.note, W / 2, g.waiting && !selfDriving() ? 104 : 74, /Bump|Off the road|red light|Lane departure|Emergency|violation|Wrong way|Solid line|Head-on|Cannot proceed|is red|Turn-only|now to take|Minor/.test(g.note) ? "signal" : "ink");
-          else if (!g.started) api.plate(ctx, selfDriving() ? "Tap Self-driving and let the car drive" : "Tap ACC and let the car drive", W / 2, 74, "ink");
+          if (g.done) api.big(ctx, "You have arrived", DW / 2, 92);
+          else if (g.noteT > 0) api.plate(ctx, g.note, DW / 2, g.waiting && !selfDriving() ? 104 : 74, /Bump|Off the road|red light|Zebra|give way|pedestrian|Lane departure|Emergency|violation|Wrong way|Solid line|Head-on|Cannot proceed|is red|Turn-only|now to take|Minor/.test(g.note) ? "signal" : "ink");
+          else if (!g.started) api.plate(ctx, selfDriving() ? "Tap Self-driving and let the car drive" : "Tap ACC and let the car drive", DW / 2, 74, "ink");
 
           // Traffic light control at work: a banner with a picture of the light, for as long as the
           // car is slowing for it or stopped at it. At a green light that needs your say-so it
           // turns green and asks for Go.
           if (g.waiting && !selfDriving() && !g.over && !g.done && !g.takeOver) {
             var lit = nextLight(g.s + 2.3, nearestLane()).state, askGo = lit === "green" && !selfDriving();
-            var bx = 46, by = 55, bw = W - 92, bh = 32;
+            var bx = 46, by = 55, bw = DW - 92, bh = 32;
             ctx.globalAlpha = 0.94; ctx.fillStyle = col.card; ctx.fillRect(bx, by, bw, bh); ctx.globalAlpha = 1;
             ctx.strokeStyle = askGo ? col.go : "#e2352b"; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
             // the picture: a small traffic light with the lit lamp showing
@@ -1569,16 +1761,18 @@
           ctx.font = "400 9.5px 'Atkinson Hyperlegible', Arial, sans-serif";
           ctx.fillText(Math.round(g.rpm / 100) * 100 + " rpm", 126, 465);   // the rev counter: watch it hold steady as you speed up
           if (g.over) {
-            ctx.globalAlpha = 0.6; ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, W, VIEW_H); ctx.globalAlpha = 1;
-            api.big(ctx, "Game over", W / 2, 118, "signal");
-            api.plate(ctx, g.over, W / 2, 150, "ink");
-            api.plate(ctx, "Tap here to try the level again", W / 2, 192, "ink");
+            ctx.globalAlpha = 0.6; ctx.fillStyle = "#000000"; ctx.fillRect(-OX, 0, W, VIEW_H); ctx.globalAlpha = 1;
+            api.big(ctx, "Game over", DW / 2, 118, "signal");
+            api.plate(ctx, g.over, DW / 2, 150, "ink");
+            api.plate(ctx, "Tap here to try the level again", DW / 2, 192, "ink");
           }
           if (g.menu) drawPanel(ctx);
+          ctx.restore();
         },
 
         down: function (pos, e) {
           startSound();                                      // the first tap is what lets the browser play sound
+          pos = { x: pos.x - OX, y: pos.y };                 // measured from the left of the dashboard
           if (g.menu) { tapPanel(pos); return; }
           if (g.over) { if (Date.now() - g.overAt > 700) api.restart(); return; }   // a short pause, so a held finger does not restart by accident
           var id = e && e.pointerId !== undefined ? e.pointerId : 0, name = hit(pos);

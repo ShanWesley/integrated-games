@@ -135,8 +135,10 @@
         var g = new THREE.Group(), from = cfg.centre - 0.07, to = cfg.roadHalf + 0.8;
         [from, to].forEach(function (x) { var post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 6.9, 6), steel); post.position.set(x, 3.45, 0); g.add(post); });
         g.add(box(to - from, 0.25, 0.25, steel, (from + to) / 2, 6.9, 0));
-        g.userData.heads = cfg.lanes.map(function (lx, lane) {
-          var head = buildHead(lane - 1); head.position.set(lx, 5.6, 0); head.scale.setScalar(1.45); g.add(head); return head;
+        // Over each lane hang three heads, one of each kind (left arrow, round, right arrow). Only the
+        // one that matches what that lane does at this junction is shown.
+        g.userData.heads = cfg.lanes.map(function (lx) {
+          return [-1, 0, 1].map(function (d) { var head = buildHead(d); head.position.set(lx, 5.6, 0); head.scale.setScalar(1.45); g.add(head); return head; });
         });
         return g;
       }
@@ -163,15 +165,44 @@
       function buildArrows() {
         var g = new THREE.Group(), paint = new THREE.MeshBasicMaterial({ color: 0xf2f2ee, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
         g.userData.paint = paint;
-        cfg.lanes.forEach(function (lx, lane) {
-          var d = lane - 1, s = new THREE.Shape();
+        g.userData.marks = [];
+        cfg.lanes.forEach(function (lx, lane) { [-1, 0, 1].forEach(function (d) {
+          var s = new THREE.Shape();
           if (d === 0) { s.moveTo(-0.14, 0); s.lineTo(0.14, 0); s.lineTo(0.14, 2.3); s.lineTo(0.6, 2.3); s.lineTo(0, 3.4); s.lineTo(-0.6, 2.3); s.lineTo(-0.14, 2.3); }
           else { s.moveTo(-0.14, 0); s.lineTo(0.14, 0); s.lineTo(0.14, 2.24); s.lineTo(d * 0.7, 2.24); s.lineTo(d * 0.7, 2.8); s.lineTo(d * 1.5, 2.1); s.lineTo(d * 0.7, 1.4); s.lineTo(d * 0.7, 1.96); s.lineTo(-0.14 * d * d, 1.96); s.lineTo(-0.14, 1.96); }
           s.closePath();
           var m = new THREE.Mesh(new THREE.ShapeGeometry(s), paint); m.rotation.x = -Math.PI / 2; m.position.set(lx, 0, 0); m.renderOrder = 2; g.add(m);
-        });
+          g.userData.marks.push({ mesh: m, lane: lane, d: d });
+        }); });
         return g;
       }
+      // A person: a coloured body, a head, and two legs that swing as they walk.
+      var skin = new THREE.MeshLambertMaterial({ color: 0xe8c9a6 }), trousers = new THREE.MeshLambertMaterial({ color: 0x2b3340 });
+      function buildPerson() {
+        var g = new THREE.Group(), u = g.userData;
+        u.coat = new THREE.MeshLambertMaterial({ color: 0xd9534f });
+        var body = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.85, 10), u.coat); body.position.y = 1.25; g.add(body);
+        var head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), skin); head.position.y = 1.92; g.add(head);
+        u.legs = [-0.13, 0.13].map(function (x) { var leg = new THREE.Group(); leg.position.set(x, 0.85, 0); leg.add(box(0.16, 0.85, 0.18, trousers, 0, -0.42, 0)); g.add(leg); return leg; });
+        g.scale.setScalar(1.25);
+        return g;
+      }
+      // A one-way sign: a blue board with a white arrow, on a pole.
+      var arrowFace = null;
+      function buildOneWay() {
+        if (!arrowFace) {
+          var c = document.createElement("canvas"); c.width = 192; c.height = 64; var x = c.getContext("2d");
+          x.fillStyle = "#1b4fa0"; x.fillRect(0, 0, 192, 64); x.fillStyle = "#ffffff";
+          x.beginPath(); x.moveTo(176, 32); x.lineTo(126, 8); x.lineTo(126, 23); x.lineTo(16, 23); x.lineTo(16, 41); x.lineTo(126, 41); x.lineTo(126, 56); x.closePath(); x.fill();
+          arrowFace = new THREE.CanvasTexture(c);
+        }
+        var g = new THREE.Group();
+        var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.4, 6), steel); pole.position.y = 1.7; g.add(pole);
+        g.userData.board = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 1.1), new THREE.MeshBasicMaterial({ map: arrowFace, fog: false, side: THREE.DoubleSide }));
+        g.userData.board.position.set(0, 3.9, 0.05); g.add(g.userData.board);
+        return g;
+      }
+      var people = pool(buildPerson), oneWays = pool(buildOneWay);
       var cars = pool(buildCar), trees = pool(buildTree), poleLights = pool(buildPoleLight), gantries = pool(buildGantry), signs = pool(buildSign), arrows = pool(buildArrows);
       var me = buildCar(); me.renderOrder = 6; scene.add(me);
 
@@ -210,20 +241,29 @@
           ambient.intensity = dark ? 0.3 : 0.8; sun.intensity = dark ? 0.1 : 0.55;
           leaf.color.set(dark ? 0x0d2616 : 0x3f8f55); bark.color.set(dark ? 0x1a140e : 0x70543a);
           glow.visible = dark;
-          [cars, trees, poleLights, gantries, signs, arrows].forEach(function (p) { p.start(); });
+          [cars, trees, poleLights, gantries, signs, arrows, people, oneWays].forEach(function (p) { p.start(); });
           things.forEach(function (th) {
             if (th.tree) { var t = trees.take(); place(t, th.at, 0); t.scale.setScalar(th.tree); }
             else if (th.limit) { var s = signs.take(); place(s, th.at, th.th); s.userData.face.material.map = signFace(th.limit); }
             else if (th.light) { var l = poleLights.take(); place(l, th.at, th.th); lightHead(l.userData.head, th.light); }
-            else if (th.gantry) { var gt = gantries.take(); place(gt, th.at, th.th); gt.userData.heads.forEach(function (h, i) { lightHead(h, th.gantry[i]); }); }
-            else if (th.arrows) { var a = arrows.take(); place(a, th.at, th.th); a.userData.paint.color.set(dark ? 0xd9dde3 : 0xf2f2ee); }
+            else if (th.gantry) {
+              var gt = gantries.take(); place(gt, th.at, th.th);
+              gt.userData.heads.forEach(function (set3, i) { set3.forEach(function (h, d) { h.visible = d - 1 === th.dirs[i]; if (h.visible) lightHead(h, th.gantry[i]); }); });
+            }
+            else if (th.person) {
+              var who = people.take(); place(who, th.at, th.th + (th.person.dir > 0 ? Math.PI / 2 : -Math.PI / 2));
+              who.userData.coat.color.set(th.person.colour); if (dark) who.userData.coat.color.multiplyScalar(0.6);
+              who.userData.legs[0].rotation.x = Math.sin(th.step) * 0.6; who.userData.legs[1].rotation.x = -Math.sin(th.step) * 0.6;
+            }
+            else if (th.oneway) { var ow = oneWays.take(); place(ow, th.at, th.th); ow.userData.board.scale.x = th.oneway; }
+            else if (th.arrows) { var a = arrows.take(); place(a, th.at, th.th); a.userData.paint.color.set(dark ? 0xd9dde3 : 0xf2f2ee); a.userData.marks.forEach(function (mk) { mk.mesh.visible = mk.d === th.dirs[mk.lane]; }); }
             else if (th.side) { var sc = cars.take(); place(sc, th.at, th.th); dressCar(sc, th.side, false, dark, dark ? 0.4 : 0); sc.userData.frame.visible = false; }
             else if (th.car) {
               var c = cars.take(); place(c, th.at, th.th);
               dressCar(c, th.car.colour, th.braking, dark, dark ? 0.45 : 0); c.userData.frame.visible = !!th.locked;
             }
           });
-          [cars, trees, poleLights, gantries, signs, arrows].forEach(function (p) { p.finish(); });
+          [cars, trees, poleLights, gantries, signs, arrows, people, oneWays].forEach(function (p) { p.finish(); });
           // Your own car, at the middle of everything.
           me.position.set(0, mine.lift, 0); me.rotation.y = -mine.lean;
           dressCar(me, mine.colour, mine.braking, dark, 0);
