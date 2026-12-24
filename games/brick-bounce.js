@@ -92,9 +92,67 @@
       return true;
     }
 
+    // ---- The 3D picture (see stage-3d.js). A brick that is hit shatters into chips that are
+    // knocked the way the ball was going, fall, and bounce on the floor. The ball is a real
+    // ball with a shadow and a short trail.
+    var st = null, v3 = { failed: false, bricks: [], was: null, grow: [], trail: [], path: [] };
+    function build3d() {
+      st = window.Stage3D ? window.Stage3D.make({ W: GW, H: GH, backZ: -24, floorY: GH - 3, gravity: 800 }) : null;
+      if (!st) { if (window.THREE) v3.failed = true; return; }
+      v3.sky = st.put(st.box(GW + 40, SKY, 2, st.mat("#888"), false), GW / 2, SKY / 2, -20);
+      v3.floor = st.put(st.box(GW + 60, 10, 120, st.mat("#888")), GW / 2, GH + 2, 20);
+      g.bricks.forEach(function () { v3.bricks.push(st.box(BW, BH, 14, st.mat("#888"))); v3.grow.push(1); });
+      v3.paddle = st.box(PW, PH, 18, st.mat("#888"));
+      for (var i = 0; i < 5; i++) v3.trail.push(st.ball(BR, st.mat("#888")));
+      v3.ball = st.ball(BR, st.mat("#888"));
+    }
+    function draw3d(ctx) {
+      if (v3.failed || !window.Stage3D) return false;
+      if (!st) build3d();
+      if (!st) return false;
+      var col = api.col, dark = window.Stage3D.dark(), dt = st.dt;
+      st.backdrop(col.paper);
+      v3.sky.material = st.mat(col.go, "glow", g.cleared ? 0.6 : 0.3); v3.floor.material = st.mat(col.line, "rough");
+      var first = !v3.was; if (first) v3.was = [];
+      g.bricks.forEach(function (b, i) {
+        var m = v3.bricks[i], cx = b.x + BW / 2, cy = b.y + BH / 2;
+        if (!first && v3.was[i] && !b.alive) {             // just hit: it shatters
+          st.burst(cx, cy, 4, { n: 7, css: col.brick, size: 6, speed: 90, lift: 30, push: [g.vx * 0.25, -g.vy * 0.25], life: 1.8 });
+          if (!api.reduceMotion) st.shake(1.6);
+        }
+        if (!first && !v3.was[i] && b.alive) v3.grow[i] = 0;
+        v3.was[i] = b.alive; m.visible = b.alive;
+        if (!b.alive) return;
+        v3.grow[i] = Math.min(1, v3.grow[i] + dt * 4);
+        var k = 0.3 + 0.7 * v3.grow[i];
+        m.scale.set(BW * k, BH * k, 14 * k); m.material = st.mat(col.brick, "rough"); st.put(m, cx, cy, 0);
+      });
+      v3.paddle.material = st.mat(col.ink, "shiny"); st.put(v3.paddle, g.px + PW / 2, PY + PH / 2, 0);
+      var by = Math.max(g.by, BR);
+      v3.path.unshift([g.bx, by]); if (v3.path.length > 11) v3.path.pop();
+      v3.trail.forEach(function (m, i) {
+        var at = v3.path[(i + 1) * 2]; m.visible = g.launched && !!at && !api.reduceMotion;
+        if (!m.visible) return;
+        var k = BR * (0.85 - i * 0.13); m.scale.set(k, k, k); m.castShadow = false;
+        m.material = st.mat(col.signal, "glow", 0.4 - i * 0.07); st.put(m, at[0], at[1], 0);
+      });
+      v3.ball.material = st.mat(col.signal, "shiny"); st.put(v3.ball, g.bx, by, 0);
+      if (!st.render(ctx, dark, api.reduceMotion)) { v3.failed = true; return false; }
+      return true;
+    }
+    function words(ctx) {
+      ctx.fillStyle = api.col.muted; ctx.textAlign = "center";
+      ctx.font = "700 11px 'Atkinson Hyperlegible', Arial, sans-serif";
+      ctx.fillText("SKY", GW / 2, 17);
+      if (g.cleared) api.big(ctx, "Reached the sky", GW / 2, 200);
+      else if (!g.launched) api.plate(ctx, g.misses ? "Missed. Tap to try again" : "Tap to launch", GW / 2, 200, g.misses ? "signal" : "ink");
+    }
+
     return {
       state: g,
       paddleWidth: PW,
+      view: function () { return { three: !!st && !v3.failed }; },
+      destroy: function () { if (st) { st.dispose(); st = null; } },
       rows: ROWS,
 
       step: function (dt) {
@@ -110,6 +168,7 @@
       },
 
       draw: function (ctx) {
+        if (draw3d(ctx)) { words(ctx); return; }
         var col = api.col;
         // Sky
         ctx.globalAlpha = g.cleared ? 0.5 : 0.22;

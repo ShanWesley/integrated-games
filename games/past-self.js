@@ -79,9 +79,91 @@
     }
     function begin() { if (!g.started) { g.started = true; api.start(); } }
 
+    // ---- The 3D picture (see stage-3d.js): a table seen from above. You are a glossy ball, your
+    // copies are ghost balls, and the spark is a spinning gem. Collecting it throws chips that
+    // fall back onto the table and bounce.
+    var st = null, v3 = { failed: false, ghosts: [], lastSpark: null, caught: 0, trail: null };
+    var TRAIL_MAX = 500;
+    function build3d() {
+      st = window.Stage3D ? window.Stage3D.make({ W: W, H: H, backZ: 0, down: "z", gravity: 700 }) : null;
+      if (!st) { if (window.THREE) v3.failed = true; return; }
+      var T = st.THREE;
+      v3.rails = [[W / 2, PAD, W - 2 * PAD + 6, 5], [W / 2, H - PAD, W - 2 * PAD + 6, 5], [PAD, H / 2, 5, H - 2 * PAD + 6], [W - PAD, H / 2, 5, H - 2 * PAD + 6]].map(function (r) {
+        return st.put(st.box(r[2], r[3], 10, st.mat("#888")), r[0], r[1], 5);
+      });
+      v3.me = st.ball(R, st.mat("#888"));
+      for (var i = 0; i < 9; i++) v3.ghosts.push(st.ball(GR, st.mat("#888")));
+      v3.gem = st.gem(9, st.mat("#888"));
+      // The faint line is a flat ribbon lying on the table, rebuilt each frame from your path.
+      var geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.BufferAttribute(new Float32Array(TRAIL_MAX * 18), 3).setUsage(T.DynamicDrawUsage));
+      v3.trail = st.mesh(geo, new T.MeshBasicMaterial({ color: 0x888888, side: T.DoubleSide }), false);
+      v3.trail.frustumCulled = false; v3.trail.receiveShadow = false;
+      v3.lastSpark = g.spark; v3.caught = g.caught;
+    }
+    function draw3d(ctx) {
+      if (v3.failed || !window.Stage3D) return false;
+      if (!st) build3d();
+      if (!st) return false;
+      var col = api.col, dark = window.Stage3D.dark();
+      st.backdrop(col.card);
+      v3.rails.forEach(function (r) { r.material = st.mat(col.line, "rough"); });
+      // the ribbon
+      var arr = v3.trail.geometry.attributes.position.array, n = 0, from = g.t - copyCount() * CFG.delay, prev = null;
+      for (var i = 0; i < g.hist.length && n < TRAIL_MAX; i++) {
+        var h = g.hist[i];
+        if (h.t < from) continue;
+        if (!prev) { prev = h; continue; }
+        var dx = h.x - prev.x, dy = h.y - prev.y, len = Math.sqrt(dx * dx + dy * dy);
+        if (len < 2.5) continue;
+        var nx = -dy / len * 1.6, ny = dx / len * 1.6, o = n * 18;
+        var a = [prev.x + nx - W / 2, H / 2 - (prev.y + ny)], b = [prev.x - nx - W / 2, H / 2 - (prev.y - ny)], c = [h.x + nx - W / 2, H / 2 - (h.y + ny)], d = [h.x - nx - W / 2, H / 2 - (h.y - ny)];
+        [a, b, c, b, d, c].forEach(function (p, q) { arr[o + q * 3] = p[0]; arr[o + q * 3 + 1] = p[1]; arr[o + q * 3 + 2] = 0.6; });
+        n++; prev = h;
+      }
+      v3.trail.geometry.setDrawRange(0, n * 6); v3.trail.geometry.attributes.position.needsUpdate = true;
+      v3.trail.material.color.set(col.line);
+      // the spark
+      if (g.spark !== v3.lastSpark) {                       // collected: chips fly up and rain back down
+        if (v3.lastSpark) { st.burst(v3.lastSpark.x, v3.lastSpark.y, 10, { n: 12, css: col.signal, kind: "glow", size: 4, speed: 130, lift: 190, life: 1.5 }); }
+        v3.lastSpark = g.spark;
+      }
+      v3.gem.visible = !g.won;
+      v3.gem.material = st.mat(col.signal, "glow");
+      var spin = api.reduceMotion ? 0.6 : g.t * 2.2;
+      st.put(v3.gem, g.spark.x, g.spark.y, 12 + (api.reduceMotion ? 0 : Math.sin(g.t * 3) * 2.5));
+      v3.gem.rotation.set(0.5, spin, spin * 0.6);
+      // the copies
+      var list = copies();
+      v3.ghosts.forEach(function (m, k) {
+        var cp = list[k]; m.visible = !!cp;
+        if (!cp) return;
+        m.material = st.mat(col.muted, "shiny", cp.solid ? 0.85 : 0.3);
+        m.castShadow = cp.solid; st.put(m, cp.x, cp.y, GR);
+      });
+      // you
+      if (g.caught !== v3.caught) {
+        v3.caught = g.caught;
+        st.burst(g.x, g.y, R, { n: 10, css: col.muted, size: 4, speed: 150, lift: 150, life: 1.2 });
+        if (!api.reduceMotion) st.shake(5);
+      }
+      var blink = g.safe > 0 && (api.reduceMotion || Math.floor(g.t / 0.15) % 2 === 0);
+      v3.me.material = st.mat(col.brick, "shiny", blink ? 0.4 : 1);
+      st.put(v3.me, g.x, g.y, R);
+      if (!st.render(ctx, dark, api.reduceMotion)) { v3.failed = true; return false; }
+      return true;
+    }
+    function words(ctx) {
+      if (g.won) api.big(ctx, "You outran yourself", W / 2, H / 2 + 8);
+      else if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 40, "signal");
+      else if (!g.started) api.plate(ctx, "Drag to move. Keep moving", W / 2, H / 2 - 20, "ink");
+    }
+
     return {
       state: g,
       config: CFG,
+      view: function () { return { three: !!st && !v3.failed }; },
+      destroy: function () { if (st) { st.dispose(); st = null; } },
 
       step: function (dt) {
         if (!g.started || g.won) return;
@@ -121,6 +203,7 @@
       },
 
       draw: function (ctx) {
+        if (draw3d(ctx)) { words(ctx); return; }
         var col = api.col;
         ctx.strokeStyle = col.line; ctx.lineWidth = 2;
         ctx.strokeRect(PAD, PAD, W - 2 * PAD, H - 2 * PAD);
@@ -160,9 +243,7 @@
         ctx.beginPath(); ctx.arc(g.x, g.y, R, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 1;
 
-        if (g.won) api.big(ctx, "You outran yourself", W / 2, H / 2 + 8);
-        else if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 40, "signal");
-        else if (!g.started) api.plate(ctx, "Drag to move. Keep moving", W / 2, H / 2 - 20, "ink");
+        words(ctx);
       },
 
       // A mouse points at where to go. A finger works like a trackpad, so it never hides the dot.

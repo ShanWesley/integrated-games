@@ -47,9 +47,70 @@
     function press() { g.holding = true; g.started = true; api.start(); }
     function letGo() { g.holding = false; }
 
+    // ---- The 3D picture (see stage-3d.js). Bricks are real blocks standing on a ledge. A brick
+    // that breaks is knocked out towards you, falls, tumbles and bounces, with chips flying off.
+    var st = null, v3 = { failed: false, bricks: [], was: null, grow: [] };
+    function build3d() {
+      st = window.Stage3D ? window.Stage3D.make({ W: 320, H: 260, backZ: -34, floorY: 244 }) : null;
+      if (!st) { if (window.THREE) v3.failed = true; return; }
+      v3.ledge = st.box(360, 16, 150, st.mat("#888"));
+      st.put(v3.ledge, 160, 252, 30);
+      for (var i = 0; i < g.blocks; i++) { v3.bricks.push(st.box(BS - 3, BS - 3, 18, st.mat("#888"))); v3.grow.push(1); }
+      v3.track = st.box(GWID, GHT, 6, st.mat("#888")); st.put(v3.track, GX + GWID / 2, GY + GHT / 2, -6);
+      v3.cap = st.box(GWID, 5, 8, st.mat("#888")); st.put(v3.cap, GX + GWID / 2, GY + 2.5, -4);
+      v3.zone = st.box(GWID, 1, 8, st.mat("#888"), false);
+      v3.bar = st.box(GWID + 10, 5, 16, st.mat("#888"));
+    }
+    function draw3d(ctx) {
+      if (v3.failed || !window.Stage3D) return false;
+      if (!st) build3d();
+      if (!st) return false;
+      var col = api.col, dark = window.Stage3D.dark(), dt = st.dt;
+      st.backdrop(col.paper);
+      v3.ledge.material = st.mat(col.line, "rough");
+      var ox = WX + (WW - g.cols * BS) / 2, oy = WY + (WH - g.rows * BS) / 2;
+      var exact = g.strength / 100 * g.blocks, shown = Math.ceil(exact - 1e-9);
+      var shaking = g.inZone && !api.reduceMotion && !g.cleared;
+      var sx = shaking ? (Math.random() - 0.5) * 2.4 : 0, sy = shaking ? (Math.random() - 0.5) * 2.4 : 0;
+      var first = !v3.was; if (first) v3.was = [];
+      for (var i = 0; i < g.blocks; i++) {
+        var idx = g.order[i], c = idx % g.cols, r = Math.floor(idx / g.cols), here = i < shown, m = v3.bricks[idx];
+        var bx = ox + c * BS + BS / 2, by = oy + r * BS + BS / 2;
+        if (!first && v3.was[idx] && !here) {              // this brick has just broken off
+          st.toss(bx, by, 6, { w: BS - 3, h: BS - 3, d: 18, css: col.brick, v: [(Math.random() - 0.5) * 120, -40 - Math.random() * 60, 150 + Math.random() * 120], spin: 7, life: 2.8 });
+          st.burst(bx, by, 10, { n: 5, css: col.brick, size: 5, speed: 110, lift: 70 });
+          if (!api.reduceMotion) st.shake(2.5);
+        }
+        if (!first && !v3.was[idx] && here) v3.grow[idx] = 0;    // rebuilt: it grows back into place
+        v3.was[idx] = here;
+        m.visible = here;
+        if (!here) continue;
+        v3.grow[idx] = Math.min(1, v3.grow[idx] + dt * 4);
+        var lastOne = i === shown - 1, k = (0.35 + 0.65 * v3.grow[idx]) * (lastOne ? 0.6 + 0.4 * Math.max(0, exact - (shown - 1)) : 1);
+        m.scale.set((BS - 3) * k, (BS - 3) * k, 18 * k);
+        m.material = st.mat(lastOne && g.inZone ? col.signal : col.brick, "rough");
+        st.put(m, bx + sx, by + sy, lastOne && g.inZone ? 3 : 0);
+      }
+      var zc = zoneCentre(), zw = zoneHalf();
+      v3.track.material = st.mat(col.line); v3.cap.material = st.mat(col.signal, "glow");
+      v3.zone.material = st.mat(col.go, "glow", g.inZone ? 0.95 : 0.6);
+      v3.zone.scale.y = GHT * 2 * zw; st.put(v3.zone, GX + GWID / 2, GY + GHT * (1 - zc), -1);
+      v3.bar.material = st.mat(col.ink, "shiny"); st.put(v3.bar, GX + GWID / 2, GY + GHT * (1 - g.p), 8);
+      if (!st.render(ctx, dark, api.reduceMotion)) { v3.failed = true; return false; }
+      return true;
+    }
+    function words(ctx) {
+      var cx = WX + WW / 2, cy = WY + WH / 2;
+      if (g.cleared) api.big(ctx, "Wall broken", cx, cy + 8);
+      else if (g.noteT > 0) api.plate(ctx, g.note, cx, cy, "signal");
+      else if (!g.started) api.plate(ctx, "Press and hold to push", cx, cy, "ink");
+    }
+
     return {
       state: g,
       zone: zoneCentre,
+      view: function () { return { three: !!st && !v3.failed }; },
+      destroy: function () { if (st) { st.dispose(); st = null; } },
 
       step: function (dt) {
         if (g.cleared) return;
@@ -75,6 +136,7 @@
       },
 
       draw: function (ctx) {
+        if (draw3d(ctx)) { words(ctx); return; }
         var col = api.col, gap = 3;
         var ox = WX + (WW - g.cols * BS) / 2, oy = WY + (WH - g.rows * BS) / 2;
         // Wall: bricks fall away as the strength drops, and come back when it rebuilds.
@@ -105,10 +167,7 @@
         ctx.fillStyle = col.ink;
         ctx.fillRect(GX - 5, GY + GHT * (1 - g.p) - 2.5, GWID + 10, 5);
 
-        var cx = WX + WW / 2, cy = WY + WH / 2;
-        if (g.cleared) api.big(ctx, "Wall broken", cx, cy + 8);
-        else if (g.noteT > 0) api.plate(ctx, g.note, cx, cy, "signal");
-        else if (!g.started) api.plate(ctx, "Press and hold to push", cx, cy, "ink");
+        words(ctx);
       },
 
       down: press,

@@ -241,8 +241,135 @@
         ctx.textBaseline = "alphabetic";
       }
 
+      // ---- The 3D picture (see stage-3d.js): a table seen from above. Each thing you add is thrown
+      // from its pot, arcs into the bowl and lands with a splash. The finished slime is a real
+      // glossy dome built from the same springy outline, so it bulges, dents and stretches.
+      var st = null, v3 = { failed: false, drops: [], pots: [], first: true };
+      var RINGS = 8, PTS = 30;
+      function potAt(i) { return { x: TILE_X + i * (TILE_W + TILE_GAP) + TILE_W / 2, y: TILE_Y + 26 }; }
+      function build3d() {
+        st = window.Stage3D ? window.Stage3D.make({ W: W, H: 370, backZ: 0, down: "z", gravity: 900 }) : null;
+        if (!st) { if (window.THREE) v3.failed = true; return; }
+        var T = st.THREE;
+        v3.inner = st.put(st.mesh(new T.CircleGeometry(BOWL, 48), st.mat("#888"), false), CX, CY, 0.6);
+        v3.rim = st.put(st.mesh(new T.TorusGeometry(BOWL, 6, 12, 56), st.mat("#888")), CX, CY, 6);
+        ING.forEach(function (ing, i) {
+          var at = potAt(i), pot = st.mesh(new T.CylinderGeometry(17, 15, 16, 24), st.mat("#888"));
+          pot.rotation.x = Math.PI / 2; st.put(pot, at.x, at.y, 8);
+          var top = st.put(st.mesh(new T.CircleGeometry(14, 24), st.mat(ing.colour, "shiny"), false), at.x, at.y, 16.4);
+          v3.pots.push({ pot: pot, top: top });
+        });
+        v3.goo = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.14, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
+        v3.mix = st.ball(1, v3.goo);
+        // The slime: rings of points from the middle out to the springy outline, raised into a dome.
+        var geo = new T.BufferGeometry(), count = 1 + RINGS * PTS, index = [], i, j;
+        geo.setAttribute("position", new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage));
+        for (i = 0; i < PTS; i++) index.push(0, 1 + (i + 1) % PTS, 1 + i);
+        for (j = 0; j < RINGS - 1; j++) for (i = 0; i < PTS; i++) {
+          var a = 1 + j * PTS + i, b = 1 + j * PTS + (i + 1) % PTS, c = a + PTS, d = b + PTS;
+          index.push(a, b, c, b, d, c);
+        }
+        geo.setIndex(index);
+        v3.slime = st.mesh(geo, v3.goo); v3.slime.frustumCulled = false; v3.slime.visible = false;
+        v3.glitter = [];
+      }
+      function drop3d(i) {
+        var T = st.THREE, d = v3.drops[i];
+        if (!d) {
+          d = v3.drops[i] = { ball: st.ball(1, st.mat("#888")), bits: [], key: null, t: 1 };
+          for (var q = 0; q < 7; q++) d.bits.push(st.gem(3.2, st.mat("#c9a0ff", "glow")));
+        }
+        return d;
+      }
+      function draw3d(ctx) {
+        if (v3.failed || !window.Stage3D) return false;
+        if (!st) build3d();
+        if (!st) return false;
+        var col = api.col, dark = window.Stage3D.dark(), dt = st.dt, done = g.phase === "done";
+        var f = g.phase === "add" ? 0 : Math.min(1, g.angle / (g.turns * Math.PI * 2));
+        st.backdrop(col.card);
+        v3.inner.visible = v3.rim.visible = !done;
+        v3.inner.material = st.mat(col.paper, "shiny"); v3.rim.material = st.mat(col.ink, "shiny");
+        v3.pots.forEach(function (p) { p.pot.visible = p.top.visible = !done; p.pot.material = st.mat(col.muted, "shiny"); });
+        var sc = slimeColour(); v3.goo.color.setRGB(sc[0] / 255, sc[1] / 255, sc[2] / 255);
+        // what is in the bowl
+        var n = Math.max(g.drops.length, v3.drops.length);
+        for (var i = 0; i < n; i++) {
+          var key = g.drops[i], d = drop3d(i);
+          if (!key || done) { d.ball.visible = false; d.bits.forEach(function (b) { b.visible = false; }); d.key = null; continue; }
+          if (d.key !== key) { d.key = key; d.t = v3.first ? 1 : 0; }       // newly added: it is thrown from its pot
+          var ing = byKey(key), a = i * 2.399 + g.spin, rad = 13 * Math.sqrt(i + 0.5) * (1 - 0.7 * f);
+          var tx = CX + Math.cos(a) * rad, ty = CY + Math.sin(a) * rad, x = tx, y = ty, z = 4;
+          if (d.t < 1) {
+            var was = d.t; d.t = Math.min(1, d.t + dt / 0.42);
+            var from = potAt(ING.indexOf(ing)), k = d.t;
+            x = from.x + (tx - from.x) * k; y = from.y + (ty - from.y) * k; z = 16 + Math.sin(Math.PI * k) * 80;
+            if (was < 1 && d.t >= 1) {                       // it lands: a splash of its own colour
+              st.burst(tx, ty, 6, { n: key === "glitter" ? 10 : 7, css: ing.colour, kind: key === "glitter" ? "glow" : "shiny", size: 3.5, speed: 90, lift: 150, life: 1.1 });
+              if (!api.reduceMotion) st.shake(1.5);
+            }
+          }
+          var size = 1 - f, glitter = key === "glitter";
+          d.ball.visible = !glitter && size > 0.03;
+          d.ball.material = st.mat(ing.colour, "shiny", key === "activator" ? 0.6 : 1);
+          d.ball.scale.set(17 * size, 17 * size, (d.t < 1 ? 13 : 6) * size); st.put(d.ball, x, y, z);
+          d.bits.forEach(function (b, q) {
+            b.visible = glitter && size > 0.03;
+            if (!b.visible) return;
+            st.put(b, x + Math.cos(q * 2.1) * 11 * size, y + Math.sin(q * 2.1) * 11 * size, z + 1);
+            b.rotation.set(q, g.t * 2 + q, 0);
+          });
+        }
+        v3.first = false;
+        // while you stir, the puddles turn into one glossy blob
+        v3.mix.visible = !done && f > 0;
+        var wob = api.reduceMotion ? 0 : Math.sin(g.t * 3) * 2;
+        v3.mix.scale.set((58 + wob) * (0.35 + 0.65 * f), (58 - wob) * (0.35 + 0.65 * f), 4 + 20 * f);
+        st.put(v3.mix, CX, CY, 3); v3.mix.rotation.z = -g.spin;
+        // the finished slime
+        v3.slime.visible = done && !!g.blob;
+        v3.glitter.forEach(function (m) { m.visible = false; });
+        if (v3.slime.visible) {
+          var b = g.blob, P = b.pts, mx = 0, my = 0, area = 0, j, p;
+          for (i = 0; i < PTS; i++) { mx += P[i].x; my += P[i].y; var nx = P[(i + 1) % PTS]; area += P[i].x * nx.y - nx.x * P[i].y; }
+          mx /= PTS; my /= PTS; area = Math.abs(area) / 2;
+          // The same amount of slime: spread it wider and it gets flatter, squeeze it and it rises.
+          var high = b.R * (0.34 + 0.3 * Math.min(1, b.firm)) * api.clamp(Math.PI * b.R * b.R / Math.max(1, area), 0.55, 1.5);
+          var arr = v3.slime.geometry.attributes.position.array;
+          var press = b.grab ? { x: b.grab.x + b.pull.x * 0.3, y: b.grab.y + b.pull.y * 0.3, deep: Math.max(0, 0.5 - Math.sqrt(b.pull.x * b.pull.x + b.pull.y * b.pull.y) / 80) } : null;
+          function height(x, y, s) {
+            var h = high * Math.sqrt(Math.max(0, 1 - s * s));
+            if (press) { var ex = x - press.x, ey = y - press.y; h *= 1 - press.deep * Math.exp(-(ex * ex + ey * ey) / (b.R * b.R * 0.14)); }
+            return h;
+          }
+          arr[0] = mx - W / 2; arr[1] = 185 - my; arr[2] = height(mx, my, 0);
+          for (j = 0; j < RINGS; j++) {
+            var s = (j + 1) / RINGS;
+            for (i = 0; i < PTS; i++) {
+              var q0 = P[(i + PTS - 1) % PTS], q1 = P[i], q2 = P[(i + 1) % PTS];
+              var ox = (q0.x + 2 * q1.x + q2.x) / 4, oy = (q0.y + 2 * q1.y + q2.y) / 4;      // smoothed outline
+              var x2 = mx + (ox - mx) * s, y2 = my + (oy - my) * s, o = (1 + j * PTS + i) * 3;
+              arr[o] = x2 - W / 2; arr[o + 1] = 185 - y2; arr[o + 2] = height(x2, y2, s);
+            }
+          }
+          v3.slime.geometry.attributes.position.needsUpdate = true; v3.slime.geometry.computeVertexNormals();
+          var specks = Math.min(45, b.glitter * 9);
+          for (i = 0; i < specks; i++) {
+            if (!v3.glitter[i]) v3.glitter[i] = st.gem(2.4, st.mat(["#ffffff", "#ffd166", "#c9a0ff"][i % 3], "glow"));
+            var m = v3.glitter[i], ga = i * 2.399, gs = 0.9 * Math.sqrt((i * 0.618) % 1), pi = P[Math.floor((ga % (Math.PI * 2)) / (Math.PI * 2) * PTS) % PTS];
+            var gx = mx + (pi.x - mx) * gs, gy = my + (pi.y - my) * gs, tw = api.reduceMotion ? 0.8 : 0.5 + 0.5 * Math.abs(Math.sin(g.t * 2 + i));
+            m.visible = true; m.castShadow = false; m.scale.set(2.4 * tw, 2.4 * tw, 2.4 * tw); m.rotation.set(i, g.t + i, 0);
+            st.put(m, gx, gy, height(gx, gy, gs) + 1.5);
+          }
+        }
+        if (!st.render(ctx, dark, api.reduceMotion)) { v3.failed = true; return false; }
+        return true;
+      }
+
       return {
         state: g,
+        view: function () { return { three: !!st && !v3.failed }; },
+        destroy: function () { if (st) { st.dispose(); st = null; } },
         layout: { CX: CX, CY: CY, BOWL: BOWL, TILE_X: TILE_X, TILE_Y: TILE_Y, TILE_W: TILE_W, TILE_H: TILE_H, TILE_GAP: TILE_GAP,
                   EMPTY: EMPTY, STIR: STIR, AGAIN: AGAIN, TABS: TABS, TAB_Y: TAB_Y, TAB_W: TAB_W, TAB_H: TAB_H,
                   keys: ING.map(function (i) { return i.key; }) },
@@ -256,6 +383,7 @@
 
         draw: function (ctx) {
           var col = api.col, f = g.phase === "add" ? 0 : Math.min(1, g.angle / (g.turns * Math.PI * 2));
+          var in3d = draw3d(ctx);                          // the bowl, pots and slime in 3D; the words and buttons go on top
 
           // Tabs: Recipe or DIY
           TABS.forEach(function (tab) {
@@ -270,7 +398,7 @@
           ctx.textBaseline = "alphabetic";
 
           if (g.phase === "done") {                        // just the slime on the table
-            blobDraw(ctx);
+            if (!in3d) blobDraw(ctx);
             if (g.mode === "diy") button(ctx, AGAIN, "Make another");
             if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 56, "go");
             return;
@@ -302,6 +430,7 @@
           }
 
           // Bowl
+          if (!in3d) {
           ctx.fillStyle = col.paper; ctx.strokeStyle = col.ink; ctx.lineWidth = 3;
           ctx.beginPath(); ctx.arc(CX, CY, BOWL, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
@@ -326,6 +455,7 @@
             ctx.globalAlpha = 0.35 * f; ctx.fillStyle = "#ffffff";
             ctx.beginPath(); ctx.ellipse(CX - 20, CY - 24, 16, 8, -0.5, 0, Math.PI * 2); ctx.fill();
           }
+          }
           ctx.globalAlpha = 1;
           if (g.phase === "stir") {                        // progress ring round the bowl
             ctx.strokeStyle = col.go; ctx.lineWidth = 5; ctx.lineCap = "round";
@@ -337,10 +467,12 @@
           ING.forEach(function (ing, i) {
             var x = TILE_X + i * (TILE_W + TILE_GAP);
             ctx.globalAlpha = g.phase === "add" ? 1 : 0.35;
+            if (!in3d) {
             ctx.fillStyle = col.paper; ctx.strokeStyle = col.line; ctx.lineWidth = 1.5;
             ctx.fillRect(x, TILE_Y, TILE_W, TILE_H); ctx.strokeRect(x, TILE_Y, TILE_W, TILE_H);
             ctx.fillStyle = ing.colour; ctx.strokeStyle = col.ink; ctx.lineWidth = 1;
             ctx.beginPath(); ctx.arc(x + TILE_W / 2, TILE_Y + 26, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            }
             ctx.fillStyle = col.ink; ctx.textAlign = "center";
             ctx.font = "400 10px 'Atkinson Hyperlegible', Arial, sans-serif";
             ctx.fillText(ing.label, x + TILE_W / 2, TILE_Y + 58, TILE_W - 4);

@@ -186,11 +186,80 @@
       if (g.pieces.every(function (q) { return q.at; })) { g.cleared = true; api.win(); }
     }
 
+    // ---- The 3D picture (see stage-3d.js). The wall is made of real blocks with a hole you can
+    // see into. A shape lifts towards you while you carry it, and drops into place with a
+    // thud and a puff of chips.
+    var st = null, v3 = { failed: false, wall: [], groups: [], ghost: [] };
+    function build3d() {
+      st = window.Stage3D ? window.Stage3D.make({ W: GW, H: 334, backZ: -40, floorY: 332 }) : null;
+      if (!st) { if (window.THREE) v3.failed = true; return; }
+      v3.recess = st.put(st.box(COLS * CELL, ROWS * CELL, 2, st.mat("#888"), false), WX + COLS * CELL / 2, WY + ROWS * CELL / 2, -10);
+      v3.tray = st.put(st.box(GW - 10, TRAY_H - 2, 6, st.mat("#888")), GW / 2, TRAY_Y + TRAY_H / 2, -26);
+      for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
+        if (g.gap[r][c]) continue;
+        v3.wall.push(st.put(st.box(CELL - 3, CELL - 3, 18, st.mat("#888")), WX + c * CELL + CELL / 2, WY + r * CELL + CELL / 2, 0));
+      }
+      g.pieces.forEach(function (p) {
+        var gp = st.group(); gp.userData = { z: 0, placed: false, boxes: [] };
+        p.cells.forEach(function (q) {
+          var m = new st.THREE.Mesh(v3.wall.length ? v3.wall[0].geometry : new st.THREE.BoxGeometry(1, 1, 1), st.mat("#888"));
+          m.scale.set(CELL - 3, CELL - 3, 18); m.position.set(q[0] * CELL + CELL / 2, -(q[1] * CELL + CELL / 2), 0);
+          m.castShadow = true; m.receiveShadow = true; gp.add(m); gp.userData.boxes.push(m);
+        });
+        v3.groups.push(gp);
+      });
+      for (var i = 0; i < 5; i++) v3.ghost.push(st.box(CELL - 3, CELL - 3, 4, st.mat("#888"), false));
+    }
+    function draw3d(ctx) {
+      if (v3.failed || !window.Stage3D) return false;
+      if (!st) build3d();
+      if (!st) return false;
+      var col = api.col, dark = window.Stage3D.dark(), dt = st.dt;
+      st.backdrop(col.paper);
+      v3.recess.material = st.mat(col.ink, "plain", 0.5); v3.tray.material = st.mat(col.line, "rough");
+      v3.wall.forEach(function (m) { m.material = st.mat(col.brick, "rough"); });
+      var place = g.drag ? dragPlace() : null;
+      g.pieces.forEach(function (p, n) {
+        var gp = v3.groups[n], u = gp.userData, held = g.drag && g.drag.piece === p, left, top, size = CELL, wantZ = 0;
+        if (held) { left = place.left; top = place.top; wantZ = 34; }
+        else if (p.at) { left = WX + p.at.c * CELL; top = WY + p.at.r * CELL; wantZ = g.cleared ? 0 : 2.5; }
+        else { var spot = traySpot(p); left = spot.left; top = spot.top; size = spot.cell; wantZ = -14; }
+        if (!!p.at !== u.placed) {
+          u.placed = !!p.at;
+          if (p.at) {                                      // just dropped into the wall
+            u.z = 26;
+            st.burst(left + p.w * CELL / 2, top + p.h * CELL / 2, 12, { n: 8, css: col.brick, size: 3.5, speed: 90, lift: 40, life: 1.1 });
+            if (!api.reduceMotion) st.shake(2);
+          }
+        }
+        u.z += (wantZ - u.z) * Math.min(1, dt * (held ? 16 : 11));
+        var k = size / CELL;
+        gp.scale.set(k, k, k); st.put(gp, left, top, u.z);
+        u.boxes.forEach(function (m) { m.material = st.mat(held ? col.ink : col.brick, held ? "shiny" : "rough"); });
+      });
+      var show = place && fits(g.drag.piece, place.c, place.r);
+      v3.ghost.forEach(function (m, i) {
+        var q = show ? g.drag.piece.cells[i] : null; m.visible = !!q;
+        if (!q) return;
+        m.material = st.mat(col.go, "glow", 0.55);
+        st.put(m, WX + (place.c + q[0]) * CELL + CELL / 2, WY + (place.r + q[1]) * CELL + CELL / 2, -7);
+      });
+      if (g.cleared && !v3.party) {                        // finished: a shower of chips
+        v3.party = true;
+        [col.go, col.signal, col.brick].forEach(function (css, i) { st.burst(GW / 2 + (i - 1) * 70, 60, 30, { n: 14, css: css, kind: "glow", size: 5, speed: 170, lift: 120, life: 2.4 }); });
+      }
+      if (!st.render(ctx, dark, api.reduceMotion)) { v3.failed = true; return false; }
+      return true;
+    }
+
     return {
       state: g,
       traySpot: traySpot,
+      view: function () { return { three: !!st && !v3.failed }; },
+      destroy: function () { if (st) { st.dispose(); st = null; } },
 
       draw: function (ctx) {
+        if (draw3d(ctx)) { if (g.cleared) api.big(ctx, "Wall filled", GW / 2, TRAY_Y + TRAY_H / 2 + 8); return; }
         var col = api.col;
         for (var r = 0; r < ROWS; r++) {
           for (var c = 0; c < COLS; c++) {
