@@ -27,6 +27,8 @@
     var PH = 8, PY = GH - 22;               // paddle
     var BR = 5;                             // ball radius
     var clamp = api.clamp;
+    // The whole wall is one colour, and each level has its own.
+    var WALL = ["#e8463a", "#f08a24", "#f2c230", "#3fae5a", "#2f8fe0", "#7a5ae0", "#e05aa8", "#22b8b0"][(n + 4) % 8];
 
     var g = {
       bricks: [], broken: [], px: (GW - PW) / 2,
@@ -117,7 +119,7 @@
       g.bricks.forEach(function (b, i) {
         var m = v3.bricks[i], cx = b.x + BW / 2, cy = b.y + BH / 2;
         if (!first && v3.was[i] && !b.alive) {             // just hit: it shatters
-          st.burst(cx, cy, 4, { n: 7, css: col.brick, size: 6, speed: 90, lift: 30, push: [g.vx * 0.25, -g.vy * 0.25], life: 1.8 });
+          st.burst(cx, cy, 4, { n: 7, css: WALL, size: 6, speed: 90, lift: 30, push: [g.vx * 0.25, -g.vy * 0.25], life: 1.8 });
           if (!api.reduceMotion) st.shake(1.6);
         }
         if (!first && !v3.was[i] && b.alive) v3.grow[i] = 0;
@@ -125,7 +127,7 @@
         if (!b.alive) return;
         v3.grow[i] = Math.min(1, v3.grow[i] + dt * 4);
         var k = 0.3 + 0.7 * v3.grow[i];
-        m.scale.set(BW * k, BH * k, 14 * k); m.material = st.mat(col.brick, "rough"); st.put(m, cx, cy, 0);
+        m.scale.set(BW * k, BH * k, 14 * k); m.material = st.mat(WALL, "rough"); st.put(m, cx, cy, 0);
       });
       v3.paddle.material = st.mat(col.ink, "shiny"); st.put(v3.paddle, g.px + PW / 2, PY + PH / 2, 0);
       var by = Math.max(g.by, BR);
@@ -183,7 +185,7 @@
           var b = g.bricks[i];
           if (!b.alive) continue;
           ctx.globalAlpha = 1 - 0.07 * b.row;            // lower rows are a little paler
-          ctx.fillStyle = col.brick;
+          ctx.fillStyle = WALL;
           ctx.fillRect(b.x, b.y, BW, BH);
         }
         ctx.globalAlpha = 1;

@@ -32,6 +32,14 @@
       slips: 0, cleared: false, note: "", noteT: 0, order: []
     };
     g.blocks = g.cols * g.rows;
+    // Every brick has its own bright colour, picked so that neighbours rarely match.
+    var PALETTE = ["#e8463a", "#f08a24", "#f2c230", "#3fae5a", "#2f8fe0", "#7a5ae0", "#e05aa8", "#22b8b0"], tint = [];
+    for (var b0 = 0; b0 < g.blocks; b0++) {
+      var pick = api.rand(PALETTE.length);
+      if (b0 % g.cols && pick === tint[b0 - 1]) pick = (pick + 1 + api.rand(PALETTE.length - 1)) % PALETTE.length;
+      tint.push(pick);
+    }
+    function brickColour(idx) { return PALETTE[tint[idx]]; }
     for (var i = 0; i < g.blocks; i++) g.order.push(i);
     for (var j = g.blocks - 1; j > 0; j--) {             // shuffle the order bricks fall in
       var k = api.rand(j + 1), t = g.order[j]; g.order[j] = g.order[k]; g.order[k] = t;
@@ -77,8 +85,8 @@
         var idx = g.order[i], c = idx % g.cols, r = Math.floor(idx / g.cols), here = i < shown, m = v3.bricks[idx];
         var bx = ox + c * BS + BS / 2, by = oy + r * BS + BS / 2;
         if (!first && v3.was[idx] && !here) {              // this brick has just broken off
-          st.toss(bx, by, 6, { w: BS - 3, h: BS - 3, d: 18, css: col.brick, v: [(Math.random() - 0.5) * 120, -40 - Math.random() * 60, 150 + Math.random() * 120], spin: 7, life: 2.8 });
-          st.burst(bx, by, 10, { n: 5, css: col.brick, size: 5, speed: 110, lift: 70 });
+          st.toss(bx, by, 6, { w: BS - 3, h: BS - 3, d: 18, css: brickColour(idx), v: [(Math.random() - 0.5) * 120, -40 - Math.random() * 60, 150 + Math.random() * 120], spin: 7, life: 2.8 });
+          st.burst(bx, by, 10, { n: 5, css: brickColour(idx), size: 5, speed: 110, lift: 70 });
           if (!api.reduceMotion) st.shake(2.5);
         }
         if (!first && !v3.was[idx] && here) v3.grow[idx] = 0;    // rebuilt: it grows back into place
@@ -88,7 +96,7 @@
         v3.grow[idx] = Math.min(1, v3.grow[idx] + dt * 4);
         var lastOne = i === shown - 1, k = (0.35 + 0.65 * v3.grow[idx]) * (lastOne ? 0.6 + 0.4 * Math.max(0, exact - (shown - 1)) : 1);
         m.scale.set((BS - 3) * k, (BS - 3) * k, 18 * k);
-        m.material = st.mat(lastOne && g.inZone ? col.signal : col.brick, "rough");
+        m.material = st.mat(brickColour(idx), lastOne && g.inZone ? "glow" : "rough");
         st.put(m, bx + sx, by + sy, lastOne && g.inZone ? 3 : 0);
       }
       var zc = zoneCentre(), zw = zoneHalf();
@@ -149,7 +157,7 @@
           var idx = g.order[i], c = idx % g.cols, r = Math.floor(idx / g.cols);
           var lastOne = i === shown - 1;
           ctx.globalAlpha = lastOne ? Math.max(0.15, exact - (shown - 1)) : 1;
-          ctx.fillStyle = (lastOne && g.inZone) ? col.signal : col.brick;
+          ctx.fillStyle = brickColour(idx);
           ctx.fillRect(ox + c * BS + gap / 2 + sx, oy + r * BS + gap / 2 + sy, BS - gap, BS - gap);
         }
         ctx.globalAlpha = 1;

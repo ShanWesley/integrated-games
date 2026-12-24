@@ -112,7 +112,11 @@
     for (var j = g.pieces.length - 1; j > 0; j--) {  // shuffle the tray order
       var k = rand(j + 1), t = g.pieces[j]; g.pieces[j] = g.pieces[k]; g.pieces[k] = t;
     }
-    g.pieces.forEach(function (p, n) { p.slot = n; });
+    // Colours: every shape is one bright colour, and the wall round the gap is a patchwork.
+    var PALETTE = ["#e8463a", "#f08a24", "#f2c230", "#3fae5a", "#2f8fe0", "#7a5ae0", "#e05aa8", "#22b8b0"];
+    var startAt = rand(PALETTE.length), wallTint = [];
+    g.pieces.forEach(function (p, n) { p.slot = n; p.colour = PALETTE[(startAt + n) % PALETTE.length]; });
+    for (var w0 = 0; w0 < COLS * ROWS; w0++) wallTint.push(PALETTE[rand(PALETTE.length)]);
 
     function pieceAt(c, r) {                         // which placed shape covers this wall square?
       for (var i = 0; i < g.pieces.length; i++) {
@@ -165,7 +169,7 @@
       p.cells.forEach(function (q) {
         var x = left + q[0] * size + pad, y = top + q[1] * size + pad, w = size - 2 * pad;
         ctx.globalAlpha = alpha;
-        ctx.fillStyle = api.col[colourKey || "brick"];
+        ctx.fillStyle = colourKey ? api.col[colourKey] : p.colour;
         ctx.fillRect(x, y, w, w);
         if (mark) {
           ctx.globalAlpha = 0.5; ctx.strokeStyle = api.col.card; ctx.lineWidth = 1.5;
@@ -197,7 +201,8 @@
       v3.tray = st.put(st.box(GW - 10, TRAY_H - 2, 6, st.mat("#888")), GW / 2, TRAY_Y + TRAY_H / 2, -26);
       for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
         if (g.gap[r][c]) continue;
-        v3.wall.push(st.put(st.box(CELL - 3, CELL - 3, 18, st.mat("#888")), WX + c * CELL + CELL / 2, WY + r * CELL + CELL / 2, 0));
+        var wb = st.put(st.box(CELL - 3, CELL - 3, 18, st.mat("#888")), WX + c * CELL + CELL / 2, WY + r * CELL + CELL / 2, 0);
+        wb.userData.colour = wallTint[r * COLS + c]; v3.wall.push(wb);
       }
       g.pieces.forEach(function (p) {
         var gp = st.group(); gp.userData = { z: 0, placed: false, boxes: [] };
@@ -217,7 +222,7 @@
       var col = api.col, dark = window.Stage3D.dark(), dt = st.dt;
       st.backdrop(col.paper);
       v3.recess.material = st.mat(col.ink, "plain", 0.5); v3.tray.material = st.mat(col.line, "rough");
-      v3.wall.forEach(function (m) { m.material = st.mat(col.brick, "rough"); });
+      v3.wall.forEach(function (m) { m.material = st.mat(m.userData.colour, "rough"); });
       var place = g.drag ? dragPlace() : null;
       g.pieces.forEach(function (p, n) {
         var gp = v3.groups[n], u = gp.userData, held = g.drag && g.drag.piece === p, left, top, size = CELL, wantZ = 0;
@@ -228,14 +233,14 @@
           u.placed = !!p.at;
           if (p.at) {                                      // just dropped into the wall
             u.z = 26;
-            st.burst(left + p.w * CELL / 2, top + p.h * CELL / 2, 12, { n: 8, css: col.brick, size: 3.5, speed: 90, lift: 40, life: 1.1 });
+            st.burst(left + p.w * CELL / 2, top + p.h * CELL / 2, 12, { n: 8, css: p.colour, size: 3.5, speed: 90, lift: 40, life: 1.1 });
             if (!api.reduceMotion) st.shake(2);
           }
         }
         u.z += (wantZ - u.z) * Math.min(1, dt * (held ? 16 : 11));
         var k = size / CELL;
         gp.scale.set(k, k, k); st.put(gp, left, top, u.z);
-        u.boxes.forEach(function (m) { m.material = st.mat(held ? col.ink : col.brick, held ? "shiny" : "rough"); });
+        u.boxes.forEach(function (m) { m.material = st.mat(p.colour, held ? "shiny" : "rough"); });
       });
       var show = place && fits(g.drag.piece, place.c, place.r);
       v3.ghost.forEach(function (m, i) {
@@ -246,7 +251,7 @@
       });
       if (g.cleared && !v3.party) {                        // finished: a shower of chips
         v3.party = true;
-        [col.go, col.signal, col.brick].forEach(function (css, i) { st.burst(GW / 2 + (i - 1) * 70, 60, 30, { n: 14, css: css, kind: "glow", size: 5, speed: 170, lift: 120, life: 2.4 }); });
+        [PALETTE[0], PALETTE[2], PALETTE[4]].forEach(function (css, i) { st.burst(GW / 2 + (i - 1) * 70, 60, 30, { n: 14, css: css, kind: "glow", size: 5, speed: 170, lift: 120, life: 2.4 }); });
       }
       if (!st.render(ctx, dark, api.reduceMotion)) { v3.failed = true; return false; }
       return true;
@@ -265,7 +270,7 @@
           for (var c = 0; c < COLS; c++) {
             var hole = g.gap[r][c];
             ctx.globalAlpha = hole ? 0.45 : 1;
-            ctx.fillStyle = hole ? col.line : col.brick;
+            ctx.fillStyle = hole ? col.line : wallTint[r * COLS + c];
             ctx.fillRect(WX + c * CELL + 1.5, WY + r * CELL + 1.5, CELL - 3, CELL - 3);
           }
         }
@@ -278,7 +283,7 @@
         if (g.drag) {
           var place = dragPlace(), dp = g.drag.piece;
           if (fits(dp, place.c, place.r)) drawShape(ctx, dp, WX + place.c * CELL, WY + place.r * CELL, CELL, 0.45, "go", false);
-          drawShape(ctx, dp, place.left, place.top, CELL, 0.9, "ink", false);
+          drawShape(ctx, dp, place.left, place.top, CELL, 0.9, null, false);
         }
         if (g.cleared) api.big(ctx, "Wall filled", GW / 2, TRAY_Y + TRAY_H / 2 + 8);
       },
