@@ -204,6 +204,11 @@ h2 {
     <h2 id="bgTitle">Background</h2>
     <div class="seg" role="group" aria-labelledby="bgTitle" id="bgSeg"></div>
     <p class="hint">Each background has a daytime look and a night look, and follows your phone's light or dark mode.</p>
+    <h2 id="soundTitle">Sound effects</h2>
+    <div class="seg" role="group" aria-labelledby="soundTitle" id="soundSeg">
+      <button type="button" id="sound-on">On</button>
+      <button type="button" id="sound-off">Off</button>
+    </div>
     <p class="hint" id="speedNote" hidden>The drawing has been made lighter to keep things smooth on this device.</p>
   </section>
 
@@ -244,6 +249,7 @@ h2 {
 <!-- three.js draws the 3D road in Drive around. It is loaded in the background ("async"), and
      if it cannot be loaded the game simply uses its own flat drawing. -->
 <script async src="lib/three.min.js"></script>
+<script src="games/sfx.js"></script>
 <script src="games/stage-3d.js"></script>
 <script src="games/drive-3d.js"></script>
 <script src="background.js"></script>
@@ -322,6 +328,16 @@ h2 {
   // ---- Background setting
   var settings = load(SETTINGS_KEY, {});
   if (!settings || typeof settings !== "object") settings = {};
+  // Sound effects: on unless you switched them off, and remembered like the background.
+  function showSound() {
+    var soundOn = settings.sound !== false;
+    if (window.Sfx) window.Sfx.set(soundOn);
+    document.getElementById("sound-on").setAttribute("aria-pressed", String(soundOn));
+    document.getElementById("sound-off").setAttribute("aria-pressed", String(!soundOn));
+  }
+  document.getElementById("sound-on").addEventListener("click", function () { settings.sound = true; save(SETTINGS_KEY, settings); showSound(); if (window.Sfx) window.Sfx.play("ping"); });
+  document.getElementById("sound-off").addEventListener("click", function () { settings.sound = false; save(SETTINGS_KEY, settings); showSound(); });
+  showSound();
   var BG = window.RelaxBackground;
   function showBackground() {
     if (!BG) return;
@@ -448,6 +464,7 @@ h2 {
     document.getElementById("storageNote").hidden = storageOk;
   }
   function onWin(round) {
+    if (window.Sfx && round.game.id !== "drive-around") window.Sfx.play("win");   // Drive around has its own sounds
     var p = prog(round.game.id), old = p.best[round.level];
     var isBest = typeof old !== "number" || round.elapsed < old;
     if (isBest) p.best[round.level] = Math.round(round.elapsed * 10) / 10;

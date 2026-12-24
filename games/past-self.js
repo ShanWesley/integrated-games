@@ -182,7 +182,7 @@
         while (g.hist.length > 2 && g.hist[1].t < keep) g.hist.shift();
 
         if (dist(g.x, g.y, g.spark.x, g.spark.y) < R + 9) {
-          g.sparks++; g.top = Math.max(g.top, g.sparks);
+          g.sparks++; g.top = Math.max(g.top, g.sparks); if (window.Sfx) window.Sfx.play("ping");
           if (g.sparks >= CFG.goal) { g.won = true; api.win(); return; }
           newSpark();
         }
@@ -191,7 +191,7 @@
           var list = copies();
           for (var i = 0; i < list.length; i++) {
             if (list[i].solid && dist(g.x, g.y, list[i].x, list[i].y) < R + GR) {
-              g.caught++; g.safe = SAFE;
+              g.caught++; g.safe = SAFE; if (window.Sfx) window.Sfx.play("buzz");
               if (g.sparks > 0) { g.sparks--; g.note = "Caught by your past. Lost a spark"; }
               else g.note = "Caught by your past";
               g.noteT = 1.6;

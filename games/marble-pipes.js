@@ -162,9 +162,9 @@
         if (g.mode === "levels") {
           if (!mask || g.cleared) return;
           begin();
-          g.grid[at.r][at.c] = turn(mask);
+          g.grid[at.r][at.c] = turn(mask); if (window.Sfx) window.Sfx.play("tick");
         } else if (g.tool === "erase") {
-          g.grid[at.r][at.c] = 0;
+          g.grid[at.r][at.c] = 0; if (window.Sfx) window.Sfx.play("tick");
         } else {
           var family = g.tool === "straight" ? STRAIGHTS : BENDS;
           // The same kind of pipe is already here: turn it. Otherwise put a new one down.
@@ -182,6 +182,7 @@
           lens.push(Math.sqrt(dx * dx + dy * dy)); total += lens[lens.length - 1];
         }
         g.roll = { pts: path.pts, lens: lens, total: total, s: 0, speed: 110, ok: path.ok, why: path.why };
+        if (window.Sfx) window.Sfx.play("pop");
         g.note = ""; g.noteT = 0;
       }
       function marbleAt(roll) {                            // where along its route the marble is
@@ -228,10 +229,13 @@
           if (g.roll) {
             var roll = g.roll;
             roll.speed = Math.min(420, roll.speed + 240 * dt);      // it picks up speed as it goes
+            var clack = Math.floor(roll.s / 34);
             roll.s += roll.speed * dt;
+            if (Math.floor(roll.s / 34) > clack) if (window.Sfx) window.Sfx.play("roll");       // a soft rumble as it rolls along
             if (roll.s >= roll.total) {
               var end = roll.pts[roll.pts.length - 1];
               g.roll = null; g.tries++;
+              if (window.Sfx) window.Sfx.play(roll.ok ? "ping" : "thud");
               if (roll.ok) {
                 if (g.mode === "levels") { g.cleared = true; api.win(); }
                 else { g.note = "It works! The marble reached the cup"; g.noteT = 4; }

@@ -42,6 +42,7 @@
       }
     }
 
+    function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
     function ballSpeed() { return BASE + 2 * g.broken.length; }   // a little faster with each brick
     function setPaddle(x) { g.px = clamp(x, 0, GW - PW); }
     function parkBall() {
@@ -54,26 +55,26 @@
       var a = (Math.random() - 0.5) * Math.PI / 3;   // up to 30 degrees either side of straight up
       var s = ballSpeed();
       g.vx = s * Math.sin(a); g.vy = -s * Math.cos(a);
-      g.launched = true;
+      g.launched = true; sfx("pop");
       api.start();
     }
     function miss() {
-      g.misses++;
+      g.misses++; sfx("buzz");
       for (var i = 0; i < PENALTY && g.broken.length; i++) g.broken.pop().alive = true;
       parkBall();
     }
     // Move the ball a small step; returns false when the ball stopped (miss or win).
     function substep(h) {
       g.bx += g.vx * h; g.by += g.vy * h;
-      if (g.bx < BR) { g.bx = BR; g.vx = Math.abs(g.vx); }
-      if (g.bx > GW - BR) { g.bx = GW - BR; g.vx = -Math.abs(g.vx); }
+      if (g.bx < BR) { g.bx = BR; g.vx = Math.abs(g.vx); sfx("tap"); }
+      if (g.bx > GW - BR) { g.bx = GW - BR; g.vx = -Math.abs(g.vx); sfx("tap"); }
       // Paddle: where the ball lands on it sets the angle it leaves at.
       if (g.vy > 0 && g.by + BR >= PY && g.by + BR <= PY + PH + 4 &&
           g.bx >= g.px - BR && g.bx <= g.px + PW + BR) {
         var off = (g.bx - (g.px + PW / 2)) / (PW / 2 + BR);
         var a = off * Math.PI / 3, s = ballSpeed();
         g.vx = s * Math.sin(a); g.vy = -s * Math.cos(a);
-        g.by = PY - BR;
+        g.by = PY - BR; sfx("bounce");
       }
       if (g.by - BR > GH) { miss(); return false; }
       for (var i = 0; i < g.bricks.length; i++) {
@@ -82,7 +83,7 @@
         var nx = clamp(g.bx, b.x, b.x + BW), ny = clamp(g.by, b.y, b.y + BH);
         var dx = g.bx - nx, dy = g.by - ny;
         if (dx * dx + dy * dy > BR * BR) continue;
-        b.alive = false; g.broken.push(b);
+        b.alive = false; g.broken.push(b); sfx("chip");
         var overlapX = Math.min(g.bx + BR - b.x, b.x + BW - (g.bx - BR));
         var overlapY = Math.min(g.by + BR - b.y, b.y + BH - (g.by - BR));
         if (overlapX < overlapY) g.vx = (g.bx < b.x + BW / 2 ? -1 : 1) * Math.abs(g.vx);

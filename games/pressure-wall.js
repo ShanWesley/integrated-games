@@ -52,6 +52,8 @@
       var c = 0.5 + 0.3 * Math.sin(g.ph1) + 0.12 * Math.sin(g.ph2 + 1.7);
       return api.clamp(c, w + 0.04, 0.9 - w);
     }
+    function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
+    g.standing = g.blocks;
     function press() { g.holding = true; g.started = true; api.start(); }
     function letGo() { g.holding = false; }
 
@@ -134,11 +136,15 @@
           g.slips++;
           g.strength = Math.min(100, g.strength + THROWBACK);
           g.p = 0; g.v = 0; g.holding = false;
-          g.note = "Too hard. The wall threw you back"; g.noteT = 1.8;
+          g.note = "Too hard. The wall threw you back"; g.noteT = 1.8; sfx("whoosh");
         }
         g.inZone = Math.abs(g.p - zoneCentre()) <= zoneHalf();
         if (g.inZone) g.strength -= DAMAGE / g.blocks * 100 * dt;
         else g.strength = Math.min(100, g.strength + REPAIR / g.blocks * 100 * dt);
+        // A brick breaking off cracks; one coming back makes a soft knock.
+        var standing = Math.ceil(g.strength / 100 * g.blocks - 1e-9);
+        if (standing < g.standing) sfx(standing === 0 ? "crumble" : "crack"); else if (standing > g.standing) sfx("rebuild");
+        g.standing = standing;
         if (g.noteT > 0) g.noteT -= dt;
         if (g.strength <= 0) { g.strength = 0; g.cleared = true; g.holding = false; api.win(); }
       },

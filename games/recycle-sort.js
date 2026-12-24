@@ -102,9 +102,10 @@
       if (!g.started) { g.started = true; api.start(); }
       if (BINS[i].key === it.bin) {
         g.sorted++; g.flash = i; g.flashT = 0.45; g.noteT = 0;
+        if (window.Sfx) window.Sfx.play(BINS[i].key);                 // each material lands with its own sound
         if (g.sorted >= g.queue.length) { g.done = true; api.win(); }
       } else {
-        g.mistakes++;
+        g.mistakes++; if (window.Sfx) window.Sfx.play("buzz");
         g.note = it.tip || (it.n + " goes in: " + labelOf(it.bin).toLowerCase());
         g.noteT = 2.6;
       }

@@ -91,10 +91,11 @@
         if (g.phase !== "add" || !byKey(key)) return;
         if (g.mode === "diy" && g.drops.length >= MAX_DROPS) { g.note = "The bowl is full. Tap Stir it"; g.noteT = 2; return; }
         begin();
-        g.have[key]++; g.drops.push(key);
+        g.have[key]++; g.drops.push(key); sfx(key === "glitter" ? "sparkle" : "splash");
         if (g.mode === "recipe" && exact()) startStir();
       }
-      function empty() { if (g.phase === "add") reset(g.mode); }
+      function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
+      function empty() { if (g.phase === "add") { reset(g.mode); sfx("whoosh"); } }
       function inside(pos, box) { return pos.x >= box.x && pos.x <= box.x + box.w && pos.y >= box.y - 5 && pos.y <= box.y + box.h + 5; }
 
       // ---- Colour: the paints mixed together, lightened by the glue.
@@ -204,7 +205,7 @@
           w.push(near);
           p.vx += ex / d * 70 * near; p.vy += ey / d * 70 * near;   // the press makes a dent that springs back
         });
-        b.grab = { x: pos.x, y: pos.y, w: w };
+        b.grab = { x: pos.x, y: pos.y, w: w }; sfx("squish");
         b.pull = { x: 0, y: 0 };
       }
       function blobDrag(pos) {                             // drag: pull the grabbed part, up to a limit
@@ -217,13 +218,15 @@
       function blobRelease() { if (g.blob) { g.blob.grab = null; g.blob.pull = { x: 0, y: 0 }; } }
 
       function finish() {
-        g.phase = "done"; g.stirring = false; g.keyStir = false;
+        g.phase = "done"; g.stirring = false; g.keyStir = false; sfx("squish");
         makeBlob();
         g.note = "Slime ready. Press it and pull it"; g.noteT = 4;
         if (g.mode === "recipe") api.win();
       }
       function stirBy(d) {                                 // d: how far the stir moved, in radians
+        var half = Math.floor(g.angle / Math.PI);
         g.angle += Math.abs(d); g.spin += d;
+        if (Math.floor(g.angle / Math.PI) > half) sfx("swish");      // a soft swish every half turn
         if (g.angle >= g.turns * Math.PI * 2) finish();
       }
       function tileAt(x, y) {

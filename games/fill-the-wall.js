@@ -186,7 +186,8 @@
     function drop(place) {
       var p = g.drag.piece;
       g.drag = null;
-      if (place && fits(p, place.c, place.r)) p.at = { c: place.c, r: place.r };
+      if (place && fits(p, place.c, place.r)) { p.at = { c: place.c, r: place.r }; if (window.Sfx) window.Sfx.play("thud"); }
+      else if (window.Sfx) window.Sfx.play("tick");
       if (g.pieces.every(function (q) { return q.at; })) { g.cleared = true; api.win(); }
     }
 
@@ -300,7 +301,7 @@
         }
         if (!found) return;
         if (!g.started) { g.started = true; api.start(); }
-        found.at = null;
+        found.at = null; if (window.Sfx) window.Sfx.play("pick");
         // On a touch screen the shape is drawn above the finger so the finger does not hide it.
         g.drag = { piece: found, x: pos.x, y: pos.y, lift: (e && e.pointerType === "mouse") ? 0 : 40 };
       },
