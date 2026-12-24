@@ -1255,7 +1255,8 @@
           { label: self ? "Keep to the limit (always on)" : "Keep to the speed limit", greyed: self, choices: onOff(self || set.keepLimit, function (v) { set.keepLimit = v; }) },
           { label: self ? "Steering turns off (always both)" : "Steering yourself turns off", greyed: self, choices: [{ text: "Centring", w: 62, on: !self && set.override === "centring", pick: function () { set.override = "centring"; } }, { text: "Both", w: 44, on: self || set.override === "both", pick: function () { set.override = "both"; } }] },
           // In Self-driving this is always on, so it is shown on and greyed out there.
-          { label: self ? "Traffic light control (always on)" : "Traffic light control", greyed: self, choices: onOff(self || set.tlc, function (v) { set.tlc = v; }) },
+          // It can only be switched while parked: turning it off on the move, close to a light, would be dangerous.
+          { label: self ? "Traffic light control (always on)" : (parked ? "Traffic light control" : "Traffic light control (P to change)"), greyed: self || !parked, choices: onOff(self || set.tlc, function (v) { set.tlc = v; }) },
           { head: "Self-driving only" },
           { label: "Automatic navigation", greyed: !self, choices: onOff(set.autoNav, function (v) { set.autoNav = v; }) },
           { label: "Change lanes to pass slower traffic", greyed: !self, choices: onOff(set.autoLane, function (v) { set.autoLane = v; }) },
