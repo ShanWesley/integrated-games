@@ -11,7 +11,7 @@
   (window.WALL_GAMES = window.WALL_GAMES || []).push({
     id: "slime-lab",
     name: "Slime lab",
-    tagline: "Mix slime from a recipe or your own way, then poke and pull it.",
+    tagline: "Mix slime from a recipe or your own way, then poke, bounce and fold it.",
     how: "Recipe: tap the pots at the bottom until each number at the top matches. If you add too much, tap Empty bowl. Then drag round and round in the bowl to stir. DIY: tap the DIY tab, add anything you like, tap Stir it, and stir. When the slime is ready, press it and pull it with your finger. More glue makes it bigger and more activator makes it firmer. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
     width: 320,
     height: 370,
@@ -31,6 +31,7 @@
       var EMPTY = { x: 224, y: 72, w: 88, h: 24 };        // "Empty bowl"
       var STIR = { x: 8, y: 72, w: 88, h: 24 };           // "Stir it" (DIY only)
       var AGAIN = { x: 95, y: 334, w: 130, h: 28 };       // "Make another" (DIY only)
+      var UNFOLD = { x: 232, y: 40, w: 80, h: 24 };       // "Unfold", while the finished slime is folded
       var MAX_DROPS = 16;                                 // how much a DIY bowl holds
       var ING = [
         { key: "glue",      label: "Glue",      colour: "#f1f1ea" },
@@ -110,7 +111,7 @@
           var c = hex(byKey(k).colour);
           for (var i = 0; i < g.have[k]; i++) { sum[0] += c[0]; sum[1] += c[1]; sum[2] += c[2]; count++; }
         });
-        if (!count) return [232, 236, 226];               // no paint: milky white
+        if (!count) return [240, 239, 234];               // no paint: the white of the glue
         var pure = [sum[0] / count, sum[1] / count, sum[2] / count];
         return mix(pure, [255, 255, 255], api.clamp(0.12 + 0.07 * g.have.glue - 0.03 * count, 0.08, 0.45));
       }
@@ -239,7 +240,14 @@
           var R = slimeR(), sx = g.blob.cx + 5, sy = g.blob.cy + 9;
           var shade = ctx.createRadialGradient(sx, sy, R * 0.75, sx, sy, R * 1.14);
           shade.addColorStop(0, "rgba(0,0,0,0.34)"); shade.addColorStop(1, "rgba(0,0,0,0)");
+          var cr = s.crease();
+          ctx.save();
+          if (cr) {                                          // folded: no shadow where the slime has been lifted away
+            var far = 600, ax = cr.x + 5 - cr.ny * far, ay = cr.y + 9 + cr.nx * far, bx2 = cr.x + 5 + cr.ny * far, by2 = cr.y + 9 - cr.nx * far;
+            ctx.beginPath(); ctx.moveTo(ax + cr.nx * 6, ay + cr.ny * 6); ctx.lineTo(bx2 + cr.nx * 6, by2 + cr.ny * 6); ctx.lineTo(bx2 - cr.nx * far, by2 - cr.ny * far); ctx.lineTo(ax - cr.nx * far, ay - cr.ny * far); ctx.closePath(); ctx.clip();
+          }
           ctx.fillStyle = shade; ctx.fillRect(sx - R * 1.2, sy - R * 1.2, R * 2.4, R * 2.4);
+          ctx.restore();
           var scale = ctx.getTransform ? ctx.getTransform().a : 1;
           var picture = s.render(Math.round(W * scale), Math.round(H * scale), window.Stage3D ? window.Stage3D.dark() : false);
           ctx.drawImage(picture, 0, 0, W, H);
@@ -251,7 +259,7 @@
         makeBlob();
         var s = surface();
         if (s) { s.fresh(); s.round(g.blob.cx, g.blob.cy, slimeR()); s.look(slimeColour(), (g.have.glitter || 0) / 3); }
-        g.note = "Slime ready. Press it and pull it"; g.noteT = 4;
+        g.note = "Slime ready. Poke it, or drag an edge to fold it"; g.noteT = 5;
         if (g.mode === "recipe") api.win();
       }
       function stirBy(d) {                                 // d: how far the stir moved, in radians
@@ -437,6 +445,7 @@
           if (g.phase === "done") {                        // just the slime on the table
             if (!in3d) blobDraw(ctx);
             if (g.mode === "diy") button(ctx, AGAIN, "Make another");
+            if (surf && !surfFailed && surf.folded()) button(ctx, UNFOLD, "Unfold");
             if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 56, "go");
             return;
           }
@@ -537,7 +546,8 @@
           } else if (g.phase === "stir") {
             g.stirring = true; g.lastA = pointerAngle(pos);
           } else if (g.mode === "diy" && inside(pos, AGAIN)) reset("diy");
-          else { blobTouch(pos); if (surf && !surfFailed) surf.press(pos.x, pos.y); }
+          else if (surf && !surfFailed && surf.folded() && inside(pos, UNFOLD)) { surf.unfold(); sfx("swish"); }
+          else { blobTouch(pos); if (surf && !surfFailed && surf.press(pos.x, pos.y) === "fold") sfx("swish"); }
         },
         move: function (pos) {
           if (g.phase === "done") { blobDrag(pos); if (surf) surf.drag(pos.x, pos.y); return; }
@@ -564,7 +574,7 @@
           return false;
         },
         status: function () {
-          if (g.phase === "done") return ["Slime ready", "Press it and pull it"];
+          if (g.phase === "done") return ["Slime ready", "Poke it. Drag an edge to fold it over"];
           if (g.phase === "stir") return ["Stirred " + Math.floor(g.angle / (Math.PI * 2)) + " of " + g.turns + " turns", "Stir in circles"];
           if (g.mode === "diy") return [g.drops.length + " of " + MAX_DROPS + " scoops in the bowl", "DIY: mix what you like"];
           return [total(g.have) + " of " + total(g.need) + " ingredients in", tooMuch() ? "Too much: empty the bowl" : "Follow the recipe"];

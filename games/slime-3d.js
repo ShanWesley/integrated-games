@@ -17,7 +17,7 @@
 
       // ---- The sheet: GW by GH points, CELL game units apart.
       var GW = 97, CELL = W / (GW - 1), GH = Math.round(H / CELL) + 1, N = GW * GH;
-      var h = new Float32Array(N), tmp = new Float32Array(N), rest = new Float32Array(N);
+      var h = new Float32Array(N), vel = new Float32Array(N), tmp = new Float32Array(N), rest = new Float32Array(N);
       function rnd(x, y) { var v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); }
       function smooth(x, y) {                               // gentle random hills
         var xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
@@ -33,7 +33,7 @@
           var fold = 1 - Math.abs(2 * smooth(x / 46 + bend + seed * 3, y / 46 - bend) - 1);     // ridges
           var fine = 1 - Math.abs(2 * smooth(x / 19 + seed, y / 19 + bend) - 1);
           rest[j * GW + i] = fold * fold * 5.5 + fine * 1.4 - 3;
-          h[j * GW + i] = 0;
+          h[j * GW + i] = 0; vel[j * GW + i] = 0;
         }
       }
       settle(1);
@@ -48,23 +48,38 @@
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
       geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage));
       geo.setIndex(index);
-      var uniforms = { uMid: { value: new THREE.Vector2(W / 2, H / 2) }, uR: { value: 90 }, uCol: { value: new THREE.Color(0xc0308a) }, uGlit: { value: 0.1 }, uT: { value: 0 }, uDim: { value: 1 } };
-      var material = new THREE.ShaderMaterial({
-        uniforms: uniforms,
+      var uniforms = { uMid: { value: new THREE.Vector2(W / 2, H / 2) }, uR: { value: 90 }, uCol: { value: new THREE.Color(0xc0308a) }, uGlit: { value: 0.1 }, uT: { value: 0 }, uDim: { value: 1 },
+        uFold: { value: new THREE.Vector4(0, 0, 1, 0) }, uFoldOn: { value: 0 }, uFlap: { value: 0 } };   // uFold: a point on the fold line, and which way the folded side lies
+      // The slime is drawn twice when it is folded: once as it lies, with the folded part cut
+      // away, and once more for the flap, which is that part flipped over the fold line.
+      function makeMaterial(flap) {
+        var mine = {}; for (var name in uniforms) mine[name] = uniforms[name];
+        mine.uFlap = { value: flap ? 1 : 0 };
+        return new THREE.ShaderMaterial({
+        uniforms: mine, depthTest: !flap, side: THREE.DoubleSide,
         vertexShader: [
-          "varying vec3 vN; varying vec2 vP; varying float vH;",
-          "void main() { vN = normal; vP = vec2(position.x, -position.y); vH = position.z;",
-          "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }"
+          "varying vec3 vN; varying vec2 vP; varying float vH; varying float vSide;",
+          "uniform vec4 uFold; uniform float uFlap;",
+          "void main() { vec3 nn = normal; vec3 p = position; vP = vec2(position.x, -position.y); vH = position.z;",
+          "  vSide = dot(vP - uFold.xy, uFold.zw);",                      // how far this point is past the fold line
+          "  if (uFlap > 0.5) {",                                          // the flap: mirror the point, and its slope, in the fold line
+          "    vec2 r = vP - 2.0 * vSide * uFold.zw; p = vec3(r.x, -r.y, position.z);",
+          "    vec2 nw = vec2(uFold.z, -uFold.w); nn.xy = nn.xy - 2.0 * dot(nn.xy, nw) * nw;",
+          "  }",
+          "  vN = nn; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }"
         ].join("\n"),
         fragmentShader: [
           "precision highp float;",
-          "varying vec3 vN; varying vec2 vP; varying float vH;",
+          "varying vec3 vN; varying vec2 vP; varying float vH; varying float vSide;",
+          "uniform vec4 uFold; uniform float uFoldOn; uniform float uFlap;",
           "uniform vec3 uCol; uniform float uGlit; uniform float uT; uniform float uDim; uniform vec2 uMid; uniform float uR;",
           "float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
           "float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
           "  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }",
           "float grain(vec2 p) { return noise(p) * 0.5 + noise(p * 2.3 + 7.0) * 0.3 + noise(p * 5.1 + 3.0) * 0.2; }",
           "void main() {",
+          "  if (uFlap > 0.5 && (uFoldOn < 0.5 || vSide <= 0.0)) discard;",   // the flap is only the folded part
+          "  if (uFlap < 0.5 && uFoldOn > 0.5 && vSide > 0.0) discard;",      // and that part is gone from underneath
           // the fine grain of the surface tilts the light a little at every pixel
           "  vec2 q = vP * 0.42; float e = 0.5;",
           "  float g0 = grain(q), gx = grain(q + vec2(e, 0.0)), gy = grain(q + vec2(0.0, e));",
@@ -90,14 +105,21 @@
           "  float twinkle = 0.65 + 0.35 * sin(uT * 2.5 + r * 60.0);",
           "  float dotShape = smoothstep(0.5, 0.12, length(inCell + vec2(hash(cell + 3.1), hash(cell + 5.9)) * 0.4 - 0.2));",
           "  col += step(1.0 - uGlit, r) * flash * twinkle * dotShape * mix(vec3(1.0), bright, 0.25) * 1.8;",
+          // folded: the flap is a touch darker by its crease, and casts a soft shadow on the slime under it
+          "  if (uFlap > 0.5) col *= 0.82 + 0.18 * smoothstep(0.0, 7.0, vSide);",
+          "  else if (uFoldOn > 0.5) { vec2 r = vP - 2.0 * vSide * uFold.zw; col *= 1.0 - 0.38 * smoothstep(uR + 8.0, uR - 3.0, length(r - uMid)) * smoothstep(0.0, -2.0, vSide); }",
           // only the round blob is drawn: the edge fades out over a pixel or two so it is smooth
           "  float edge = smoothstep(uR, uR - 1.2, length(vP - uMid));",
           "  if (edge <= 0.0) discard;",
           "  gl_FragColor = vec4(col * uDim * edge, edge);",
           "}"
         ].join("\n")
-      });
-      scene.add(new THREE.Mesh(geo, material));
+        });
+      }
+      var material = makeMaterial(false), flapMaterial = makeMaterial(true);
+      var base = new THREE.Mesh(geo, material), flap = new THREE.Mesh(geo, flapMaterial);
+      base.frustumCulled = false; flap.frustumCulled = false; flap.renderOrder = 2; flap.visible = false;
+      scene.add(base); scene.add(flap);
 
       // ---- Your finger
       var finger = null;                                   // { x, y, vx, vy } while pressing
@@ -125,24 +147,50 @@
           var d = Math.sqrt(dx * dx + dy * dy) / R, ahead = d > 0.01 ? (dx * ux + dy * uy) / (d * R) : 0;
           k = j * GW + i;
           var dent = Math.exp(-d * d * 1.4), rim = Math.exp(-(d - 1.55) * (d - 1.55) * 3.2) * (0.55 + 0.6 * ahead);
-          h[k] += (-(h[k] + 13) * dent * 0.22 + rim * 0.5) * push;       // the dent stops deepening near 13 units
+          h[k] += (-13 - h[k]) * dent * Math.min(1, 14 * dt) + rim * 0.5 * push;   // pressed down to about 13 units deep
+          vel[k] *= 1 - dent;                                // held still under the finger
           if (h[k] > 14) h[k] = 14;
         }
       }
-      function ooze(dt) {                                  // left alone, slime slowly levels itself
-        var spread = Math.min(0.2, dt * 1.1), back = Math.min(1, dt * 0.07), i, j, k;
-        for (j = 1; j < GH - 1; j++) for (i = 1; i < GW - 1; i++) {
-          k = j * GW + i;
-          tmp[k] = h[k] + (h[k - 1] + h[k + 1] + h[k - GW] + h[k + GW] - 4 * h[k]) * spread - h[k] * back;
+      // Slime is springy: let go and a dent bounces back up, overshoots, and sends a wobble across
+      // the surface that dies away. Each point has a height and a speed, like a weight on a spring
+      // that is also tied to its four neighbours.
+      function ooze(dt) {
+        var i, j, k, part = dt / 2;
+        for (var twice = 0; twice < 2; twice++) {
+          for (j = 1; j < GH - 1; j++) for (i = 1; i < GW - 1; i++) {
+            k = j * GW + i;
+            vel[k] += ((h[k - 1] + h[k + 1] + h[k - GW] + h[k + GW] - 4 * h[k]) * 85 - h[k] * 16) * part;
+            vel[k] *= 1 - 2.4 * part;
+            tmp[k] = h[k] + vel[k] * part;
+          }
+          for (j = 1; j < GH - 1; j++) for (i = 1; i < GW - 1; i++) { k = j * GW + i; h[k] = tmp[k]; }
         }
-        for (j = 1; j < GH - 1; j++) for (i = 1; i < GW - 1; i++) { k = j * GW + i; h[k] = tmp[k]; }
+      }
+      // The whole blob bounces too: "squash" swings above and below 0 after every press and let-go.
+      var squash = 0, squashV = 0, size = 90;
+      // Folding. Drag from the edge and that edge comes with your finger, folding the slime over
+      // along a straight crease. from: the point on the edge you took. at: where it is now (it
+      // follows "to" on a spring, so the flap wobbles). Drag it back, or let go early, to unfold.
+      var fold = { on: false, held: false, from: { x: 0, y: 0 }, at: { x: 0, y: 0 }, v: { x: 0, y: 0 }, to: { x: 0, y: 0 } }, folds = 0;
+      function foldStep(dt) {
+        if (!fold.on) { uniforms.uFoldOn.value = 0; flap.visible = false; return; }
+        fold.v.x += ((fold.to.x - fold.at.x) * 150 - fold.v.x * 9) * dt; fold.v.y += ((fold.to.y - fold.at.y) * 150 - fold.v.y * 9) * dt;
+        fold.at.x += fold.v.x * dt; fold.at.y += fold.v.y * dt;
+        var dx = fold.from.x - fold.at.x, dy = fold.from.y - fold.at.y, d = Math.sqrt(dx * dx + dy * dy);
+        var home = fold.to.x === fold.from.x && fold.to.y === fold.from.y;
+        if (!fold.held && home && d < 1.2 && Math.abs(fold.v.x) + Math.abs(fold.v.y) < 8) { fold.on = false; uniforms.uFoldOn.value = 0; flap.visible = false; return; }   // fully open again
+        // Past the edge (the spring overshoots as it opens) nothing is folded.
+        var ox = fold.at.x - blob.x, oy = fold.at.y - blob.y, showing = d > 0.6 && ox * ox + oy * oy < size * size;
+        uniforms.uFoldOn.value = showing ? 1 : 0; flap.visible = showing;
+        if (showing) uniforms.uFold.value.set((fold.from.x + fold.at.x) / 2, (fold.from.y + fold.at.y) / 2, dx / d, dy / d);
       }
       function shape() {                                   // heights and the slope of the surface at every point
         var i, j, k;
         for (j = 0; j < GH; j++) for (i = 0; i < GW; i++) {    // a dome, with the folds and your dents on top of it
           k = j * GW + i;
           var bx = i * CELL - blob.x, by = j * CELL - blob.y, s2 = (bx * bx + by * by) / (blob.R * blob.R);
-          pos[k * 3 + 2] = s2 >= 1 ? 0 : blob.R * 0.3 * Math.sqrt(1 - s2) + (rest[k] + h[k]) * (1 - s2 * s2);
+          pos[k * 3 + 2] = s2 >= 1 ? 0 : blob.R * 0.3 * (1 - 0.4 * squash) * Math.sqrt(1 - s2) + (rest[k] + h[k]) * (1 - s2 * s2);
         }
         for (j = 0; j < GH; j++) for (i = 0; i < GW; i++) {
           k = j * GW + i;
@@ -159,17 +207,50 @@
         look: function (colour, glitter) {
           var c = uniforms.uCol.value; c.setRGB(colour[0] / 255, colour[1] / 255, colour[2] / 255);
           var hsl = {}; c.getHSL(hsl);
-          if (hsl.s > 0.08) c.setHSL(hsl.h, Math.min(1, hsl.s * 1.25 + 0.1), Math.min(0.56, hsl.l * 0.92));   // rich, like wet slime
-          else c.setHSL(hsl.h, hsl.s, 0.78);
+          // Painted slime is made rich, like wet slime. Slime with no paint in it stays white:
+          // it must not pick up a tint of its own.
+          if (hsl.s > 0.22 && hsl.l < 0.9) c.setHSL(hsl.h, Math.min(1, hsl.s * 1.25 + 0.1), Math.min(0.56, hsl.l * 0.92));
+          else c.setRGB(0.83, 0.83, 0.82);
           uniforms.uGlit.value = 0.05 + 0.4 * Math.min(1, glitter);
         },
-        fresh: function () { settle(1 + Math.random() * 50); finger = null; },
+        fresh: function () { settle(1 + Math.random() * 50); finger = null; fold.on = false; fold.held = false; squash = 0; squashV = 2.5; },
         // Where the round slime sits and how big it is, in game units.
-        round: function (x, y, R) { blob.x = x; blob.y = y; blob.R = R; uniforms.uMid.value.set(x, y); uniforms.uR.value = R; },
-        inside: function (x, y) { var dx = x - blob.x, dy = y - blob.y; return dx * dx + dy * dy < blob.R * blob.R; },
-        press: function (x, y) { if (this.inside(x, y)) { finger = { x: x, y: y, vx: 0, vy: 0, tx: x, ty: y }; pokes++; } },
-        drag: function (x, y) { if (finger) { finger.tx = x; finger.ty = y; } },
-        release: function () { finger = null; },
+        round: function (x, y, R) { blob.x = x; blob.y = y; blob.R = R; size = R; uniforms.uMid.value.set(x, y); uniforms.uR.value = R; },
+        inside: function (x, y) { var dx = x - blob.x, dy = y - blob.y; return dx * dx + dy * dy < size * size; },
+        // Says what the press did: "fold" (took hold of an edge or the flap), "poke", or "" (missed).
+        press: function (x, y) {
+          var dx = x - blob.x, dy = y - blob.y, d = Math.sqrt(dx * dx + dy * dy);
+          var ax = x - fold.at.x, ay = y - fold.at.y;
+          if (fold.on && ax * ax + ay * ay < 30 * 30) { fold.held = true; fold.to.x = x; fold.to.y = y; squashV += 1.2; return "fold"; }   // took the flap again
+          if (d > size * 0.7 && d < size + 12) {                // took hold of the edge: a new fold starts here
+            fold.on = true; fold.held = true; folds++;
+            fold.from.x = blob.x + dx / d * size; fold.from.y = blob.y + dy / d * size;
+            fold.at.x = fold.from.x; fold.at.y = fold.from.y; fold.v.x = fold.v.y = 0; fold.to.x = x; fold.to.y = y;
+            squashV += 1.2; return "fold";
+          }
+          if (d < size) { finger = { x: x, y: y, vx: 0, vy: 0, tx: x, ty: y }; pokes++; squashV += 2.4; return "poke"; }
+          return "";
+        },
+        drag: function (x, y) {
+          if (fold.held) {                                      // the edge goes where your finger goes, but stays on the slime
+            var dx = x - blob.x, dy = y - blob.y, d = Math.sqrt(dx * dx + dy * dy), most = size * 0.97;
+            if (d > most) { x = blob.x + dx / d * most; y = blob.y + dy / d * most; }
+            fold.to.x = x; fold.to.y = y;
+          } else if (finger) { finger.tx = x; finger.ty = y; }
+        },
+        release: function () {
+          if (fold.held) {
+            fold.held = false;
+            var dx = fold.to.x - fold.from.x, dy = fold.to.y - fold.from.y;
+            if (Math.sqrt(dx * dx + dy * dy) < size * 0.3) { fold.to.x = fold.from.x; fold.to.y = fold.from.y; }   // barely folded, or put back: it springs open
+            squashV -= 1.4;
+          } else if (finger) squashV -= 1.8;
+          finger = null;
+        },
+        unfold: function () { if (fold.on) { fold.held = false; fold.to.x = fold.from.x; fold.to.y = fold.from.y; squashV -= 1.4; } },
+        // The crease while folded: a point on it and the direction of the part that was folded away. Otherwise null.
+        crease: function () { var f = uniforms.uFold.value; return uniforms.uFoldOn.value ? { x: f.x, y: f.y, nx: f.z, ny: f.w } : null; },
+        folded: function () { return fold.on && !(fold.to.x === fold.from.x && fold.to.y === fold.from.y); },
         step: function (dt) {
           dt = Math.min(dt, 0.05); time += dt;
           if (finger) {
@@ -179,6 +260,9 @@
             finger.x = finger.tx; finger.y = finger.ty;
           }
           ooze(dt);
+          squashV += (-150 * squash - 7 * squashV) * dt; squash += squashV * dt;      // the blob's own bounce
+          blob.R = size * (1 + 0.05 * squash); uniforms.uR.value = blob.R;
+          foldStep(dt);
         },
         // Draws the slime and gives back the canvas holding the picture.
         render: function (pxW, pxH, dark) {
@@ -190,9 +274,9 @@
         },
         info: function () {                                // for looking inside while testing
           var low = 0, high = 0; for (var k = 0; k < N; k++) { if (h[k] < low) low = h[k]; if (h[k] > high) high = h[k]; }
-          return { points: N, deepest: low, highest: high, pokes: pokes, pressing: !!finger };
+          return { points: N, deepest: low, highest: high, pokes: pokes, pressing: !!finger, folded: fold.on, folds: folds, squash: squash, flapShown: flap.visible };
         },
-        dispose: function () { try { geo.dispose(); material.dispose(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); } catch (e) {} }
+        dispose: function () { try { geo.dispose(); material.dispose(); flapMaterial.dispose(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); } catch (e) {} }
       };
     }
   };
