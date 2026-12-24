@@ -169,6 +169,9 @@
       }
       // The whole blob bounces too: "squash" swings above and below 0 after every press and let-go.
       var squash = 0, squashV = 0, size = 90;
+      // Bouncing (the B key) throws the blob up off the table: lift is how high it is, home is where it rests.
+      // Squeezing (holding the up and down arrows together) presses it flat and wide until you let go.
+      var lift = 0, liftV = 0, home = { x: W / 2, y: H / 2 }, squeezed = false, hops = 0;
       // Folding. Drag from the edge and that edge comes with your finger, folding the slime over
       // along a straight crease. from: the point on the edge you took. at: where it is now (it
       // follows "to" on a spring, so the flap wobbles). Drag it back, or let go early, to unfold.
@@ -190,7 +193,7 @@
         for (j = 0; j < GH; j++) for (i = 0; i < GW; i++) {    // a dome, with the folds and your dents on top of it
           k = j * GW + i;
           var bx = i * CELL - blob.x, by = j * CELL - blob.y, s2 = (bx * bx + by * by) / (blob.R * blob.R);
-          pos[k * 3 + 2] = s2 >= 1 ? 0 : blob.R * 0.3 * (1 - 0.4 * squash) * Math.sqrt(1 - s2) + (rest[k] + h[k]) * (1 - s2 * s2);
+          pos[k * 3 + 2] = s2 >= 1 ? 0 : blob.R * 0.3 * Math.max(0.25, 1 - 0.42 * squash) * Math.sqrt(1 - s2) + (rest[k] + h[k]) * (1 - s2 * s2);
         }
         for (j = 0; j < GH; j++) for (i = 0; i < GW; i++) {
           k = j * GW + i;
@@ -215,7 +218,7 @@
         },
         fresh: function () { settle(1 + Math.random() * 50); finger = null; fold.on = false; fold.held = false; squash = 0; squashV = 2.5; },
         // Where the round slime sits and how big it is, in game units.
-        round: function (x, y, R) { blob.x = x; blob.y = y; blob.R = R; size = R; uniforms.uMid.value.set(x, y); uniforms.uR.value = R; },
+        round: function (x, y, R) { home.x = x; home.y = y; lift = 0; liftV = 0; blob.x = x; blob.y = y; blob.R = R; size = R; uniforms.uMid.value.set(x, y); uniforms.uR.value = R; },
         inside: function (x, y) { var dx = x - blob.x, dy = y - blob.y; return dx * dx + dy * dy < size * size; },
         // Says what the press did: "fold" (took hold of an edge or the flap), "poke", or "" (missed).
         press: function (x, y) {
@@ -247,6 +250,9 @@
           } else if (finger) squashV -= 1.8;
           finger = null;
         },
+        bounce: function () { if (lift < 2) { liftV = 280; lift = 0.01; squashV -= 2.5; hops++; return true; } return false; },
+        squeeze: function (on) { squeezed = !!on; },
+        lift: function () { return lift; },
         unfold: function () { if (fold.on) { fold.held = false; fold.to.x = fold.from.x; fold.to.y = fold.from.y; squashV -= 1.4; } },
         // The crease while folded: a point on it and the direction of the part that was folded away. Otherwise null.
         crease: function () { var f = uniforms.uFold.value; return uniforms.uFoldOn.value ? { x: f.x, y: f.y, nx: f.z, ny: f.w } : null; },
@@ -260,8 +266,13 @@
             finger.x = finger.tx; finger.y = finger.ty;
           }
           ooze(dt);
-          squashV += (-150 * squash - 7 * squashV) * dt; squash += squashV * dt;      // the blob's own bounce
-          blob.R = size * (1 + 0.05 * squash); uniforms.uR.value = blob.R;
+          squashV += (-150 * (squash - (squeezed ? 1.7 : 0)) - 7 * squashV) * dt; squash += squashV * dt;      // the blob's own bounce
+          if (lift > 0 || liftV > 0) {                         // in the air: up, then down under gravity, landing with a squash and a smaller bounce
+            liftV -= 640 * dt; lift += liftV * dt;
+            if (lift <= 0) { lift = 0; squashV += Math.min(7, -liftV / 28); liftV = liftV < -90 ? -liftV * 0.45 : 0; }
+          }
+          blob.y = home.y - lift; uniforms.uMid.value.set(blob.x, blob.y);
+          blob.R = size * (1 + 0.08 * squash); uniforms.uR.value = blob.R;
           foldStep(dt);
         },
         // Draws the slime and gives back the canvas holding the picture.
@@ -274,7 +285,7 @@
         },
         info: function () {                                // for looking inside while testing
           var low = 0, high = 0; for (var k = 0; k < N; k++) { if (h[k] < low) low = h[k]; if (h[k] > high) high = h[k]; }
-          return { points: N, deepest: low, highest: high, pokes: pokes, pressing: !!finger, folded: fold.on, folds: folds, squash: squash, flapShown: flap.visible };
+          return { points: N, deepest: low, highest: high, pokes: pokes, pressing: !!finger, folded: fold.on, folds: folds, squash: squash, lift: lift, hops: hops, squeezed: squeezed, flapShown: flap.visible };
         },
         dispose: function () { try { geo.dispose(); material.dispose(); flapMaterial.dispose(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); } catch (e) {} }
       };

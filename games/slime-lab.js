@@ -12,7 +12,7 @@
     id: "slime-lab",
     name: "Slime lab",
     tagline: "Mix slime from a recipe or your own way, then poke, bounce and fold it.",
-    how: "Recipe: tap the pots at the bottom until each number at the top matches. If you add too much, tap Empty bowl. Then drag round and round in the bowl to stir. DIY: tap the DIY tab, add anything you like, tap Stir it, and stir. When the slime is ready, press it and pull it with your finger. More glue makes it bigger and more activator makes it firmer. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
+    how: "Recipe: tap the pots at the bottom until each number at the top matches. If you add too much, tap Empty bowl. Then drag round and round in the bowl to stir. DIY: tap the DIY tab, add anything you like, tap Stir it, and stir. When the slime is ready, press it and pull it with your finger. More glue makes it bigger and more activator makes it firmer. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs. With the finished slime: B makes it bounce, and holding the up and down arrows together squeezes it.",
     width: 320,
     height: 370,
     playAfterWin: true,
@@ -222,6 +222,7 @@
 
       // ---- The finished slime fills the whole screen (see slime-3d.js). If that cannot run
       // on this device, the older, smaller slime below is used instead.
+      var arrows = { up: false, down: false, both: false };
       var H = 370, surf = null, surfFailed = false, lastSurfT = 0;
       function surface() {
         if (surfFailed || !window.Slime3D) return null;
@@ -237,12 +238,12 @@
         if (!s || !g.blob) return false;
         try {
           // a soft shadow on the table under the slime
-          var R = slimeR(), sx = g.blob.cx + 5, sy = g.blob.cy + 9;
+          var up = s.lift(), R = slimeR() * (1 - Math.min(0.3, up / 260)), sx = g.blob.cx + 5, sy = g.blob.cy + 9;   // higher up, the shadow is smaller and fainter
           var shade = ctx.createRadialGradient(sx, sy, R * 0.75, sx, sy, R * 1.14);
-          shade.addColorStop(0, "rgba(0,0,0,0.34)"); shade.addColorStop(1, "rgba(0,0,0,0)");
+          shade.addColorStop(0, "rgba(0,0,0," + (0.34 - Math.min(0.16, up / 400)).toFixed(2) + ")"); shade.addColorStop(1, "rgba(0,0,0,0)");
           var cr = s.crease();
           ctx.save();
-          if (cr) {                                          // folded: no shadow where the slime has been lifted away
+          if (cr && up < 1) {                                // folded: no shadow where the slime has been lifted away
             var far = 600, ax = cr.x + 5 - cr.ny * far, ay = cr.y + 9 + cr.nx * far, bx2 = cr.x + 5 + cr.ny * far, by2 = cr.y + 9 - cr.nx * far;
             ctx.beginPath(); ctx.moveTo(ax + cr.nx * 6, ay + cr.ny * 6); ctx.lineTo(bx2 + cr.nx * 6, by2 + cr.ny * 6); ctx.lineTo(bx2 - cr.nx * far, by2 - cr.ny * far); ctx.lineTo(ax - cr.nx * far, ay - cr.ny * far); ctx.closePath(); ctx.clip();
           }
@@ -446,7 +447,13 @@
             if (!in3d) blobDraw(ctx);
             if (g.mode === "diy") button(ctx, AGAIN, "Make another");
             if (surf && !surfFailed && surf.folded()) button(ctx, UNFOLD, "Unfold");
-            if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 56, "go");
+            if (surf && !surfFailed) {                         // the keys, listed on screen
+              ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = col.muted;
+              ctx.font = "400 10.5px 'Atkinson Hyperlegible', Arial, sans-serif";
+              ctx.fillText("Keys:  B = bounce", 10, 48);
+              ctx.fillText("\u2191 and \u2193 together = squeeze", 10, 61);
+            }
+            if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 86, "go");
             return;
           }
 
@@ -564,8 +571,18 @@
           g.lastA = a;
         },
         up: function () { g.stirring = false; g.lastA = null; blobRelease(); if (surf) surf.release(); },
-        cancel: function () { g.stirring = false; g.lastA = null; g.keyStir = false; blobRelease(); if (surf) surf.release(); },
+        cancel: function () { g.stirring = false; g.lastA = null; g.keyStir = false; blobRelease(); arrows.up = arrows.down = arrows.both = false; if (surf) { surf.release(); surf.squeeze(false); } },
         key: function (key, isDown) {
+          // The finished slime: B makes it bounce, and holding the up and down arrows together squeezes it.
+          if (key === "ArrowUp" || key === "ArrowDown") {
+            if (g.phase !== "done") return false;
+            if (key === "ArrowUp") arrows.up = isDown; else arrows.down = isDown;
+            var both = arrows.up && arrows.down;
+            if (surf && !surfFailed) { if (both && !arrows.both) sfx("squish"); surf.squeeze(both); }
+            arrows.both = both;
+            return true;
+          }
+          if ((key === "b" || key === "B") && g.phase === "done") { if (isDown && surf && !surfFailed && surf.bounce()) sfx("bounce"); return true; }
           if (key === " ") { g.keyStir = isDown; if (isDown) begin(); return true; }
           if (!isDown) return false;
           if (key >= "1" && key <= "6") { add(ING[Number(key) - 1].key); return true; }

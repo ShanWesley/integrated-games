@@ -1645,7 +1645,11 @@
         else { put(B.acc, 6, 74); put(B.minus, 84, 36); put(B.set, 124, 72); put(B.plus, 200, 36); put(B.gap, 240, 74); }
       }
       applyLayout();
-      function toggleHold() { set.avh = !set.avh; saveSettings(); if (!set.avh) g.hold = false; say(set.avh ? "AVH on: brake to a stop and the car holds itself" : "AVH off", 2.2); }
+      function toggleHold() {
+        if (g.gear === "P" || g.gear === "N") { say("AVH is not available in " + g.gear + ". Choose D or R", 2.2); return; }
+        if (g.acc) { say("AVH is always on while the car drives itself", 2.2); return; }
+        set.avh = !set.avh; saveSettings(); if (!set.avh) g.hold = false; say(set.avh ? "AVH on: brake to a stop and the car holds itself" : "AVH off", 2.2);
+      }
       function selfButton() {                               // one tap: the whole system on or off, or back to steering after you took over
         if (g.acc && g.overridden) { g.overridden = false; syncCentring(); say("Self-driving is steering again"); }
         else toggleAcc();
@@ -1711,7 +1715,12 @@
         button(c, B.sigR, "\u21E8", (g.signal === 1 && blink) || flash, "go");
         button(c, B.settings, "Settings", false);
         button(c, B.brake, "Brake", g.pedalBrake, "signal");
-        button(c, B.avh, g.hold ? "HOLD" : "AVH", set.avh, g.hold ? "signal" : "go");   // lit when switched on, red while it is holding the car
+        // AVH: lit when switched on, red while it is holding the car. While the car is driving
+        // itself it does its own holding, so the button shows On, greyed, and cannot be changed.
+        // In P and N there is nothing to hold, so it is off and greyed out there.
+        if (g.gear === "P" || g.gear === "N") { c.globalAlpha = 0.4; button(c, B.avh, "AVH", false); c.globalAlpha = 1; }
+        else if (g.acc) { c.globalAlpha = 0.45; button(c, B.avh, "AVH", true, "go"); c.globalAlpha = 1; }
+        else button(c, B.avh, g.hold ? "HOLD" : "AVH", set.avh, g.hold ? "signal" : "go");
         button(c, B.go, "Go", g.pedalGo);
       }
       function drawDash(ctx) {
