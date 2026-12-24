@@ -614,7 +614,7 @@
       }
       function setFollow(to) {
         if (selfDriving()) { say("Self-driving sets the gap itself", 1.8); return; }
-        set.follow = clamp(to, 2, 4); saveSettings(); say("Gap " + set.follow + " (2 is closest, 4 is furthest)", 1.8);
+        set.follow = clamp(to, 2, 4); saveSettings(); say("Gap " + set.follow, 1.5);
       }
       // A turn begins: from "start" the road bends that way for a quarter circle, and the route is checked.
       function beginTurn(k, dir, start) {
@@ -1508,7 +1508,7 @@
             { text: "Self-driving", w: 82, on: self, pick: function () { set.mode = "self"; syncCentring(); applyLayout(); } }] },
           // Self-driving treats every assistance feature as switched on, so those rows show On and are greyed out there.
           { label: self ? "Lane centring (always on)" : "Lane centring with cruise", greyed: self, choices: onOff(self || (g.centringWanted && !g.overridden), function (v) { g.centringWanted = v; g.overridden = false; set.centring = v; syncCentring(); }) },
-          { label: self ? "Follow distance (automatic)" : "Follow distance", greyed: self, choices: [{ text: "\u2212", pick: function () { setFollow(set.follow - 1); } }, { text: self ? "Auto" : set.follow + " (2\u20134)", on: true, wide: true }, { text: "+", pick: function () { setFollow(set.follow + 1); } }] },
+          { label: self ? "Follow distance (automatic)" : "Follow distance", greyed: self, choices: [{ text: "\u2212", pick: function () { setFollow(set.follow - 1); } }, { text: self ? "Auto" : String(set.follow), on: true, wide: true }, { text: "+", pick: function () { setFollow(set.follow + 1); } }] },
           { label: self ? "Keep to the limit (always on)" : "Keep to the speed limit", greyed: self, choices: onOff(self || set.keepLimit, function (v) { set.keepLimit = v; }) },
           { label: self ? "Steering turns off (always both)" : "Steering yourself turns off", greyed: self, choices: [{ text: "Centring", w: 62, on: !self && set.override === "centring", pick: function () { set.override = "centring"; } }, { text: "Both", w: 44, on: self || set.override === "both", pick: function () { set.override = "both"; } }] },
           // In Self-driving this is always on, so it is shown on and greyed out there.
