@@ -30,7 +30,7 @@
 
   function loadSettings() {
     var out = {}, saved = null, k;
-    try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"); } catch (e) {}
+    try { saved = JSON.parse((window.Store ? window.Store.get(SETTINGS_KEY) : localStorage.getItem(SETTINGS_KEY)) || "null"); } catch (e) {}
     for (k in DEFAULTS) out[k] = DEFAULTS[k];
     if (saved && typeof saved === "object") {
       if (saved.density >= 0 && saved.density <= 2) out.density = Math.floor(saved.density);
@@ -70,11 +70,22 @@
     },
 
     create: function (api) {
-      // The shape follows the window. In a tall window (a phone) the game is 320 wide. In a wide
-      // one (a laptop) it is 600 wide, so the road picture fills the screen and shows much more to
-      // each side. The dashboard and the writing stay DW wide, in the middle (OX is where they start).
-      var wideWindow = window.innerWidth >= 820 && window.innerWidth > window.innerHeight * 1.15;
-      var DW = 320, W = wideWindow ? 600 : 320, OX = (W - DW) / 2, H = 470, VIEW_H = 290;   // the road picture is the top part; the dashboard is below
+      // The shape follows the window, so the game fills it without being stretched.
+      //   Tall window (a phone): 320 wide, the road picture on top and the dashboard below.
+      //   Wider window: the same, but the road picture is wider.
+      //   Very wide window (a laptop): the road picture fills the left from top to bottom, and the
+      //     dashboard sits beside it on the right. The game is made exactly as wide as the window allows.
+      // VW is the road picture's width. DW is the dashboard's width. TOP, MID and DASH say where the
+      // trip lines, the messages and the dashboard are drawn.
+      var roomW = Math.min(window.innerWidth - 40, 2200), roomH = Math.max(240, window.innerHeight - 233), ratio = roomW / roomH;
+      var big = window.innerWidth >= 820, sideBySide = big && ratio >= 1.8;
+      var DW = 320, VIEW_H = 290, DASH_H = 180;
+      var H = sideBySide ? VIEW_H : VIEW_H + DASH_H;
+      var W = sideBySide ? api.clamp(Math.round(H * ratio), 600, 900) : (big && ratio > 0.9 ? api.clamp(Math.round(H * ratio), 320, 640) : 320);
+      var VW = sideBySide ? W - DW : W, OX = (W - DW) / 2;
+      var TOP = sideBySide ? { x: VW, y: 0 } : { x: OX, y: 0 }, MID = { x: (VW - DW) / 2, y: 0 }, DASH = sideBySide ? { x: VW, y: -DASH_H } : { x: OX, y: 0 };
+      var PANEL_K = Math.min(1, H / 470), PANEL_X = (W - DW * PANEL_K) / 2;      // Settings is shrunk to fit a short picture
+      this.height = H;
       this.width = W;
       var n = api.level;                                    // 0 for level 1, with no top level
       // ---- The road, in metres
@@ -95,7 +106,7 @@
       var clamp = api.clamp, rand = api.rand;
 
       var set = loadSettings();
-      function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(set)); } catch (e) {} }
+      function saveSettings() { try { if (window.Store) window.Store.set(SETTINGS_KEY, JSON.stringify(set)); else localStorage.setItem(SETTINGS_KEY, JSON.stringify(set)); } catch (e) {} }
 
       var g = {
         s: 0, x: 0, v: 0,                                   // how far along the road, how far left or right, how fast (minus is backwards)
@@ -699,8 +710,9 @@
                 }
                 if (toLine < 230 && !selfDriving()) { g.lineShow = proceed ? "go" : "stop"; g.lineK = light.k; }   // Self-driving is fully automatic, so it shows no stop or go line
               }
-              // Self-driving gives way at zebra crossings: it stops short of one while anyone is on your half of it.
-              if (selfDriving()) {
+              // Cruise gives way at zebra crossings by itself, in Driving assistance and in Self-driving:
+              // it stops short of one while anyone is on your half of it, then sets off again.
+              {
                 var people = crossingAhead(g.s + 2.3, "ours");
                 if (people !== null && people < g.v * g.v / (2 * 2.2) + 14 + g.v) {
                   cruise = Math.min(cruise, people > 1.5 ? -(g.v * g.v) / (2 * (people - 0.8)) : -4);
@@ -934,7 +946,7 @@
             if (inTheWay(who, "ours") && Math.abs(who.x - g.x) < 5.5) busy = true;
             if (Math.abs(who.x - g.x) < 1.5) hit = true;
           });
-          if (busy && !(selfDriving() && g.acc) && g.v > 3 && z.s - front < 70 && z.s - front > 8 && g.zebTold !== z.id) { g.zebTold = z.id; say("Zebra crossing: give way to the people on it", 3); chime("warn"); }
+          if (busy && !g.acc && g.v > 3 && z.s - front < 70 && z.s - front > 8 && g.zebTold !== z.id) { g.zebTold = z.id; say("Zebra crossing: give way to the people on it", 3); chime("warn"); }
           var on = front > z.s - 1.5 && g.s - 2.3 < z.s + 1.5;
           if (on && g.v > 0.8 && !g.over) {
             if (hit) gameOver("You hit a pedestrian");
@@ -1036,7 +1048,7 @@
           return [p.x + Math.cos(p.th) * lateral, p.z - Math.sin(p.th) * lateral];
         }
         // 2. Perspective. A ground point becomes a screen point; shapes are cut off where they pass behind the camera.
-        function toScreen(pt) { var sc = FOCAL / (pt[1] + CAM_BACK); return [W / 2 + pt[0] * sc, HORIZON + CAM_H * sc]; }
+        function toScreen(pt) { var sc = FOCAL / (pt[1] + CAM_BACK); return [VW / 2 + pt[0] * sc, HORIZON + CAM_H * sc]; }
         function ground(pts, colour) {
           if (sink) { sink.poly(pts, colour); return; }
           var out = [], n = pts.length, edge = NEAR - CAM_BACK;
@@ -1055,7 +1067,7 @@
           var zc = pt[1] + CAM_BACK;
           if (zc < 2) return null;
           var sc = FOCAL / zc;
-          return { x: W / 2 + pt[0] * sc, y: HORIZON + CAM_H * sc, scale: sc, z: zc };
+          return { x: VW / 2 + pt[0] * sc, y: HORIZON + CAM_H * sc, scale: sc, z: zc };
         }
         function nearJunction(s, extra) {
           var k = Math.max(0, Math.round((s - J_FIRST) / J_EVERY));
@@ -1067,7 +1079,7 @@
         var sky = ctx.createLinearGradient(0, 0, 0, HORIZON);
         if (dark) { sky.addColorStop(0, "#050b14"); sky.addColorStop(1, "#16263a"); }
         else { sky.addColorStop(0, "#9fd0ee"); sky.addColorStop(1, "#e4f2f0"); }
-        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, HORIZON + 1);
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, VW, HORIZON + 1);
         if (dark) {                                          // a few stars and a moon; they swing round with the view when you turn
           ctx.fillStyle = "#dfe8f5";
           for (var st = 0; st < 34; st++) {
@@ -1082,12 +1094,12 @@
         var slide = g.pan - poseAt(g.s + 150).th * 150;       // the hills slide as the road bends, and swing right round in a turn
         ctx.fillStyle = dark ? "#0a1512" : "#8fbf8a";
         ctx.beginPath(); ctx.moveTo(0, HORIZON + 1);
-        for (var hx = 0; hx <= W; hx += 16) ctx.lineTo(hx, HORIZON - 14 - 9 * Math.sin((hx + slide) * 0.021) - 6 * Math.sin((hx + slide) * 0.05 + 2));
-        ctx.lineTo(W, HORIZON + 1); ctx.closePath(); ctx.fill();
+        for (var hx = 0; hx <= VW; hx += 16) ctx.lineTo(hx, HORIZON - 14 - 9 * Math.sin((hx + slide) * 0.021) - 6 * Math.sin((hx + slide) * 0.05 + 2));
+        ctx.lineTo(VW, HORIZON + 1); ctx.closePath(); ctx.fill();
         var grassA = dark ? "#10291a" : "#79b56f", grassB = dark ? "#0d2216" : "#6fab66";
         var roadA = dark ? "#2b2f37" : "#5a5f69", roadB = dark ? "#272b33" : "#555a64";
         var paint = dark ? "#d9dde3" : "#f2f2ee";              // at night the paint is reflective, and the dark does the dimming
-        ctx.fillStyle = grassA; ctx.fillRect(0, HORIZON, W, VIEW_H - HORIZON);
+        ctx.fillStyle = grassA; ctx.fillRect(0, HORIZON, VW, VIEW_H - HORIZON);
         // To keep the drawing quick, neighbouring slices that need the same thing are joined into
         // one long shape and filled once, instead of being filled one slice at a time.
         function along(left, right, colour, wanted) {
@@ -1232,15 +1244,15 @@
         if (dark && !sink) {
           var fade = ctx.createLinearGradient(0, HORIZON, 0, VIEW_H);
           fade.addColorStop(0, "rgba(3,6,11,0.9)"); fade.addColorStop(0.3, "rgba(3,6,11,0.66)"); fade.addColorStop(1, "rgba(3,6,11,0.3)");
-          ctx.fillStyle = fade; ctx.fillRect(0, HORIZON, W, VIEW_H - HORIZON);
+          ctx.fillStyle = fade; ctx.fillRect(0, HORIZON, VW, VIEW_H - HORIZON);
           var carY = HORIZON + CAM_H * FOCAL / CAM_BACK, poolY = HORIZON + CAM_H * FOCAL / (CAM_BACK + 13);
-          ctx.save(); ctx.translate(W / 2, poolY); ctx.scale(1, 0.42);
+          ctx.save(); ctx.translate(VW / 2, poolY); ctx.scale(1, 0.42);
           var pool = ctx.createRadialGradient(0, 0, 6, 0, 0, 150);
           pool.addColorStop(0, "rgba(255,244,206,0.34)"); pool.addColorStop(0.55, "rgba(255,244,206,0.13)"); pool.addColorStop(1, "rgba(255,244,206,0)");
           ctx.fillStyle = pool; ctx.beginPath(); ctx.arc(0, 0, 150, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
           ctx.fillStyle = "rgba(255,244,206,0.045)";           // the beams reaching out from the car, kept faint
-          ctx.beginPath(); ctx.moveTo(W / 2 - 16, carY - 22); ctx.lineTo(W / 2 - 70, HORIZON + 14); ctx.lineTo(W / 2 + 70, HORIZON + 14); ctx.lineTo(W / 2 + 16, carY - 22); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(VW / 2 - 16, carY - 22); ctx.lineTo(VW / 2 - 70, HORIZON + 14); ctx.lineTo(VW / 2 + 70, HORIZON + 14); ctx.lineTo(VW / 2 + 16, carY - 22); ctx.closePath(); ctx.fill();
         }
 
         // 6. Things standing on the ground, far to near: trees, signs, lights and cars.
@@ -1266,7 +1278,7 @@
           return;
         }
         things.forEach(function (th) { th.p = standing(th.at); });
-        things = things.filter(function (th) { return th.p && th.p.x > -400 && th.p.x < W + 400; });
+        things = things.filter(function (th) { return th.p && th.p.x > -400 && th.p.x < VW + 400; });
         things.sort(function (a, b) { return b.p.z - a.p.z; });
         things.forEach(function (th) {
           var p = th.p, sc = p.scale;
@@ -1325,7 +1337,7 @@
         });
 
         // 7. Your own car, always in the middle near the bottom. With weak gravity it floats and bobs.
-        var me = { x: W / 2, y: HORIZON + CAM_H * FOCAL / CAM_BACK, scale: FOCAL / CAM_BACK }, gr = grip();
+        var me = { x: VW / 2, y: HORIZON + CAM_H * FOCAL / CAM_BACK, scale: FOCAL / CAM_BACK }, gr = grip();
         var lift = api.reduceMotion ? 0 : Math.max(0, (1 - gr)) * 0.55 * (0.5 + 0.5 * Math.sin(g.t * 1.7)) * Math.min(1, Math.abs(g.v) / 6);
         var lean = turnTerm(g.s) * 0.12;                      // the car turns its nose into the corner
         ctx.save(); ctx.translate(me.x, me.y); ctx.rotate(lean); ctx.translate(-me.x, -me.y);
@@ -1501,7 +1513,7 @@
       }
       function drawPanel(ctx) {
         var col = api.col, lay = layoutPanel();
-        ctx.globalAlpha = 0.55; ctx.fillStyle = "#000000"; ctx.fillRect(-OX, 0, W, H); ctx.globalAlpha = 1;
+        ctx.globalAlpha = 0.55; ctx.fillStyle = "#000000"; ctx.fillRect(-PANEL_X / PANEL_K, 0, W / PANEL_K, H / PANEL_K); ctx.globalAlpha = 1;
         ctx.fillStyle = col.paper; ctx.fillRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
         ctx.strokeStyle = col.ink; ctx.lineWidth = 2; ctx.strokeRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
         ctx.fillStyle = col.ink; ctx.textAlign = "left";
@@ -1609,8 +1621,8 @@
                 begin: view.begin, poly: view.poly, strip: view.strip,
                 done: function (things, mine, dark, grass) { three.things = things; three.mine = mine; three.dark = dark; three.grass = grass; }
               });
-              var picture = view.render(three.things, three.mine, Math.round(W * scale), Math.round(VIEW_H * scale), three.dark, three.grass);
-              ctx.drawImage(picture, 0, 0, W, VIEW_H);
+              var picture = view.render(three.things, three.mine, Math.round(VW * scale), Math.round(VIEW_H * scale), three.dark, three.grass);
+              ctx.drawImage(picture, 0, 0, VW, VIEW_H);
               return;
             }
             three.failed = true;
@@ -1629,7 +1641,7 @@
       }
       function paintDash(c) {
         var col = api.col;
-        c.fillStyle = col.paper; c.fillRect(0, VIEW_H, DW, H - VIEW_H);
+        c.fillStyle = col.paper; c.fillRect(0, VIEW_H, DW, DASH_H);
         button(c, B.laneL, "\u25C0 Steer", held("laneL"));
         if (selfDriving()) button(c, B.centring, g.acc ? "Self-driving ON" : "Self-driving OFF", g.acc && g.centring, "go");
         else button(c, B.centring, g.centring ? "Lane centring ON" : (g.overridden && g.acc ? "Centring OFF: tap to resume" : (g.centringWanted ? "Lane centring READY (needs ACC)" : "Lane centring OFF")), g.centring, "go");
@@ -1657,19 +1669,19 @@
         var scale = ctx.getTransform ? ctx.getTransform().a : 1, key = dashKey(scale);
         if (!dash.cv || dash.key !== key) {
           if (!dash.cv) dash.cv = document.createElement("canvas");
-          dash.cv.width = Math.round(DW * scale); dash.cv.height = Math.round((H - VIEW_H) * scale);
+          dash.cv.width = Math.round(DW * scale); dash.cv.height = Math.round(DASH_H * scale);
           var c = dash.cv.getContext("2d");
           c.setTransform(scale, 0, 0, scale, 0, -VIEW_H * scale);
           paintDash(c);
           dash.key = key;
         }
-        ctx.drawImage(dash.cv, 0, VIEW_H, DW, H - VIEW_H);
+        ctx.drawImage(dash.cv, 0, VIEW_H, DW, DASH_H);
       }
       return {
         state: g,
         settings: set,
         layout: B,
-        junction: jn, junctionAt: junctionAt, lightState: lightState, zebras: zebraList, offsetX: OX,   // for looking inside while testing
+        junction: jn, junctionAt: junctionAt, lightState: lightState, zebras: zebraList, dashAt: DASH, panelAt: { x: PANEL_X, k: PANEL_K },   // for looking inside while testing
         panel: layoutPanel,
         goal: GOAL,
         lights: { next: nextLight, state: lightState, at: junctionAt, major: isMajor, stopBack: stopBack },
@@ -1690,12 +1702,13 @@
 
         draw: function (ctx) {
           ctx.save();
-          ctx.beginPath(); ctx.rect(0, 0, W, VIEW_H); ctx.clip();
+          ctx.beginPath(); ctx.rect(0, 0, VW, VIEW_H); ctx.clip();
           drawView(ctx);
           ctx.restore();
           var col = api.col;
-          ctx.fillStyle = col.paper; ctx.fillRect(0, VIEW_H, W, H - VIEW_H);   // the dashboard's background, right across
-          ctx.save(); ctx.translate(OX, 0);                    // everything from here on sits in the middle DW of the picture
+          ctx.fillStyle = col.paper;                           // the dashboard's background
+          if (sideBySide) ctx.fillRect(VW, 0, DW, H); else ctx.fillRect(0, VIEW_H, W, DASH_H);
+          ctx.save(); ctx.translate(TOP.x, TOP.y);             // the trip and route lines
           // Trip line across the top of the road picture
           ctx.fillStyle = col.card; ctx.globalAlpha = 0.85; ctx.fillRect(6, 6, 150, 22); ctx.globalAlpha = 1;
           ctx.fillStyle = col.ink; ctx.textAlign = "left";
@@ -1719,6 +1732,7 @@
             ctx.fillText(lamp, 238, 20.5, 146);
             ctx.globalAlpha = 1; ctx.textAlign = "left";
           }
+          ctx.restore(); ctx.save(); ctx.translate(MID.x, MID.y);   // messages, over the middle of the road picture
           if (g.takeOver && !g.over) {                         // a flashing red bar: the most urgent thing on the screen
             ctx.globalAlpha = Math.floor(g.t / 0.2) % 2 ? 1 : 0.78; ctx.fillStyle = "#d91e12"; ctx.fillRect(6, 56, DW - 12, 40);
             ctx.globalAlpha = 1; ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
@@ -1735,6 +1749,7 @@
           // Traffic light control at work: a banner with a picture of the light, for as long as the
           // car is slowing for it or stopped at it. At a green light that needs your say-so it
           // turns green and asks for Go.
+          ctx.restore(); ctx.save(); ctx.translate(TOP.x, TOP.y);
           if (g.waiting && !selfDriving() && !g.over && !g.done && !g.takeOver) {
             var lit = nextLight(g.s + 2.3, nearestLane()).state, askGo = lit === "green" && !selfDriving();
             var bx = 46, by = 55, bw = DW - 92, bh = 32;
@@ -1751,6 +1766,7 @@
             ctx.fillText(askGo ? "Press Go to proceed" : "Stopping for traffic control", bx + 14 + (bw - 14) / 2, by + 20.5, bw - 40);
             ctx.textAlign = "left";
           }
+          ctx.restore(); ctx.save(); ctx.translate(DASH.x, DASH.y);
           drawDash(ctx);
           var limitHere = limitAt(g.s), tooFast = g.v * KMH > limitHere + 5;
           signFace(ctx, 126, 438, 14, limitHere);              // this road's speed limit
@@ -1761,20 +1777,22 @@
           ctx.fillStyle = col.muted; ctx.fillText("km/h", 178, 463);
           ctx.font = "400 9.5px 'Atkinson Hyperlegible', Arial, sans-serif";
           ctx.fillText(Math.round(g.rpm / 100) * 100 + " rpm", 126, 465);   // the rev counter: watch it hold steady as you speed up
+          ctx.restore(); ctx.save(); ctx.translate(MID.x, MID.y);
           if (g.over) {
-            ctx.globalAlpha = 0.6; ctx.fillStyle = "#000000"; ctx.fillRect(-OX, 0, W, VIEW_H); ctx.globalAlpha = 1;
+            ctx.globalAlpha = 0.6; ctx.fillStyle = "#000000"; ctx.fillRect(-MID.x, 0, VW, VIEW_H); ctx.globalAlpha = 1;
             api.big(ctx, "Game over", DW / 2, 118, "signal");
             api.plate(ctx, g.over, DW / 2, 150, "ink");
             api.plate(ctx, "Tap here to try the level again", DW / 2, 192, "ink");
           }
-          if (g.menu) drawPanel(ctx);
           ctx.restore();
+          if (g.menu) { ctx.save(); ctx.translate(PANEL_X, 0); ctx.scale(PANEL_K, PANEL_K); drawPanel(ctx); ctx.restore(); }
         },
 
         down: function (pos, e) {
           startSound();                                      // the first tap is what lets the browser play sound
-          pos = { x: pos.x - OX, y: pos.y };                 // measured from the left of the dashboard
-          if (g.menu) { tapPanel(pos); return; }
+          var raw = pos;
+          if (g.menu) { tapPanel({ x: (pos.x - PANEL_X) / PANEL_K, y: pos.y / PANEL_K }); return; }
+          pos = { x: pos.x - DASH.x, y: pos.y - DASH.y };    // measured from the corner of the dashboard
           if (g.over) { if (Date.now() - g.overAt > 700) api.restart(); return; }   // a short pause, so a held finger does not restart by accident
           var id = e && e.pointerId !== undefined ? e.pointerId : 0, name = hit(pos);
           if (name === "acc") toggleAcc();
@@ -1792,7 +1810,7 @@
             pointers[id] = { name: name };                 // holding the button steers, and takes over from lane centring
             begin();
           } else if (name === "go" || name === "brake") { pointers[id] = { name: name }; if (name === "brake") g.brakeTap = true; begin(); }
-          else if (pos.y < VIEW_H) pointers[id] = { name: "wheel", x: pos.x };   // drag on the road to steer by hand
+          else if (raw.y < VIEW_H && raw.x < VW) pointers[id] = { name: "wheel", x: raw.x };   // drag on the road to steer by hand
           pedals();
         },
         move: function (pos, e) {

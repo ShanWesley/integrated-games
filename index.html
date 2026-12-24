@@ -249,6 +249,7 @@ h2 {
 <!-- three.js draws the 3D road in Drive around. It is loaded in the background ("async"), and
      if it cannot be loaded the game simply uses its own flat drawing. -->
 <script async src="lib/three.min.js"></script>
+<script src="games/store.js"></script>
 <script src="games/sfx.js"></script>
 <script src="games/stage-3d.js"></script>
 <script src="games/drive-3d.js"></script>
@@ -289,11 +290,11 @@ h2 {
   // ---- Storage (may be unavailable; the games still work without it)
   var storageOk = true;
   function load(key, fallback) {
-    try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+    try { var v = window.Store ? window.Store.get(key) : localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
     catch (e) { storageOk = false; return fallback; }
   }
   function save(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); }
+    try { if (window.Store) window.Store.set(key, JSON.stringify(value)); else localStorage.setItem(key, JSON.stringify(value)); }
     catch (e) { storageOk = false; }
   }
   var progress = load(PROGRESS_KEY, {});
@@ -357,6 +358,17 @@ h2 {
   } else document.getElementById("settings").hidden = true;
 
   // ---- Menu
+  // Saved settings or levels that arrive from the artifact's database a moment after the page
+  // opens are put to use straight away (the round being played is left alone).
+  if (window.Store) window.Store.onChange(function (key) {
+    if (key === SETTINGS_KEY) {
+      settings = load(SETTINGS_KEY, {}); if (!settings || typeof settings !== "object") settings = {};
+      showSound(); showBackground();
+    } else if (key === PROGRESS_KEY) {
+      var fresh = load(PROGRESS_KEY, {});
+      if (fresh && typeof fresh === "object") { progress = fresh; if (!cur) renderMenu(); }
+    }
+  });
   function renderMenu() {
     picker.textContent = "";
     GAMES.forEach(function (game) {
@@ -404,7 +416,7 @@ h2 {
     // a computer it fills the height of the window.
     var pageW = document.documentElement.clientWidth, pageH = window.innerHeight, shape = cur.game.width / cur.game.height;
     var topOfGame = canvas.getBoundingClientRect().top + window.scrollY;
-    var roomW = Math.min(pageW - 40, 1500), roomH = Math.max(240, pageH - topOfGame - 92);
+    var roomW = Math.min(pageW - 40, 2200), roomH = Math.max(240, pageH - topOfGame - 92);
     var fit = Math.max(Math.min(400, roomW), Math.min(roomW, roomH * shape));   // never smaller than the old fixed size, even in a short window
     mainEl.style.maxWidth = Math.max(440, Math.round(fit) + 40) + "px";
     canvas.style.width = Math.round(fit) + "px";
