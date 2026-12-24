@@ -10,7 +10,7 @@
 // Use: Store.get(key) gives back the saved text or null. Store.set(key, text) saves it.
 // Store.onChange(fn) calls fn(key) when a saved value arrives from the database after the page opened.
 (function () {
-  var KEYS = ["relaxing-progress-v1", "relaxing-settings-v1", "relaxing-drive-settings-v1"];
+  var KEYS = ["relaxing-progress-v1", "relaxing-settings-v1", "relaxing-drive-settings-v1", "relaxing-slime-mode-v1"];
   var mem = {}, changed = {}, listeners = [], cloud = null, timers = {}, busy = {};
 
   function local(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }

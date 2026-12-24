@@ -5,7 +5,8 @@
 (function () {
   var MODE_KEY = "relaxing-slime-mode-v1";              // the tab you last used is remembered in this browser
   var savedMode = "recipe";
-  try { if (localStorage.getItem(MODE_KEY) === "diy") savedMode = "diy"; } catch (e) {}
+  try { if ((window.Store ? window.Store.get(MODE_KEY) : localStorage.getItem(MODE_KEY)) === "diy") savedMode = "diy"; } catch (e) {}
+  if (window.Store) window.Store.onChange(function (key) { if (key === MODE_KEY) savedMode = window.Store.get(MODE_KEY) === "diy" ? "diy" : "recipe"; });
 
   (window.WALL_GAMES = window.WALL_GAMES || []).push({
     id: "slime-lab",
@@ -14,7 +15,8 @@
     how: "Recipe: tap the pots at the bottom until each number at the top matches. If you add too much, tap Empty bowl. Then drag round and round in the bowl to stir. DIY: tap the DIY tab, add anything you like, tap Stir it, and stir. When the slime is ready, press it and pull it with your finger. More glue makes it bigger and more activator makes it firmer. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
     width: 320,
     height: 370,
-    playAfterWin: true,                                 // the finished slime can still be touched
+    playAfterWin: true,
+    sharp: true,                                        // the slime is drawn by the graphics chip at the screen's full sharpness                                 // the finished slime can still be touched
     icon: {
       bg: "#4f9d2d",
       svg: '<path d="M10 30c0-9 6-18 14-18s14 9 14 18c0 5-3 8-6 8-2 0-3-2-5-2s-3 2-5 2-3-2-5-2-3 0-7-4z" fill="#fff"/><circle cx="19" cy="24" r="2.2" fill="#2e6b14"/><circle cx="29" cy="24" r="2.2" fill="#2e6b14"/>'
@@ -66,7 +68,7 @@
       };
       function reset(mode) {
         g.mode = mode; savedMode = mode;
-        try { localStorage.setItem(MODE_KEY, mode); } catch (e) {}
+        try { if (window.Store) window.Store.set(MODE_KEY, mode); else localStorage.setItem(MODE_KEY, mode); } catch (e) {}
         g.have = { glue: 0, red: 0, yellow: 0, blue: 0, glitter: 0, activator: 0 };
         g.drops = []; g.phase = "add"; g.angle = 0; g.spin = 0; g.lastA = null;
         g.stirring = false; g.keyStir = false; g.note = ""; g.noteT = 0; g.blob = null;
@@ -217,9 +219,32 @@
       }
       function blobRelease() { if (g.blob) { g.blob.grab = null; g.blob.pull = { x: 0, y: 0 }; } }
 
+      // ---- The finished slime fills the whole screen (see slime-3d.js). If that cannot run
+      // on this device, the older, smaller slime below is used instead.
+      var H = 370, surf = null, surfFailed = false, lastSurfT = 0;
+      function surface() {
+        if (surfFailed || !window.Slime3D) return null;
+        if (!surf) {
+          try { surf = window.Slime3D.make(W, H); } catch (e) { surf = null; }
+          if (!surf) { surfFailed = true; return null; }
+        }
+        return surf;
+      }
+      function drawSurface(ctx) {
+        var s = surface();
+        if (!s) return false;
+        try {
+          var scale = ctx.getTransform ? ctx.getTransform().a : 1;
+          var picture = s.render(Math.round(W * scale), Math.round(H * scale), window.Stage3D ? window.Stage3D.dark() : false);
+          ctx.drawImage(picture, 0, 0, W, H);
+          return true;
+        } catch (e) { surfFailed = true; return false; }
+      }
       function finish() {
         g.phase = "done"; g.stirring = false; g.keyStir = false; sfx("squish");
         makeBlob();
+        var s = surface();
+        if (s) { s.fresh(); s.look(slimeColour(), (g.have.glitter || 0) / 3); }
         g.note = "Slime ready. Press it and pull it"; g.noteT = 4;
         if (g.mode === "recipe") api.win();
       }
@@ -372,7 +397,8 @@
       return {
         state: g,
         view: function () { return { three: !!st && !v3.failed }; },
-        destroy: function () { if (st) { st.dispose(); st = null; } },
+        destroy: function () { if (st) { st.dispose(); st = null; } if (surf) { surf.dispose(); surf = null; } },
+        slime: function () { return surf && !surfFailed ? surf.info() : null; },
         layout: { CX: CX, CY: CY, BOWL: BOWL, TILE_X: TILE_X, TILE_Y: TILE_Y, TILE_W: TILE_W, TILE_H: TILE_H, TILE_GAP: TILE_GAP,
                   EMPTY: EMPTY, STIR: STIR, AGAIN: AGAIN, TABS: TABS, TAB_Y: TAB_Y, TAB_W: TAB_W, TAB_H: TAB_H,
                   keys: ING.map(function (i) { return i.key; }) },
@@ -382,11 +408,13 @@
           if (g.noteT > 0) g.noteT -= dt;
           if (g.phase === "stir" && g.keyStir) stirBy(dt * Math.PI * 2 * 0.6);
           if (g.phase === "done" && g.blob) blobStep(dt);
+          if (g.phase === "done" && surf && !surfFailed) surf.step(dt);
         },
 
         draw: function (ctx) {
           var col = api.col, f = g.phase === "add" ? 0 : Math.min(1, g.angle / (g.turns * Math.PI * 2));
-          var in3d = draw3d(ctx);                          // the bowl, pots and slime in 3D; the words and buttons go on top
+          var whole = g.phase === "done" && drawSurface(ctx);   // the finished slime fills the screen
+          var in3d = whole || draw3d(ctx);                 // otherwise the bowl and pots in 3D; the words and buttons go on top
 
           // Tabs: Recipe or DIY
           TABS.forEach(function (tab) {
@@ -503,10 +531,10 @@
           } else if (g.phase === "stir") {
             g.stirring = true; g.lastA = pointerAngle(pos);
           } else if (g.mode === "diy" && inside(pos, AGAIN)) reset("diy");
-          else blobTouch(pos);
+          else { blobTouch(pos); if (surf && !surfFailed) { surf.press(pos.x, pos.y); if (!g.blob || !g.blob.grab) sfx("squish"); } }
         },
         move: function (pos) {
-          if (g.phase === "done") { blobDrag(pos); return; }
+          if (g.phase === "done") { blobDrag(pos); if (surf) surf.drag(pos.x, pos.y); return; }
           if (g.phase !== "stir" || !g.stirring) return;
           var dx = pos.x - CX, dy = pos.y - CY;
           if (dx * dx + dy * dy < 14 * 14) { g.lastA = null; return; }   // too near the middle to tell the direction
@@ -519,8 +547,8 @@
           }
           g.lastA = a;
         },
-        up: function () { g.stirring = false; g.lastA = null; blobRelease(); },
-        cancel: function () { g.stirring = false; g.lastA = null; g.keyStir = false; blobRelease(); },
+        up: function () { g.stirring = false; g.lastA = null; blobRelease(); if (surf) surf.release(); },
+        cancel: function () { g.stirring = false; g.lastA = null; g.keyStir = false; blobRelease(); if (surf) surf.release(); },
         key: function (key, isDown) {
           if (key === " ") { g.keyStir = isDown; if (isDown) begin(); return true; }
           if (!isDown) return false;
