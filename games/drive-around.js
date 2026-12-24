@@ -1,0 +1,1648 @@
+// Game 8: Drive around.
+// A calm drive seen from behind the car, on a two-way road: three lanes your way and two
+// lanes of oncoming traffic beyond a double centre line, with bends, junctions and traffic lights. The car is an automatic with a P R N D gear selector.
+//
+// Self-driving features (all can be switched in Settings):
+//   Adaptive cruise (ACC): holds the speed you set and keeps a gap behind the car in front.
+//   Lane centring: steers to stay in the middle of the lane. As in a real car, it only
+//     works together with ACC: you can have ACC alone, or ACC with lane centring.
+//   Traffic light control: with cruise on, the car stops for red lights and sets off on green.
+//   Change lanes to pass slower traffic: with cruise and lane centring on, the car moves over to pass slower cars.
+//   Automatic navigation: with cruise and lane centring on, the car follows the route itself,
+//     getting into the right lane before each major junction and taking the turn.
+// Safety features:
+//   Emergency braking: brakes hard by itself when you are about to hit the car in front.
+//   Lane departure: above 50 km/h, warns you or steers you back if you drift over a line
+//     without signalling. It is not needed, and is greyed out, while lane centring is on.
+//   Turn signals tell the car you mean to change lane, so lane departure stays quiet.
+// Other settings: how much traffic there is, and how strong gravity is.
+// Follow the route shown on screen: at major junctions you may have to turn left or right.
+// Solid lane lines mean no lane changes. Hazard lights are there for emergencies.
+// Reach the distance for the level to finish it. One crash or one traffic violation (a red light,
+// a solid or centre line, or speeding) is game over. A wrong turn only makes the trip longer.
+(function () {
+  var SETTINGS_KEY = "relaxing-drive-settings-v1";
+  // Everything here is remembered in this browser, so the car is set up the way you left it.
+  var DEFAULTS = { density: 1, gravity: 1, follow: 3, tlc: true, autoLane: true, aeb: true, depart: "assist", centring: true, setKmh: 80, keepLimit: true, autoNav: true, override: "centring", mode: "assist", sound: true, greenChime: true, three: true };
+  var DEPART = [{ key: "assist", label: "Assist" }, { key: "warn", label: "Warn" }, { key: "off", label: "Off" }];
+  var DENSITY = [{ label: "Light", times: 0.5 }, { label: "Normal", times: 1 }, { label: "Heavy", times: 1.7 }];
+  var GRAVITY = [{ label: "Moon", g: 0.17 }, { label: "Earth", g: 1 }, { label: "Heavy", g: 2.2 }];
+
+  function loadSettings() {
+    var out = {}, saved = null, k;
+    try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"); } catch (e) {}
+    for (k in DEFAULTS) out[k] = DEFAULTS[k];
+    if (saved && typeof saved === "object") {
+      if (saved.density >= 0 && saved.density <= 2) out.density = Math.floor(saved.density);
+      if (saved.gravity >= 0 && saved.gravity <= 2) out.gravity = Math.floor(saved.gravity);
+      if (saved.follow >= 1 && saved.follow <= 7) out.follow = Math.floor(saved.follow);
+      if (typeof saved.tlc === "boolean") out.tlc = saved.tlc;
+      if (typeof saved.autoLane === "boolean") out.autoLane = saved.autoLane;
+      if (typeof saved.aeb === "boolean") out.aeb = saved.aeb;
+      if (typeof saved.centring === "boolean") out.centring = saved.centring;
+      if (typeof saved.keepLimit === "boolean") out.keepLimit = saved.keepLimit;
+      if (typeof saved.autoNav === "boolean") out.autoNav = saved.autoNav;
+      if (saved.override === "centring" || saved.override === "both") out.override = saved.override;
+      if (typeof saved.sound === "boolean") out.sound = saved.sound;
+      if (typeof saved.greenChime === "boolean") out.greenChime = saved.greenChime;
+      if (typeof saved.three === "boolean") out.three = saved.three;
+      if (saved.mode === "assist" || saved.mode === "self") out.mode = saved.mode;
+      else { out.autoNav = true; out.autoLane = true; }       // saved before driving modes existed: start the self-driving options switched on
+      if (saved.setKmh >= 30 && saved.setKmh <= 130) out.setKmh = Math.round(saved.setKmh / 10) * 10;
+      if (saved.depart === "assist" || saved.depart === "warn" || saved.depart === "off") out.depart = saved.depart;
+    }
+    return out;
+  }
+
+  (window.WALL_GAMES = window.WALL_GAMES || []).push({
+    id: "drive-around",
+    name: "Drive around",
+    tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
+    how: "The car starts in D. Go and Brake are pedals you hold. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the left lane turns left and the right lane turns right. One crash or one traffic violation ends the drive: a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Settings also has traffic, gravity, sound and a guide to the lights. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    width: 320,
+    height: 470,
+    ownScene: true,                                       // it draws a whole world itself, so the page's moving backdrop rests while you drive
+    maxDpr: 2,                                            // the 3D view is drawn by the graphics chip, so it can afford to be sharp
+    icon: {
+      bg: "#3a3f4b",
+      svg: '<path d="M17 43 22 7h4l5 36z" fill="#fff" opacity=".3"/><rect x="23.2" y="10" width="1.6" height="5" fill="#fff"/><rect x="23.2" y="19" width="1.6" height="6" fill="#fff"/><rect x="15.5" y="27" width="17" height="12" rx="3" fill="#fff"/><rect x="18" y="29.5" width="12" height="4" rx="1" fill="#3a3f4b"/><rect x="17" y="35.5" width="3" height="2" fill="#e2452d"/><rect x="28" y="35.5" width="3" height="2" fill="#e2452d"/>'
+    },
+
+    create: function (api) {
+      var W = 320, H = 470, VIEW_H = 290;                   // the road picture is the top part; the dashboard is below
+      var n = api.level;                                    // 0 for level 1, with no top level
+      // ---- The road, in metres
+      var CAM_BACK = 9, CAM_H = 5, FOCAL = 190, HORIZON = 108;   // the camera sits 9 m behind and 5 m above the car
+      var LANE_W = 3.5, ROAD_HALF = 5.6;                    // three lanes of 3.5 m, plus a narrow shoulder
+      var LANES = [-LANE_W, 0, LANE_W];
+      // The road is two-way. Your three lanes are on the right. Left of the double centre line
+      // are two lanes of traffic coming towards you.
+      var OPP_LANES = [-7.5, -11], ROAD_LEFT = -13, CENTRE = -ROAD_HALF;
+      var CURVY = Math.min(1.3, 0.5 + 0.08 * n);            // higher levels have tighter bends
+      var GOAL = Math.min(8000, 1000 + 250 * n);            // metres to drive this level
+      var BASE_TRAFFIC = Math.min(14, 4 + n);               // cars around you before the traffic setting is applied
+      var KMH = 3.6, MAX_V = 130 / KMH, MAX_REVERSE = 15 / KMH;
+      // Junctions come every 440 m or so. The stop line is 8 m before the middle of each one.
+      var J_FIRST = 320, J_EVERY = 440, J_HALF = 7, STOP_BACK = 8;
+      var GREEN = 9, AMBER = 2.5, RED = 7, CYCLE = GREEN + AMBER + RED;
+      var CAR_COLOURS = ["#c9483b", "#e0b21c", "#3d7dd8", "#f1f1ea", "#6b4fa8", "#2f8f5b", "#8a8f99"];
+      var clamp = api.clamp, rand = api.rand;
+
+      var set = loadSettings();
+      function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(set)); } catch (e) {} }
+
+      var g = {
+        s: 0, x: 0, v: 0,                                   // how far along the road, how far left or right, how fast (minus is backwards)
+        gear: "D",
+        lane: 1,                                            // the lane that lane centring aims for
+        laneFrom: -1,                                       // during a lane change, the lane you are leaving
+        acc: false, setV: set.setKmh / KMH,                 // ACC always starts off, at the speed you last set
+        centringWanted: set.centring, centring: false, overridden: false,   // overridden: you steered by hand, so centring is paused              // wanted: switched on by you. centring: actually steering (needs ACC too)
+        signal: 0, signalT: 0, signalFrom: 0, signalTurn: false,               // turn signal: -1 left, 1 right, 0 off
+        aeb: false, departing: 0,                           // emergency braking right now? drifting over a line (which side)?
+        pedalGo: false, pedalBrake: false, steer: 0,        // what you are doing by hand
+        braking: false, lead: null, waiting: false, stopFor: -1, laneWait: 0, navWait: false, navNear: false,
+        aimV: 0,                                            // the speed the car is aiming for right now
+        rpm: 800,                                           // engine speed, for the sound and the rev counter
+        takeOver: false,                                    // the red "take over immediately" alert is showing
+        redWait: -1,                                        // the junction whose red light you are stopped at, for the green light chime
+        confirm: -1, lineShow: "", lineK: -1,                // the junction you told it to go through, and the stop line's colour
+        turning: null, pendingTurn: null, pan: 0, turns: 0, told: -1, warned: -1, page: "settings",   // turning: the corner you are driving round. pan: how far the view has swung
+        minors: 0,                                          // small faults so far (see addMinor)
+        speeding: 0, overT: 0, overFlag: false, capTold: -1, limitRoad: 0,  // speeding violations, and how long you have been over the limit
+        goal: GOAL, wrong: 0, solids: 0, wasLane: 1,        // the trip length (grows after a wrong turn), wrong turns, solid lines crossed
+        hazard: false, hazardT: 0,                          // hazard lights: switched on by you, or flashing by themselves after a scare   // turning at major junctions, and which settings page is open
+        cars: [], onc: [], bumps: 0, reds: 0, safe: 0, offRoad: false, overCentre: false,   // onc: the cars coming the other way
+        menu: false,                                        // is the settings panel open?
+        over: "", overAt: 0,                                // why the drive ended (empty while it is still going)
+        note: "", noteT: 0, done: false, started: false, t: 0
+      };
+      var pointers = {};                                    // which button each finger is holding
+      var keys = { left: false, right: false, up: false, down: false };
+
+      function grip() { return GRAVITY[set.gravity].g; }    // 1 on Earth. Less gravity means less grip.
+      // The two driving modes. You use one or the other, and can only switch between them in P.
+      //   Driving assistance: cruise and lane centring. It will not take corners or change lane
+      //     by itself, and at a green light it waits for you to press Go (unless it is following a car).
+      //   Self-driving: all of that, plus it follows the route, takes corners, passes slower
+      //     cars and sets off on green by itself.
+      function selfDriving() { return set.mode === "self"; }
+      function navOn() { return selfDriving() && set.autoNav; }
+      function passOn() { return selfDriving() && set.autoLane; }
+      // The gap behind the car in front, in seconds. In Driving assistance it is your Gap setting.
+      // Self-driving picks it from the conditions: longer when fast, when grip is low (weak gravity)
+      // and at night, a little shorter in heavy traffic.
+      function followSecs() {
+        if (!selfDriving()) return 0.6 + 0.3 * set.follow;
+        var fast = clamp((g.v * KMH - 40) / 80, 0, 1);
+        return clamp(1.3 + 0.9 * fast + 1.4 * (1 - Math.min(1, grip())) + (night() ? 0.2 : 0) - (set.density === 2 ? 0.2 : 0), 1.1, 3.2);
+      }
+      // The speed Self-driving aims for: this road's limit, or a little above the speed of the
+      // traffic ahead when that is slower, so it goes with the flow instead of charging up to it.
+      function flowSpeed(limitV) {
+        var sum = 0, count = 0;
+        g.cars.forEach(function (c) { var d = c.s - g.s; if (d > 5 && d < 150) { sum += c.v; count++; } });
+        return count >= 2 ? Math.min(limitV, Math.max(sum / count + 3, limitV * 0.55)) : limitV;
+      }
+      function curveAt(s) { return CURVY * (Math.sin(s / 190) * 0.9 + Math.sin(s / 71 + 1.3) * 0.5); }   // the gentle bends of the open road
+      // How the road bends, as "turn per metre" (1 divided by the radius of the bend).
+      var KAPPA = 0.00156;                                  // the open road's gentle bends
+      // Turning at a major junction is a true quarter circle: over TURN_LEN metres the road, and the
+      // car on it, turn through exactly 90 degrees. The arc starts TURN_LEAD metres before the middle
+      // of the junction, so it ends pointing along the side road. Which way depends on the lane you
+      // are in when you get there. In the middle lane there is no turn.
+      var TURN_LEN = 22, TURN_LEAD = 14, QUARTER = Math.PI / 2 / TURN_LEN;
+      // Which way the road bends at major junction k. Once a turn has begun, that way. Before
+      // that, only Self-driving shows the bend coming, because only it will take the turn by
+      // itself. When you are steering, the road ahead stays straight until you actually turn.
+      function turnDirAt(k) {
+        if (g.turning && g.turning.k === k) return g.turning.dir;
+        return selfDriving() && g.acc && g.centring && g.s < junctionAt(k) - TURN_LEAD ? nearestLane() - 1 : 0;
+      }
+      function turnKappa(s) {
+        var k = Math.max(0, Math.round((s - J_FIRST) / J_EVERY));
+        for (var i = Math.max(0, k - 1); i <= k + 1; i++) {
+          if (!isMajor(i)) continue;
+          // The quarter circle starts where the turn was begun: at the usual point for Self-driving,
+          // or wherever you started steering if you are turning by hand.
+          var into = s - (g.turning && g.turning.k === i ? g.turning.start : junctionAt(i) - TURN_LEAD);
+          if (into >= 0 && into < TURN_LEN) return turnDirAt(i) * QUARTER;
+        }
+        return 0;
+      }
+      function kappaAt(s) { return curveAt(s) * KAPPA + turnKappa(s); }
+      function turnTerm(s) { return turnKappa(s) / QUARTER; }  // -1 while turning left, 1 while turning right, otherwise 0
+      function hash(a) { var v = Math.sin(a * 127.1 + 11.3) * 43758.5453; return v - Math.floor(v); }
+      function say(text, secs) { g.note = text; g.noteT = secs || 2.5; }
+      // ---- Sound. Everything is made on the spot by the browser's tone generator: chimes when a
+      // system switches on or off, beeping alerts, and the click of the turn signal. No engine noise.
+      // A browser only allows sound to start after you have touched the page, so it is switched on
+      // by your first tap or key press in the game.
+      var sound = null;
+      function startSound() {
+        if (!set.sound) return;
+        try {
+          if (!sound) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            var ac = new AC(), master = ac.createGain();
+            master.gain.value = 1; master.connect(ac.destination);
+            sound = { ac: ac, master: master, beepT: 0, tickT: 0, notes: 0 };
+          }
+          sound.master.gain.value = 1;
+          if (sound.ac.state === "suspended") sound.ac.resume();
+        } catch (e) { sound = null; }
+      }
+      function note(freq, after, secs, kind, loud) {           // one short note, starting "after" seconds from now
+        if (!sound || !set.sound) return;
+        try {
+          var ac = sound.ac, o = ac.createOscillator(), v = ac.createGain(), t0 = ac.currentTime + after;
+          sound.notes++;
+          o.type = kind || "sine"; o.frequency.value = freq;
+          v.gain.setValueAtTime(0.0001, t0); v.gain.exponentialRampToValueAtTime(loud || 0.14, t0 + 0.015); v.gain.exponentialRampToValueAtTime(0.0001, t0 + secs);
+          o.connect(v); v.connect(sound.master); o.start(t0); o.stop(t0 + secs + 0.03);
+        } catch (e) {}
+      }
+      var played = {};                                       // how many times each sound has been asked for (used when testing)
+      function chime(kind) {
+        played[kind] = (played[kind] || 0) + 1;
+        if (kind === "on") { note(660, 0, 0.16); note(880, 0.13, 0.22); }                 // a system switched on
+        else if (kind === "off") { note(660, 0, 0.16); note(440, 0.13, 0.24); }           // a system switched off
+        else if (kind === "confirm") { note(988, 0, 0.1); note(1319, 0.09, 0.2); }        // you confirmed something
+        else if (kind === "warn") { note(740, 0, 0.09, "triangle"); note(740, 0.16, 0.09, "triangle"); }   // a gentle warning
+        else if (kind === "green") { note(1047, 0, 0.2, "sine", 0.16); note(1568, 0.17, 0.34, "sine", 0.16); }   // the light has gone green
+        else if (kind === "over") { note(196, 0, 0.3, "sawtooth", 0.16); note(131, 0.26, 0.5, "sawtooth", 0.16); }   // game over
+      }
+      function soundStep(dt) {                                // called every frame: alert beeps and signal ticks
+        if (!sound) return;
+        try {
+          var quiet = g.menu || g.over || g.done || !set.sound;
+          if (quiet) return;
+          if (g.aeb || g.takeOver) {                           // emergency: fast, sharp beeps for as long as it lasts
+            sound.beepT -= dt;
+            if (sound.beepT <= 0) { note(1480, 0, 0.11, "square", 0.12); sound.beepT = 0.22; }
+          } else sound.beepT = 0;
+          if (g.signal || hazardOn()) {                        // the turn signal clicks
+            sound.tickT -= dt;
+            if (sound.tickT <= 0) { note(1900, 0, 0.025, "square", 0.035); sound.tickT = 0.35; }
+          } else sound.tickT = 0;
+        } catch (e) {}
+      }
+      function quietWhenHidden() { if (sound) { try { if (document.hidden) sound.ac.suspend(); else if (set.sound) sound.ac.resume(); } catch (e) {} } }
+      document.addEventListener("visibilitychange", quietWhenHidden);
+      // Minors: small faults, as in a driving test. Changing lane or turning without the turn signal
+      // on that side is one minor. You are allowed four; the fifth ends the drive.
+      var MINOR_LIMIT = 5;
+      function addMinor(why) {
+        g.minors++;
+        if (g.minors >= MINOR_LIMIT) { gameOver("Five minors. The last one: " + why); return; }
+        say("Minor " + g.minors + " of " + MINOR_LIMIT + ": " + why, 3.2); chime("warn");
+      }
+      // Any crash or traffic violation ends the drive at once. Tap to try the level again.
+      function gameOver(why) {
+        if (g.over || g.done) return;
+        g.over = why; g.overAt = Date.now(); g.acc = false; g.hazard = false;
+        chime("over");
+        pointers = {}; g.steer = 0; g.pedalGo = false; g.pedalBrake = false;
+      }
+      function begin() { if (!g.started) { g.started = true; api.start(); } }
+
+      // ---- Junctions and traffic lights
+      // Every second junction is a major one: wider, with a light for each lane. There the left
+      // lane turns left on a green arrow, the middle lane goes straight on, and the right lane
+      // turns right. At an ordinary junction one light covers all three lanes.
+      function junctionAt(k) { return J_FIRST + k * J_EVERY + (hash(k) - 0.5) * 120; }
+      function isMajor(k) { return k % 2 === 1; }
+      function halfOf(k) { return isMajor(k) ? 11 : J_HALF; }
+      function stopBack(k) { return isMajor(k) ? 13 : STOP_BACK; }
+      // A major junction's cycle, in seconds: straight and right go (8), amber (2.5),
+      // then the left arrow goes (5), amber (2), then everyone waits for the side road (6).
+      var M_CYCLE = 23.5;
+      function lightState(k, lane) {
+        if (!isMajor(k)) {
+          var at = (g.t + hash(k + 7) * CYCLE) % CYCLE;
+          return at < GREEN ? "green" : (at < GREEN + AMBER ? "amber" : "red");
+        }
+        var m = (g.t + hash(k + 7) * M_CYCLE) % M_CYCLE;
+        if (lane === 0) return m < 10.5 ? "red" : (m < 15.5 ? "green" : (m < 17.5 ? "amber" : "red"));
+        return m < 8 ? "green" : (m < 10.5 ? "amber" : "red");
+      }
+      function nextLight(s, lane) {                         // the next stop line at or ahead of this point, and the light for that lane
+        var k = Math.max(0, Math.floor((s - J_FIRST) / J_EVERY) - 1);
+        while (junctionAt(k) - stopBack(k) < s) k++;
+        return { k: k, major: isMajor(k), stop: junctionAt(k) - stopBack(k), state: lightState(k, lane === undefined ? 1 : lane) };
+      }
+      function inJunction(s) {
+        var k = Math.max(0, Math.round((s - J_FIRST) / J_EVERY));
+        for (var i = Math.max(0, k - 1); i <= k + 1; i++) if (Math.abs(s - junctionAt(i)) < halfOf(i)) return true;
+        return false;
+      }
+      function majorCrossed(from, to) {                     // which major junction did this move enter (the point where a turn begins)? -1 for none
+        var k = Math.max(0, Math.round((to - J_FIRST) / J_EVERY));
+        for (var i = Math.max(0, k - 1); i <= k + 1; i++) if (isMajor(i) && from < junctionAt(i) - TURN_LEAD && to >= junctionAt(i) - TURN_LEAD) return i;
+        return -1;
+      }
+      // The route: which way to go at each major junction. -1 left, 0 straight on, 1 right.
+      // The first one of every level is always a turn, so every level asks you to turn at least once.
+      function wantedAt(k) {
+        if (k === 1) return hash(n * 7 + 1) < 0.5 ? -1 : 1;
+        var h = hash(k * 3.3 + n);
+        return h < 0.35 ? -1 : (h < 0.7 ? 1 : 0);
+      }
+      function nextMajor(s) {
+        var k = nextLight(s).k;
+        while (!isMajor(k)) k++;
+        return { k: k, stop: junctionAt(k) - stopBack(k), want: wantedAt(k) };
+      }
+      // Speed limits: every road (the stretch from one junction to the next) has its own limit, in km/h.
+      // Turning or passing a junction puts you on a new road with its own limit.
+      var LIMITS = [50, 70, 80, 100];
+      function roadIndex(s) {                               // 0 before the first junction, 1 after it, and so on
+        var k = Math.max(0, Math.floor((s - J_FIRST) / J_EVERY) - 1), count = 0;
+        for (var i = 0; i <= k + 2; i++) if (junctionAt(i) <= s) count = i + 1;
+        return count;
+      }
+      function limitAt(s) { return LIMITS[Math.floor(hash(roadIndex(s) * 5.7 + n * 1.3) * LIMITS.length) % LIMITS.length]; }
+      // Solid lane lines: for the last 90 m before every stop line, and on some stretches in
+      // between. No lane changes there. Lane centring refuses; steering across is a violation.
+      function solidAt(s) {
+        if (nextLight(s).stop - s < 90) return true;
+        var block = Math.floor(s / 400), along = s - block * 400;
+        return hash(block + 50) < 0.3 && along > 150 && along < 330;
+      }
+
+      // ---- Traffic
+      function laneFree(lane, s, room, self) {
+        for (var i = 0; i < g.cars.length; i++) {
+          var c = g.cars[i];
+          if (c !== self && (c.lane === lane || c.goLane === lane) && Math.abs(c.s - s) < room) return false;
+        }
+        return true;
+      }
+      function placeCar(car, from, to) {
+        for (var tries = 0; tries < 20; tries++) {
+          var lane = rand(3), s = g.s + from + Math.random() * (to - from);
+          if (laneFree(lane, s, 28, car) && !inJunction(s)) {
+            car.lane = lane; car.goLane = lane; car.x = LANES[lane]; car.s = s;
+            car.base = (58 + Math.random() * 38) / KMH; car.v = car.base;
+            car.colour = CAR_COLOURS[rand(CAR_COLOURS.length)];
+            car.mood = Math.random() * 20;                  // used for cars that slow down and speed up
+            return;
+          }
+        }
+        car.lane = car.goLane = 0; car.x = LANES[0]; car.base = car.v = 20;
+        car.colour = CAR_COLOURS[0]; car.mood = 0;
+        car.s = g.s + to + 80;                              // no room just now: park it far ahead and try later
+      }
+      function fillTraffic() {                              // match the number of cars to the traffic setting
+        var want = clamp(Math.round(BASE_TRAFFIC * DENSITY[set.density].times), 2, 22);
+        while (g.cars.length > want) g.cars.pop();
+        while (g.cars.length < want) { var car = { s: 1e9, lane: -1, goLane: -1 }; g.cars.push(car); placeCar(car, 45, 430); }
+        var other = clamp(Math.round(want * 0.7), 2, 14);       // and about two thirds as many coming the other way
+        while (g.onc.length > other) g.onc.pop();
+        while (g.onc.length < other) { var oc = { s: 1e9, lane: -1 }; g.onc.push(oc); placeOncoming(oc, 60, 580); }
+      }
+      fillTraffic();
+
+      // ---- Oncoming traffic: it drives down the road towards you, on its own side, and obeys the lights too.
+      function placeOncoming(car, from, to) {
+        for (var tries = 0; tries < 20; tries++) {
+          var lane = rand(2), s = g.s + from + Math.random() * (to - from), ok = !inJunction(s);
+          for (var i = 0; ok && i < g.onc.length; i++) if (g.onc[i] !== car && g.onc[i].lane === lane && Math.abs(g.onc[i].s - s) < 28) ok = false;
+          if (ok) { car.lane = lane; car.s = s; car.base = (55 + Math.random() * 35) / KMH; car.v = car.base; car.colour = CAR_COLOURS[rand(CAR_COLOURS.length)]; car.stopFor = -1; return; }
+        }
+        car.lane = 0; car.s = g.s + to + 90; car.base = car.v = 20; car.colour = CAR_COLOURS[3]; car.stopFor = -1;
+      }
+      function oncomingLight(c) {                           // the stop line this car reaches next (it is on the far side of the junction)
+        var k = Math.max(0, Math.floor((c.s - J_FIRST) / J_EVERY) + 1);
+        while (k > 0 && junctionAt(k) + stopBack(k) > c.s - 2.3) k--;
+        if (junctionAt(k) + stopBack(k) > c.s - 2.3) return null;
+        return { k: k, stop: junctionAt(k) + stopBack(k), state: lightState(k, 1) };
+      }
+      function stepOncoming(dt) {
+        g.onc.forEach(function (c) {
+          var room = 999, frontV = c.base;
+          g.onc.forEach(function (o) {
+            if (o === c || o.lane !== c.lane || o.s >= c.s) return;
+            if (c.s - o.s - 4.6 < room) { room = c.s - o.s - 4.6; frontV = o.v; }
+          });
+          var light = oncomingLight(c);
+          if (light) {
+            var toLine = (c.s - 2.3) - light.stop;
+            if (light.state === "green") c.stopFor = -1;
+            else if (light.state === "red" || c.stopFor === light.k || toLine > c.v * AMBER * 0.8) { c.stopFor = light.k; if (toLine < room) { room = toLine; frontV = 0; } }
+          }
+          var closing = Math.max(0, c.v * c.v - frontV * frontV);
+          if (room < 5 + c.v * 0.9 + closing / 8) c.v -= clamp(closing / (2 * Math.max(1, room - 3)) + (c.v > frontV ? 1 : 0), 0.5, 9) * dt;
+          else c.v += clamp(Math.min(c.base, limitAt(c.s) / KMH) - c.v, -3 * dt, 1.6 * dt);
+          c.v = Math.max(0, c.v);
+          c.s -= c.v * dt;                                     // towards you
+          if (c.s < g.s - 50 || c.s > g.s + 620) placeOncoming(c, 320, 580);
+        });
+      }
+      function stepTraffic(dt) {
+        g.cars.forEach(function (c) {
+          var want = c.base;
+          want = Math.min(want, limitAt(c.s) / KMH);          // other drivers keep to the limit
+          if (n >= 2) want *= 1 - 0.22 * Math.max(0, Math.sin(g.t * 0.35 + c.mood));   // from level 3 some cars ease off now and then
+          // The nearest thing in front: another car, you, or a red light.
+          var room = 999, frontV = want;
+          g.cars.forEach(function (o) {
+            if (o === c || o.s <= c.s || (o.lane !== c.lane && o.goLane !== c.lane)) return;
+            if (o.s - c.s - 4.6 < room) { room = o.s - c.s - 4.6; frontV = o.v; }
+          });
+          var you = g.s - c.s - 4.6;
+          if (g.s > c.s && you < room && Math.abs(g.x - c.x) < 2.6) { room = you - (hazardOn() ? 12 : 0); frontV = Math.max(0, g.v); }   // hazard lights make them leave more room
+          var light = nextLight(c.s + 2.3, c.lane), toLine = light.stop - (c.s + 2.3);
+          if (light.state === "green") c.stopFor = -1;
+          var stopFor = light.state === "red" || (light.state === "amber" && (c.stopFor === light.k || toLine > c.v * AMBER * 0.8));
+          if (stopFor) c.stopFor = light.k;
+          if (stopFor && toLine < room) { room = toLine; frontV = 0; }
+          var closing = Math.max(0, c.v * c.v - frontV * frontV);
+          if (room < 5 + c.v * 0.9 + closing / 8) {
+            c.v -= clamp(closing / (2 * Math.max(1, room - 3)) + (c.v > frontV ? 1 : 0), 0.5, 9) * dt;   // brake just hard enough
+          } else c.v += clamp(want - c.v, -3 * dt, 1.6 * dt);
+          c.v = Math.max(0, c.v);
+          c.s += c.v * dt;
+          // From level 4, a car stuck behind a slower one may move over when the next lane is clear.
+          // Other drivers keep the rules too: they never change lane where the lines are solid.
+          if (n >= 3 && c.goLane === c.lane && room < 22 && c.v > 4 && !solidAt(c.s) && Math.random() < 0.4 * dt) {
+            var to = c.lane + (Math.random() < 0.5 ? -1 : 1);
+            if (to >= 0 && to <= 2 && laneFree(to, c.s, 20, c) && (Math.abs(g.s - c.s) > 16 || Math.abs(g.x - LANES[to]) > 2.6)) c.goLane = to;
+          }
+          if (c.goLane !== c.lane) {
+            var tx = LANES[c.goLane];
+            c.x += clamp(tx - c.x, -1.3 * dt, 1.3 * dt);
+            if (Math.abs(tx - c.x) < 0.05) { c.x = tx; c.lane = c.goLane; }
+          }
+          if (c.s < g.s - 70 || c.s > g.s + 520) placeCar(c, 300, 430);     // far behind or far ahead: use it again up the road
+        });
+      }
+
+      // ---- Your car
+      function findLead() {                                 // the car cruise is watching: nearest one ahead in your path
+        var best = null;
+        g.cars.forEach(function (c) {
+          var d = c.s - g.s;
+          if (d > 0.5 && d < 130 && Math.abs(c.x - g.x) < 1.9 && (!best || c.s < best.s)) best = c;
+        });
+        return best;
+      }
+      function nearestLane() { return clamp(Math.round(g.x / LANE_W) + 1, 0, 2); }
+      // Lane centring is only ever active while ACC is on. Call this whenever either one changes.
+      function syncCentring() {
+        var was = g.centring;
+        // Self-driving is its own system: it always uses lane centring, whatever the assistance setting says.
+        g.centring = g.acc && (g.centringWanted || selfDriving()) && !g.overridden;
+        if (g.centring && !was) g.lane = nearestLane();      // aim for the lane you are in
+      }
+      function toggleAcc() {
+        if (!g.acc && g.gear !== "D") { say(selfDriving() ? "Self-driving only works in D" : "Cruise only works in D"); chime("warn"); return; }
+        begin();
+        g.acc = !g.acc; if (g.acc) g.overridden = false; syncCentring();
+        chime(g.acc ? "on" : "off");
+        if (selfDriving()) say(g.acc ? "Self-driving on" : "Self-driving off");
+        else say(g.acc ? "ACC on: holding " + Math.round(g.setV * KMH) + " km/h" + (g.centring ? ", lane centring on" : "") : "ACC off" + (g.centringWanted ? ", so lane centring is off too" : ""));
+      }
+      function toggleCentring() {
+        if (selfDriving() && !g.overridden) { say("Self-driving always keeps lane centring on"); return; }
+        if (g.overridden) { g.overridden = false; g.centringWanted = g.centringWanted || !selfDriving(); }    // after steering by hand, one tap brings it back
+        else g.centringWanted = !g.centringWanted;
+        syncCentring();
+        chime(g.centring || g.centringWanted ? "on" : "off");
+        set.centring = g.centringWanted; saveSettings();
+        say(g.centring ? "Lane centring on" : (g.centringWanted ? "Lane centring ready: it starts with ACC" : "Lane centring off: you steer"));
+      }
+      function hazardOn() { return g.hazard || g.hazardT > 0; }
+      function signal(side) {                               // tap once to signal, tap the same side again to cancel
+        // While the car itself is changing lane or turning that way, its signal stays on: tapping
+        // the same side again does not switch it off half-way through the move.
+        var carMoving = g.centring && ((g.laneFrom >= 0 && g.laneFrom !== g.lane && (g.lane > g.laneFrom ? 1 : -1) === side) || g.signalTurn);
+        if (g.signal === side && carMoving) return;
+        g.signal = g.signal === side ? 0 : side;
+        g.signalT = 0; g.signalFrom = nearestLane(); g.signalTurn = false;
+        if (g.signal && g.centring) changeLane(side, true);  // with lane centring on, signalling asks the car to change lane
+      }
+      function setSpeed(byKmh) {
+        if (selfDriving()) { say("Self-driving sets its own speed", 1.8); return; }
+        g.setV = clamp(Math.round(g.setV * KMH / 10) * 10 + byKmh, 30, 130) / KMH;
+        set.setKmh = Math.round(g.setV * KMH); saveSettings();
+        say("Set speed " + Math.round(g.setV * KMH) + " km/h", 1.5);
+      }
+      function setFollow(to) {
+        if (selfDriving()) { say("Self-driving sets the gap itself", 1.8); return; }
+        set.follow = clamp(to, 1, 7); saveSettings(); say("Gap " + set.follow + " of 7", 1.5);
+      }
+      // A turn begins: from "start" the road bends that way for a quarter circle, and the route is checked.
+      function beginTurn(k, dir, start) {
+        g.turning = { k: k, dir: dir, start: start, lane: nearestLane() }; g.turns++;
+        if (g.signal !== dir) {
+          if (selfDriving() && g.centring) { g.signal = dir; g.signalT = 0; g.signalTurn = true; }   // Self-driving signals for itself
+          else addMinor("turn without a signal");
+        }
+        routeCheck(k, dir);
+      }
+      function routeCheck(k, took) {                        // took: -1 turned left, 0 straight on, 1 turned right
+        if (took === wantedAt(k)) say(["Turned left", "Straight on", "Turned right"][took + 1] + ": on route", 2.2);
+        else { g.wrong++; g.goal += 300; say("Wrong way: 300 m added to the trip", 3.5); }
+      }
+      // Is this lane clear of other cars from "behind" metres back to "ahead" metres in front of you?
+      function laneRoom(lane, behind, ahead) {
+        for (var i = 0; i < g.cars.length; i++) {
+          var c = g.cars[i], d = c.s - g.s;
+          if ((c.lane === lane || c.goLane === lane) && d > -behind && d < ahead) return false;
+        }
+        return true;
+      }
+      function changeLane(by, quiet) {
+        begin();
+        if (!g.centring) return;
+        var to = clamp(g.lane + by, 0, 2);
+        if (to !== g.lane && solidAt(g.s)) { say("Solid line: no lane change here"); g.signal = 0; return; }
+        // Not enough room beside you or just ahead in that lane: the lane change is not started at all.
+        if (to !== g.lane && !laneRoom(to, 9, Math.max(9, g.v * 0.5 + 5))) { say("Lane change cancelled: not enough room", 2.2); chime("warn"); g.signal = 0; return; }
+        if (to !== g.lane) g.laneFrom = g.lane;               // remembered, so the change can be called off part-way
+        if (to !== g.lane && !quiet) { g.signal = by; g.signalT = 0; g.signalFrom = g.lane; }   // the car signals for you
+        g.lane = to;
+      }
+      function shift(gear) {
+        if (gear === g.gear) return;
+        if ((gear === "P" || gear === "R" || (gear === "D" && g.gear === "R")) && Math.abs(g.v) > 1) { say("Stop before choosing " + gear); return; }
+        g.gear = gear;
+        if (gear !== "D" && g.acc) { g.acc = false; syncCentring(); chime("off"); }   // cruise needs D
+        say({ P: "Park", R: "Reverse", N: "Neutral: the car just rolls", D: "Drive" }[gear] + (gear !== "D" && selfDriving() && g.started ? ". Self-driving off" : ""), 1.5);
+      }
+      function stepCar(dt) {
+        var go = g.pedalGo || keys.up, brake = g.pedalBrake || keys.down || g.brakeTap, a, gr = grip(), was = g.s;
+        g.brakeTap = false;                                   // a tap on Brake counts once, however short it was
+        var brakes = 6.5 * Math.min(1.5, gr), roll = 0.45 * Math.min(2, gr + 0.2);   // weak gravity: weak brakes, and the car rolls on for longer
+        g.lead = findLead(); g.waiting = false; g.lineShow = ""; g.takeOver = false; g.redHold = false;
+        if (brake && g.acc) {
+          g.acc = false; chime("off");
+          say(selfDriving() ? "Self-driving off: you braked" : "ACC off: you braked" + (g.centringWanted ? ". You steer now" : ""));
+        }
+        syncCentring(); g.aeb = false;
+
+        if (g.gear === "P") { g.v = 0; a = 0; if (go && g.noteT <= 0) say("Choose D to drive"); }
+        else if (g.gear === "R" || g.gear === "N" || g.v < 0) {
+          // Reverse, neutral, or still rolling backwards: slow towards a stop unless Go is held in R.
+          var slow = (brake ? brakes : roll) * dt;
+          if (g.gear === "R" && go && !brake) g.v = Math.max(-MAX_REVERSE, g.v - 2 * dt);
+          else if (g.gear === "D" && go && !brake) g.v = Math.min(0, g.v + 2.6 * dt);
+          else g.v = g.v > 0 ? Math.max(0, g.v - slow) : Math.min(0, g.v + slow);
+          a = brake ? -1 : 0;
+        } else {
+          if (brake) a = -brakes;
+          else {
+            a = go ? 2.6 : -roll;                             // foot on the pedal, or rolling to a stop
+            if (g.acc) {
+              // With "Keep to the speed limit" on, cruise never aims higher than this road's limit.
+              // It also looks a few seconds ahead, so it has already slowed down when a lower limit starts.
+              var limitV = Math.min(limitAt(g.s), limitAt(g.s + 10 + g.v * 4)) / KMH, keepLimit = set.keepLimit || selfDriving();
+              var aim = selfDriving() ? flowSpeed(limitV) : (keepLimit ? Math.min(g.setV, limitV) : g.setV);   // self-driving chooses its own speed
+              g.aimV = aim;
+              if (!selfDriving() && keepLimit && g.setV > limitV + 0.1 && g.capTold !== roadIndex(g.s)) { g.capTold = roadIndex(g.s); say("Holding the " + limitAt(g.s) + " km/h limit", 2.2); }
+              var cruise = clamp(0.6 * (aim - g.v), -3, 1.9);
+              if (g.lead) {                                   // keep the chosen gap behind the car in front
+                var room = g.lead.s - g.s - 4.6, wanted = 3 + followSecs() * g.v / Math.min(1, gr + 0.25);
+                cruise = Math.min(cruise, 0.22 * (room - wanted) + 0.9 * (g.lead.v - g.v));
+              }
+              // The assistance settings belong to Driving assistance. Self-driving is a separate system
+              // that always has them all on, so it always obeys the lights.
+              if (set.tlc || selfDriving()) {
+                // Traffic control. The stop line in your lane shows what the car is going to do:
+                // red means it is stopping or stopped, green means it will carry on.
+                var light = nextLight(g.s + 2.3, nearestLane()), toLine = light.stop - (g.s + 2.3);
+                var gentle = 2.4 * Math.min(1, gr), need = g.v * g.v / (2 * gentle);
+                // On amber, carry on only if the car will be over the line before the light turns red.
+                // Once it has decided to stop for a light it sticks to that until the light is green.
+                if (light.state === "green") g.stopFor = -1;
+                var mustStop = light.state === "red" || (light.state === "amber" && (g.stopFor === light.k || toLine > g.v * AMBER * 0.8));
+                var proceed = !mustStop;
+                if (!selfDriving()) {
+                  // Driving assistance does not go through a green light on its own say-so. It needs you
+                  // to press Go (or the up arrow), or a car just ahead of it going through.
+                  var leadGoing = g.lead && g.lead.v > 2 && g.lead.s - g.s < 45 && g.lead.s + 2.3 > light.stop - 8;
+                  if (light.state === "green" && toLine < 170 && (go || leadGoing)) { if (g.confirm !== light.k && go) chime("confirm"); g.confirm = light.k; }
+                  proceed = proceed && g.confirm === light.k;
+                }
+                if (!proceed && toLine < need + 14 + g.v * 0.6) {
+                  if (mustStop) { g.stopFor = light.k; g.redHold = true; }   // a red light: Go will be refused
+                  cruise = Math.min(cruise, toLine > 2 ? -(g.v * g.v) / (2 * (toLine - 1)) : -4);
+                  g.waiting = true;
+                }
+                if (toLine < 230 && !selfDriving()) { g.lineShow = proceed ? "go" : "stop"; g.lineK = light.k; }   // Self-driving is fully automatic, so it shows no stop or go line
+              }
+              // Slow to 24 km/h for a corner: when in a turn lane close to a major junction, and while going round.
+              var corner = nextMajor(g.s), toCorner = corner.stop + stopBack(corner.k) - g.s;
+              if ((nearestLane() !== 1 && toCorner < 75) || turnTerm(g.s)) cruise = Math.min(cruise, clamp(0.8 * (24 / KMH - g.v), -3, 1.9));
+              if (g.navWait && g.v > 5) cruise = Math.min(cruise, g.navNear ? -2.5 : -1);   // navigation is waiting for a gap in the next lane, and slows more as the junction gets close
+              cruise = clamp(cruise, -brakes, 1.9);
+              if (go && g.redHold) {
+                // Traffic control is stopping the car for a red light: Go is refused, and it says why.
+                a = cruise;
+                if (!g.redTold) { g.redTold = true; say("Cannot proceed: the light is red", 2.5); chime("warn"); }
+              } else {
+                a = go ? Math.max(a, cruise) : cruise;        // pressing Go on top of cruise speeds you up for a moment
+                if (!go) g.redTold = false;
+              }
+            }
+          }
+          // Emergency braking: about to hit the car in front, so brake as hard as the road allows.
+          if (set.aeb && g.lead && g.v > 1) {
+            var gapM = g.lead.s - g.s - 4.6, closing = g.v - g.lead.v;
+            if (closing > 1.5 && gapM < 45 && gapM / closing < 1.5) {
+              a = Math.min(a, -9 * Math.min(1.2, gr + 0.1)); g.aeb = true; g.hazardT = 3;
+              if (g.noteT <= 0 || g.note !== "Emergency braking") say("Emergency braking", 1.2);
+            }
+          }
+          g.v = clamp(g.v + a * dt, 0, MAX_V);
+        }
+        // Cruise is driving but traffic light control is off, so nothing will stop the car for this
+        // light. If it is red, or amber with no chance of being over the line in time, and you
+        // are close enough that you must brake now: sound the alarm and tell the driver to take over.
+        if (g.acc && g.v > 3 && !(set.tlc || selfDriving())) {
+          var ahead2 = nextLight(g.s + 2.3, nearestLane()), gapToLine = ahead2.stop - (g.s + 2.3);
+          var willRun = ahead2.state === "red" || (ahead2.state === "amber" && gapToLine > g.v * 1.2);
+          // Not when there is a car ahead of you before the light: cruise follows that car and stops behind it.
+          var carBefore = g.lead && g.lead.s - g.s < gapToLine + 12;
+          if (willRun && !carBefore && gapToLine > 0 && gapToLine < g.v * g.v / (2 * 3.2) + g.v * 1.3 + 6) g.takeOver = true;
+        }
+        // Green light chime. It only tells you; it never moves the car.
+        //   Stopped first in line at a red light: it chimes when the light turns green.
+        //   Stopped behind another car: it chimes when that car moves off.
+        var gl = nextLight(g.s + 2.3, nearestLane()), behind = g.lead && g.lead.s - g.s < 14;
+        if (Math.abs(g.v) < 0.3 && gl.state !== "green" && gl.stop - (g.s + 2.3) < 70) g.redWait = gl.k;
+        else if (Math.abs(g.v) > 2 || g.redWait !== gl.k) g.redWait = -1;                 // you drove off, or it is not that light any more
+        if (g.redWait === gl.k && gl.state === "green" && (!behind || g.lead.v > 1)) {
+          // It only plays when the next move is yours: you are driving by hand, or Driving assistance
+          // has stopped at the light and is waiting for you to press Go. It stays silent in
+          // Self-driving, and whenever cruise is going to carry on by itself.
+          var byHand = !g.acc, waitingForGo = g.acc && !selfDriving() && set.tlc && !behind;
+          if (set.greenChime && (byHand || waitingForGo)) { chime("green"); if (g.noteT <= 0) say("Green light", 1.6); }
+          g.redWait = -1;
+        }
+        // The engine drives through a CVT: a gearbox with no fixed gears. So the engine does not rev
+        // up and down through gear changes. It goes to the engine speed that suits how hard you
+        // are asking it to pull and holds there, steady, while the road speed climbs underneath it.
+        var fast = Math.abs(g.v), wantRpm;
+        if (g.gear === "P" || g.gear === "N") wantRpm = go ? 2600 : 800;          // out of gear: idle, or a free rev
+        else if (fast < 0.3 && a <= 0.1) wantRpm = 800;                            // standing still: idle
+        else if (a > 1.2) wantRpm = 3800;                                          // pulling hard: held high
+        else if (a > 0.35) wantRpm = 2700;                                         // pulling gently: held in the middle
+        else if (a < -0.6) wantRpm = 1100;                                         // braking: nearly idle
+        else wantRpm = 1300 + fast * 18;                                           // cruising: low and quiet
+        g.rpm += (wantRpm - g.rpm) * Math.min(1, dt / (wantRpm > g.rpm ? 0.3 : 0.7));
+        g.braking = a < -0.6;
+        g.s += g.v * dt;
+
+        // Change lanes to pass slower traffic: pass a slower car when the next lane is clear and no junction is close.
+        if (g.laneWait > 0) g.laneWait -= dt;
+        if (passOn() && g.acc && g.centring && g.lead && g.laneWait <= 0 && Math.abs(g.x - LANES[g.lane]) < 0.3 &&
+            g.lead.v < g.setV - 3 && g.lead.s - g.s < 12 + followSecs() * g.v * 1.6 && !solidAt(g.s) && nextLight(g.s).stop - g.s > 120 &&
+            !(navOn() && nextMajor(g.s + 2.3).stop - g.s < 850)) {
+          var options = [g.lane - 1, g.lane + 1];
+          for (var o = 0; o < 2; o++) {
+            var to = options[o], clear = to >= 0 && to <= 2;
+            for (var ci = 0; clear && ci < g.cars.length; ci++) {
+              var oc = g.cars[ci], od = oc.s - g.s;
+              if ((oc.lane === to || oc.goLane === to) && od > -16 && od < Math.max(34, followSecs() * g.v * 1.3)) clear = false;
+            }
+            if (clear) { changeLane(to - g.lane); g.laneWait = 5; say("Changing lane to pass", 1.8); break; }
+          }
+        }
+
+        // A lane change already under way is called off if the gap closes: while the car is still
+        // nearer its old lane, it steers back there instead of squeezing in and bumping someone.
+        if (g.centring && g.laneFrom >= 0 && g.laneFrom !== g.lane) {
+          var across = Math.abs(g.x - LANES[g.laneFrom]);
+          if (across > LANE_W - 0.3) g.laneFrom = -1;         // the change is complete
+          else if (across < LANE_W / 2 && !laneRoom(g.lane, 7, Math.max(8, g.v * 0.4 + 5))) {
+            g.lane = g.laneFrom; g.laneFrom = -1; g.signal = 0; g.signalTurn = false; g.laneWait = 3;
+            say("Lane change cancelled: the gap closed", 2.5); chime("warn");
+          }
+        }
+        // Automatic navigation: with cruise and lane centring on, the car follows the route itself.
+        // Well before a major junction it signals and moves, one lane at a time, into the lane
+        // the route needs, as long as the lines are dashed and there is room.
+        g.navWait = false;
+        if (navOn() && g.acc && g.centring) {
+          var nav = nextMajor(g.s + 2.3), needLane = nav.want + 1;
+          g.navNear = nav.stop - g.s < 260;
+          if (nav.stop - g.s < 800 && g.lane !== needLane && Math.abs(g.x - LANES[g.lane]) < 0.3 && !solidAt(g.s)) {
+            var side = needLane > g.lane ? 1 : -1, target = g.lane + side, room = true;
+            g.cars.forEach(function (c) {
+              var d = c.s - g.s;
+              if ((c.lane === target || c.goLane === target) && d > -11 && d < Math.max(11, g.v * 0.7 + 6)) room = false;
+            });
+            if (room && g.laneWait <= 0) { changeLane(side); g.laneWait = 2; chime("confirm"); say("Navigation: moving to the " + ["left", "middle", "right"][target] + " lane", 2); }
+            else if (!room) g.navWait = true;                    // no room yet: ease off a little to let a gap open
+          }
+        }
+        var hand = g.steer + (keys.right ? 1 : 0) - (keys.left ? 1 : 0), speed = Math.abs(g.v);
+        for (var id in pointers) { if (pointers[id].name === "laneL") hand -= 1; if (pointers[id].name === "laneR") hand += 1; }
+        // Steering by hand always wins. It switches lane centring off, and the setting
+        // "Steering yourself turns off" says whether cruise stays on or goes off with it.
+        if (g.centring && hand !== 0) {
+          g.overridden = true;
+          var both = set.override === "both" || selfDriving();   // taking the wheel always switches Self-driving right off
+          if (both) { g.acc = false; g.overridden = false; }
+          syncCentring();
+          say(selfDriving() ? "You took over: Self-driving off" : (both ? "You steered: lane centring and ACC off" : "You steered: lane centring off, ACC still on"), 3);
+          chime("off");
+        }
+        if (g.centring) g.x += clamp(2.6 * (LANES[g.lane] - g.x), -2.1, 2.1) * dt * Math.min(1, speed / 4 + 0.15);
+        else {
+          // Steering yourself: the bends push the car outwards, more so when gravity (and so grip) is low.
+          var cornering = turnTerm(g.s), steerNow = clamp(hand, -1, 1);
+          // Coming up to a corner in a turn lane, steering towards the turn early does no harm: the
+          // car keeps its lane until the junction, and then takes the turn because you are steering.
+          var nextCorner = nextMajor(g.s + 2.3), toCornerNow = nextCorner.stop + stopBack(nextCorner.k) - TURN_LEAD - g.s, laneWay = nearestLane() - 1;
+          if (!g.turning && laneWay !== 0 && toCornerNow > 0 && toCornerNow < 45 && steerNow * laneWay > 0) steerNow = 0;
+          if (g.turning) {
+            var sinceTurn = g.s - g.turning.start;
+            if (cornering && steerNow * g.turning.dir > 0) {
+              // Holding the wheel into the corner: the car follows it round, staying in its lane.
+              g.x += clamp(LANES[g.turning.lane] - g.x, -1.2, 1.2) * dt;
+              steerNow = 0; cornering = 0;
+            } else if (!cornering && sinceTurn < TURN_LEN + 12 && steerNow * g.turning.dir > 0) steerNow = 0;   // just out of the corner: straightening up, so a late release does no harm
+          }
+          g.x += steerNow * 2.3 * Math.min(1, speed / 8) * dt;
+          g.x -= curveAt(g.s) * g.v * g.v * 0.0009 / Math.max(0.35, Math.min(1.5, gr)) * dt;
+          g.x -= cornering * 2.3 * Math.min(1, speed / 8) * dt;      // in a corner without steering into it, the car runs wide
+        }
+        // Lane departure: above 50 km/h, with lane centring not steering, a wheel is on a line
+        // and you have not signalled that way. Warn, or steer gently back.
+        g.departing = 0;
+        // A turn signal means you are changing lane on purpose, so it stays quiet for the whole
+        // change: before the line, and after it while you settle into the new lane.
+        if (!g.centring && set.depart !== "off" && g.v > 50 / KMH && !inJunction(g.s) && !hazardOn() && !g.signal && !turnTerm(g.s)) {
+          var off = g.x - (nearestLane() - 1) * LANE_W;
+          if (Math.abs(off) > 0.8) {
+            g.departing = off > 0 ? 1 : -1;
+            if (set.depart === "assist") { g.x -= g.departing * 1.0 * dt; if (g.noteT <= 0) { say("Lane departure: steering back", 1.2); chime("warn"); } }
+            else if (g.noteT <= 0) { say("Lane departure! Steer back or signal", 1.2); chime("warn"); }
+          }
+        }
+        // Crossing into another lane over a solid line while steering yourself is a traffic violation.
+        var laneNow = nearestLane();
+        if (laneNow !== g.wasLane) {
+          if (!g.centring && speed > 1 && solidAt(g.s) && !inJunction(g.s)) { g.solids++; gameOver("You crossed a solid line"); }
+          // Changing lane without signalling that way is a minor. (Not while going round a corner.)
+          // Only when you are steering: a lane change the car steers itself is signalled by the car.
+          else if (!g.centring && speed > 1 && !inJunction(g.s) && !turnTerm(g.s) && g.signal !== (laneNow > g.wasLane ? 1 : -1)) addMinor("lane change without a signal");
+          else if (g.centring && g.lane !== g.wasLane && !g.signal) { g.signal = g.lane > g.wasLane ? 1 : -1; g.signalT = 0; g.signalFrom = g.wasLane; }
+          g.wasLane = laneNow;
+        }
+        // Speeding: more than 5 km/h over this road's limit for two seconds is a traffic violation.
+        // It is counted once, and can be counted again after you have dropped back under the limit.
+        // When the limit has just dropped at a new road you get a few seconds to slow down first.
+        var limitNow = limitAt(g.s) / KMH, road = roadIndex(g.s);
+        if (road !== g.limitRoad) { g.limitRoad = road; g.overT = -3; }
+        if (g.v > limitNow + 5 / KMH) {
+          g.overT += dt;
+          if (g.overT > 2 && !g.overFlag) { g.overFlag = true; g.speeding++; gameOver("You went over the " + limitAt(g.s) + " km/h limit"); }
+        } else { g.overT = Math.min(g.overT, 0); if (g.v <= limitNow) g.overFlag = false; }
+        if (g.hazardT > 0) g.hazardT -= dt;
+        // The turn signal cancels itself once you are settled in a new lane, or after 15 seconds.
+        if (g.signal) {
+          g.signalT += dt;
+          var settled = Math.abs(g.x - (nearestLane() - 1) * LANE_W) < 0.45 && (!g.centring || nearestLane() === g.lane);
+          // It is left on while you wait in a turn lane for a corner, however long the light takes.
+          // That covers the whole corner: the approach, the junction itself, and the turn until you are out of it.
+          var cornerK = nextMajor(g.s - 40), cornerAt = junctionAt(cornerK.k);
+          var forCorner = g.signalTurn || !!g.pendingTurn || (nearestLane() - 1 === g.signal && g.s > cornerAt - 235 && g.s < cornerAt + 2) ||
+            (g.turning && g.turning.dir === g.signal && g.s - g.turning.start <= TURN_LEN + 6);
+          if ((nearestLane() !== g.signalFrom && settled && !forCorner) || (g.signalT > 15 && !forCorner)) { g.signal = 0; g.signalTurn = false; }
+        }
+        g.offRoad = (g.x > ROAD_HALF - 0.6 || g.x < ROAD_LEFT + 0.6) && !inJunction(g.s);
+        if (g.offRoad) { g.v *= Math.max(0, 1 - 1.2 * dt); if (speed > 3 && g.noteT <= 0) say("Off the road"); }
+        g.x = clamp(g.x, ROAD_LEFT - 2, ROAD_HALF + 2.5);
+        // Crossing the double centre line puts you on the wrong side of the road: a traffic violation.
+        var over = g.x < CENTRE + 0.85 && !inJunction(g.s);
+        if (over && !g.overCentre && speed > 1) { g.solids++; gameOver("You crossed the double centre line"); }
+        g.overCentre = over;
+
+        // Did the front of the car just cross a stop line on red?
+        if (g.v > 0) {
+          var line = nextLight(was + 2.3, nearestLane());
+          if (line.stop <= g.s + 2.3 && line.state === "red") { g.reds++; gameOver("You ran a red light"); }
+        }
+        // Major junctions: give the route instruction in good time, and turn if you go through in a turn lane.
+        var major = nextMajor(g.s + 2.3);
+        if (major.k !== g.told && major.stop - g.s < 330 && g.v > 2) {
+          g.told = major.k;
+          say(["Turn left", "Go straight on", "Turn right"][major.want + 1] + " at the major junction: " + ["left", "middle", "right"][major.want + 1] + " lane", 4.5);
+        }
+        if (g.turning) {
+          var past = g.s - junctionAt(g.turning.k);
+          if (g.s - g.turning.start > TURN_LEN + 6 && past > 0 && past < TURN_LEN + 60 && g.signal === g.turning.dir) { g.signal = 0; g.signalTurn = false; }   // out of the corner: signal off
+          if (past > TURN_LEN + 320) g.turning = null;                            // the corner is far behind now
+        }
+        g.pan += turnKappa(g.s) * g.v * dt * 270;              // the far hills swing right across as you turn
+        var crossed = g.v > 0 ? majorCrossed(was, g.s) : -1;
+        if (crossed >= 0) {
+          var way = nearestLane() - 1;                        // the lane you arrive in: -1 left turn lane, 0 straight on, 1 right turn lane
+          if (way === 0) routeCheck(crossed, 0);
+          else if (selfDriving() && g.centring) beginTurn(crossed, way, junctionAt(crossed) - TURN_LEAD);   // Self-driving takes the corner by itself
+          else {
+            // Lane centring cannot turn, and neither does the car by itself. It carries straight
+            // on unless you steer into the turn within the next few metres.
+            g.pendingTurn = { k: crossed, dir: way };
+            if (g.centring) { g.overridden = true; syncCentring(); }
+            say((way < 0 ? "Steer left" : "Steer right") + " now to take the turn", 3); chime("warn");
+          }
+        }
+        if (g.pendingTurn) {
+          var pend = g.pendingTurn, entered = junctionAt(pend.k) - TURN_LEAD;
+          if (hand * pend.dir > 0) { g.pendingTurn = null; beginTurn(pend.k, pend.dir, g.s); }      // you steered that way: the turn starts here
+          else if (g.s > entered + 10) {                                                            // too late: you went straight on
+            g.pendingTurn = null;
+            gameOver("You went straight on from a turn-only lane");
+          }
+        }
+        // Self-driving works the turn signal itself: on as it comes up to a corner in a turn lane,
+        // and off again once it is round (that part is handled where the corner ends).
+        if (selfDriving() && g.acc && g.centring && nearestLane() !== 1 && g.lane === nearestLane()) {
+          var toCornerStart = major.stop + stopBack(major.k) - TURN_LEAD - g.s, turnWay = nearestLane() - 1;
+          if (toCornerStart < 70 && toCornerStart > -1 && g.signal !== turnWay) { g.signal = turnWay; g.signalT = 0; g.signalFrom = nearestLane(); g.signalTurn = true; }
+        }
+        // A warning in good time: in a turn-only lane without Self-driving, you will have to steer.
+        if (!(selfDriving() && g.centring) && g.v > 2 && nearestLane() !== 1 && major.k !== g.warned && major.stop + stopBack(major.k) - TURN_LEAD - g.s < 70) {
+          g.warned = major.k; say("Turn-only lane: steer " + (nearestLane() === 0 ? "left" : "right") + " at the junction", 3.5);
+        }
+        if (g.safe > 0) g.safe -= dt;
+        else {
+          for (var i = 0; i < g.cars.length; i++) {
+            var c = g.cars[i], d = c.s - g.s;
+            if (Math.abs(d) < 4.5 && Math.abs(c.x - g.x) < 1.9) {
+              g.bumps++; g.safe = 1.5; g.hazardT = 4;
+              if (d > 0) { g.v = Math.min(g.v, c.v * 0.7); g.s = c.s - 4.6; } else { c.v *= 0.7; g.v = Math.max(g.v, 0); c.s = g.s - 4.6; }
+              gameOver(d > 0 ? "You crashed into the car in front" : "You crashed into another car");
+              break;
+            }
+          }
+          for (var oi = 0; oi < g.onc.length && g.safe <= 0; oi++) {      // on the wrong side: you can meet a car head-on
+            var on = g.onc[oi];
+            if (Math.abs(on.s - g.s) < 4.5 && Math.abs(OPP_LANES[on.lane] - g.x) < 1.9) {
+              g.bumps++; g.safe = 2; g.hazardT = 4; g.v = 0; on.v = 0;
+              gameOver("Head-on crash on the wrong side of the road");
+            }
+          }
+        }
+        if (g.s >= g.goal && !g.done) { g.done = true; g.acc = false; chime("confirm"); api.win(); }
+      }
+
+      // ---- Drawing the road with perspective
+      function night() { return !!(window.RelaxBackground && window.RelaxBackground.isDark()); }
+      var LAMP = { red: "#ff3b2f", amber: "#ffb52e", green: "#3ddc84" };
+      // ---- Drawing. The ground is a flat plane seen in true perspective from a camera that sits
+      // behind the car and always looks the way the car is pointing. So when the road turns
+      // through a right angle, the whole view really swings round by 90 degrees.
+      var NEAR = 1.2, STEP = 3, BACK = 42, AHEAD = 279;       // metres: nearest thing drawn, slice length, how far back and ahead
+      // With "sink" given (the three.js view), the sky and hills are still painted here, but every
+      // shape on the ground and everything standing on it is handed to the sink to be built in 3D.
+      function drawRoad(ctx, sink) {
+        var dark = night(), col = api.col, i;
+        if (sink) sink.begin();
+        // 1. Where the road goes. Starting from the car, follow the road forwards and backwards,
+        //    turning by its curve at every step. Everything is measured from the car: x metres
+        //    to its right and z metres ahead of it. The car is g.x to the right of the road's middle.
+        var nBack = Math.ceil(BACK / STEP), nAhead = Math.ceil(AHEAD / STEP), poses = new Array(nBack + nAhead + 1);
+        var px = -g.x, pz = 0, th = 0, at = g.s;
+        poses[nBack] = { x: px, z: pz, th: 0 };
+        for (i = 1; i <= nAhead; i++) {
+          var k1 = kappaAt(at + STEP / 2), mid1 = th + k1 * STEP / 2;
+          px += Math.sin(mid1) * STEP; pz += Math.cos(mid1) * STEP; th += k1 * STEP; at += STEP;
+          poses[nBack + i] = { x: px, z: pz, th: th };
+        }
+        px = -g.x; pz = 0; th = 0; at = g.s;
+        for (i = 1; i <= nBack; i++) {
+          var k2 = kappaAt(at - STEP / 2), mid2 = th - k2 * STEP / 2;
+          px -= Math.sin(mid2) * STEP; pz -= Math.cos(mid2) * STEP; th -= k2 * STEP; at -= STEP;
+          poses[nBack - i] = { x: px, z: pz, th: th };
+        }
+        var s0 = g.s - nBack * STEP, sEnd = g.s + nAhead * STEP;
+        function poseAt(s) {
+          var f = clamp((s - s0) / STEP, 0, poses.length - 1.001), j = Math.floor(f), a = poses[j], b = poses[j + 1], t = f - j;
+          return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, th: a.th + (b.th - a.th) * t };
+        }
+        function onRoad(s, lateral) {                       // a point this far along the road and this far right of its middle
+          var p = poseAt(s);
+          return [p.x + Math.cos(p.th) * lateral, p.z - Math.sin(p.th) * lateral];
+        }
+        // 2. Perspective. A ground point becomes a screen point; shapes are cut off where they pass behind the camera.
+        function toScreen(pt) { var sc = FOCAL / (pt[1] + CAM_BACK); return [W / 2 + pt[0] * sc, HORIZON + CAM_H * sc]; }
+        function ground(pts, colour) {
+          if (sink) { sink.poly(pts, colour); return; }
+          var out = [], n = pts.length, edge = NEAR - CAM_BACK;
+          for (var a = 0; a < n; a++) {
+            var p = pts[a], q = pts[(a + 1) % n], pin = p[1] >= edge, qin = q[1] >= edge;
+            if (pin) out.push(p);
+            if (pin !== qin) { var t = (edge - p[1]) / (q[1] - p[1]); out.push([p[0] + (q[0] - p[0]) * t, edge]); }
+          }
+          if (out.length < 3) return;
+          ctx.fillStyle = colour; ctx.beginPath();
+          for (var b = 0; b < out.length; b++) { var sp = toScreen(out[b]); if (b) ctx.lineTo(sp[0], sp[1]); else ctx.moveTo(sp[0], sp[1]); }
+          ctx.closePath(); ctx.fill();
+        }
+        function strip(from, to, left, right, colour) { ground([onRoad(from, left), onRoad(from, right), onRoad(to, right), onRoad(to, left)], colour); }
+        function standing(pt) {                             // where something standing on the ground appears, and how big
+          var zc = pt[1] + CAM_BACK;
+          if (zc < 2) return null;
+          var sc = FOCAL / zc;
+          return { x: W / 2 + pt[0] * sc, y: HORIZON + CAM_H * sc, scale: sc, z: zc };
+        }
+        function nearJunction(s, extra) {
+          var k = Math.max(0, Math.round((s - J_FIRST) / J_EVERY));
+          for (var j = Math.max(0, k - 1); j <= k + 1; j++) if (Math.abs(s - junctionAt(j)) < halfOf(j) + extra) return true;
+          return false;
+        }
+
+        // 3. Sky, far hills and grass
+        var sky = ctx.createLinearGradient(0, 0, 0, HORIZON);
+        if (dark) { sky.addColorStop(0, "#050b14"); sky.addColorStop(1, "#16263a"); }
+        else { sky.addColorStop(0, "#9fd0ee"); sky.addColorStop(1, "#e4f2f0"); }
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, HORIZON + 1);
+        if (dark) {                                          // a few stars and a moon; they swing round with the view when you turn
+          ctx.fillStyle = "#dfe8f5";
+          for (var st = 0; st < 34; st++) {
+            var stx = (((hash(st + 3) * 900 - g.pan) % 900) + 900) % 900 - 290, sty = hash(st + 40) * (HORIZON - 26);
+            ctx.globalAlpha = 0.35 + 0.5 * hash(st + 80); ctx.fillRect(stx, sty, 1.3, 1.3);
+          }
+          var moonX = (((640 - g.pan) % 900) + 900) % 900 - 290;
+          ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(moonX, 34, 22, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(moonX, 34, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        var slide = g.pan - poseAt(g.s + 150).th * 150;       // the hills slide as the road bends, and swing right round in a turn
+        ctx.fillStyle = dark ? "#0a1512" : "#8fbf8a";
+        ctx.beginPath(); ctx.moveTo(0, HORIZON + 1);
+        for (var hx = 0; hx <= W; hx += 16) ctx.lineTo(hx, HORIZON - 14 - 9 * Math.sin((hx + slide) * 0.021) - 6 * Math.sin((hx + slide) * 0.05 + 2));
+        ctx.lineTo(W, HORIZON + 1); ctx.closePath(); ctx.fill();
+        var grassA = dark ? "#10291a" : "#79b56f", grassB = dark ? "#0d2216" : "#6fab66";
+        var roadA = dark ? "#2b2f37" : "#5a5f69", roadB = dark ? "#272b33" : "#555a64";
+        var paint = dark ? "#d9dde3" : "#f2f2ee";              // at night the paint is reflective, and the dark does the dimming
+        ctx.fillStyle = grassA; ctx.fillRect(0, HORIZON, W, VIEW_H - HORIZON);
+        // To keep the drawing quick, neighbouring slices that need the same thing are joined into
+        // one long shape and filled once, instead of being filled one slice at a time.
+        function along(left, right, colour, wanted) {
+          var start = -1, last = poses.length - 1;
+          for (var j = 0; j <= last; j++) {
+            var ok = j < last && wanted(j);
+            if (ok && start < 0) start = j;
+            if (!ok && start >= 0) {
+              var edgeL = [], edgeR = [], q;
+              for (q = start; q <= j; q++) {
+                edgeL.push([poses[q].x + Math.cos(poses[q].th) * left, poses[q].z - Math.sin(poses[q].th) * left]);
+                edgeR.push([poses[q].x + Math.cos(poses[q].th) * right, poses[q].z - Math.sin(poses[q].th) * right]);
+              }
+              if (sink) sink.strip(edgeL, edgeR, colour);
+              else ground(edgeL.concat(edgeR.reverse()), colour);
+              start = -1;
+            }
+          }
+        }
+        // What each slice needs, worked out once.
+        var sliceS = [], open = [], solid = [], dash = [], carAt = nBack;
+        for (i = 0; i < poses.length; i++) {
+          var ss = s0 + i * STEP;
+          sliceS.push(ss); open.push(!nearJunction(ss + STEP / 2, 5.5));
+          solid.push(i > carAt - 4 && i < carAt + 70 && solidAt(ss + 1)); dash.push(Math.floor(ss / STEP) % 3 === 0 && i < carAt + 70);
+        }
+        // Stripes across the grass give a feeling of speed. Only the nearer ones are worth drawing.
+        along(-70, 70, grassB, function (j) { return j < carAt + 55 && Math.floor(sliceS[j] / 6) % 2 === 0; });
+
+        // 4. Junctions, drawn square to the road you arrive on: the side road, the road carrying
+        //    straight on (when your way turns off it), and rounded kerbs at the four corners.
+        var marks = [], things = [];
+        var k0 = Math.max(0, Math.floor((s0 - J_FIRST) / J_EVERY) - 1);
+        for (var k = k0 + 3; k >= k0; k--) {
+          var J = junctionAt(k), half = halfOf(k), major = isMajor(k), back = stopBack(k);
+          var frameS = J - (major ? TURN_LEAD : half + 4);    // a point just before the junction, where the road is still straight
+          if (frameS < s0 + 1 || frameS > sEnd - 4) continue;
+          (function (k, J, half, major, back, f) {
+            var sn = Math.sin(f.th), cs = Math.cos(f.th), lead = J - frameS;
+            function inFrame(x, dz) {                         // x metres right of the road's middle, dz metres past the junction's middle
+              var d = dz + lead;
+              return [f.x + sn * d + cs * x, f.z + cs * d - sn * x];
+            }
+            function block(x1, x2, z1, z2, colour) { ground([inFrame(x1, z1), inFrame(x2, z1), inFrame(x2, z2), inFrame(x1, z2)], colour); }
+            if (turnDirAt(k)) {                               // your way turns here, so show the road that carries straight on
+              block(ROAD_LEFT, ROAD_HALF, half - 1, half + 170, roadA);
+              block(ROAD_LEFT, ROAD_LEFT + 0.2, half + 5, half + 170, paint); block(ROAD_HALF - 0.2, ROAD_HALF, half + 5, half + 170, paint);
+              block(CENTRE - 0.32, CENTRE - 0.16, half + 5, half + 170, paint); block(CENTRE + 0.02, CENTRE + 0.18, half + 5, half + 170, paint);
+            }
+            block(-95, 95, -half, half, roadA);               // the side road
+            block(-95, ROAD_LEFT - 5, -half, -half + 0.2, paint); block(ROAD_HALF + 5, 95, -half, -half + 0.2, paint);
+            block(-95, ROAD_LEFT - 5, half - 0.2, half, paint); block(ROAD_HALF + 5, 95, half - 0.2, half, paint);
+            // Rounded kerbs: each corner is filled in with tarmac out to a quarter circle, edged with a painted line.
+            var R = 5;
+            [[ROAD_HALF, 1], [ROAD_LEFT, -1]].forEach(function (side) {
+              [-1, 1].forEach(function (farSide) {
+                var cx = side[0], sx = side[1], cz = farSide * half, shape = [inFrame(cx, cz)], lineIn = [], lineOut = [];
+                for (var a = 0; a <= 8; a++) {
+                  var ang = a / 8 * Math.PI / 2, ox = cx + sx * R, oz = cz + farSide * R;
+                  shape.push(inFrame(ox - sx * R * Math.cos(ang), oz - farSide * R * Math.sin(ang)));
+                  lineIn.push(inFrame(ox - sx * (R - 0.1) * Math.cos(ang), oz - farSide * (R - 0.1) * Math.sin(ang)));
+                  lineOut.push(inFrame(ox - sx * (R + 0.14) * Math.cos(ang), oz - farSide * (R + 0.14) * Math.sin(ang)));
+                }
+                ground(shape, roadA);
+                if (sink) sink.strip(lineIn, lineOut, paint);
+                else ground(lineIn.concat(lineOut.reverse()), paint);
+              });
+            });
+            // Your stop line, and the lights on the far side where you can see them while you wait.
+            marks.push(function () {
+              block(CENTRE + 0.4, ROAD_HALF - 0.2, -back, -back + 0.5, paint);
+              if (g.lineShow && g.lineK === k) {                 // your lane's part of the line: red for stopping, green for going
+                var mine = LANES[nearestLane()];
+                block(mine - 1.7, mine + 1.7, -back - 0.2, -back + 0.8, g.lineShow === "go" ? col.go : "#e2352b");
+              }
+            });
+            var states = [lightState(k, 0), lightState(k, 1), lightState(k, 2)];
+            if (major) {
+              things.push({ at: inFrame(0, half + 2), gantry: states, th: f.th });
+              things.push({ at: inFrame(0, -back - 9), arrows: true, th: f.th });
+            } else {
+              things.push({ at: inFrame(CENTRE - 0.07, half + 2), light: states[1], th: f.th });
+              things.push({ at: inFrame(ROAD_HALF + 1.2, half + 2), light: states[1], th: f.th });
+            }
+            if (states[0] === "red" && states[1] === "red") {  // while every lane waits, cars cross on the side road
+              for (var cc = 0; cc < (major ? 3 : 2); cc++) {
+                var across = ((g.t * 11 + cc * 31 + k * 13) % 80) - 40, row = major ? (cc - 1) * 5 : (cc ? 2.5 : -2.5);
+                things.push({ at: inFrame(cc % 2 ? -across : across, row), side: CAR_COLOURS[(k + cc * 3) % CAR_COLOURS.length], th: f.th + (cc % 2 ? -1 : 1) * Math.PI / 2 });
+              }
+            }
+          })(k, J, half, major, back, poseAt(frameS));
+          // The oncoming cars' stop line follows the road they arrive on, which is your road beyond the junction.
+          if (J + back < sEnd - 2) (function (s) { marks.push(function () { strip(s - 0.5, s, ROAD_LEFT + 0.3, CENTRE - 0.4, paint); }); })(J + back);
+        }
+
+        // 5. Your road and its markings.
+        along(ROAD_LEFT, ROAD_HALF, roadA, function () { return true; });
+        function isOpen(j) { return open[j]; }
+        along(ROAD_LEFT, ROAD_LEFT + 0.2, paint, isOpen); along(ROAD_HALF - 0.2, ROAD_HALF, paint, isOpen);        // the two edges
+        along(CENTRE - 0.32, CENTRE - 0.16, paint, isOpen); along(CENTRE + 0.02, CENTRE + 0.18, paint, isOpen);    // double solid centre line
+        along(-9.33, -9.17, paint, function (j) { return open[j] && dash[j]; });                                  // dashes between the two oncoming lanes
+        // Lane lines are dashes, except where they are solid and you may not change lane.
+        function laneLine(j) { return open[j] && (dash[j] || solid[j]); }
+        along(-LANE_W / 2 - 0.09, -LANE_W / 2 + 0.09, paint, laneLine); along(LANE_W / 2 - 0.09, LANE_W / 2 + 0.09, paint, laneLine);
+        if (g.centring) {                                    // lane centring shows the lane it is holding as two green guide lines
+          var lx = LANES[g.lane];
+          function guide(j) { return j > carAt && j < carAt + 20; }
+          along(lx - LANE_W / 2 + 0.25, lx - LANE_W / 2 + 0.42, col.go, guide); along(lx + LANE_W / 2 - 0.42, lx + LANE_W / 2 - 0.25, col.go, guide);
+        }
+        marks.forEach(function (draw) { draw(); });
+        if (g.departing) {                                   // the line you are drifting over lights up
+          var lineAt = ((nearestLane() - 1) + g.departing * 0.5) * LANE_W;
+          strip(g.s - 3, g.s + 14, lineAt - 0.12, lineAt + 0.12, col.signal);
+        }
+
+        // Night: everything beyond the headlights sinks into the dark, and the headlights
+        // light a pool of road in front of your car.
+        if (dark && !sink) {
+          var fade = ctx.createLinearGradient(0, HORIZON, 0, VIEW_H);
+          fade.addColorStop(0, "rgba(3,6,11,0.9)"); fade.addColorStop(0.3, "rgba(3,6,11,0.66)"); fade.addColorStop(1, "rgba(3,6,11,0.3)");
+          ctx.fillStyle = fade; ctx.fillRect(0, HORIZON, W, VIEW_H - HORIZON);
+          var carY = HORIZON + CAM_H * FOCAL / CAM_BACK, poolY = HORIZON + CAM_H * FOCAL / (CAM_BACK + 13);
+          ctx.save(); ctx.translate(W / 2, poolY); ctx.scale(1, 0.42);
+          var pool = ctx.createRadialGradient(0, 0, 6, 0, 0, 150);
+          pool.addColorStop(0, "rgba(255,244,206,0.34)"); pool.addColorStop(0.55, "rgba(255,244,206,0.13)"); pool.addColorStop(1, "rgba(255,244,206,0)");
+          ctx.fillStyle = pool; ctx.beginPath(); ctx.arc(0, 0, 150, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+          ctx.fillStyle = "rgba(255,244,206,0.045)";           // the beams reaching out from the car, kept faint
+          ctx.beginPath(); ctx.moveTo(W / 2 - 16, carY - 22); ctx.lineTo(W / 2 - 70, HORIZON + 14); ctx.lineTo(W / 2 + 70, HORIZON + 14); ctx.lineTo(W / 2 + 16, carY - 22); ctx.closePath(); ctx.fill();
+        }
+
+        // 6. Things standing on the ground, far to near: trees, signs, lights and cars.
+        for (var ts = Math.ceil(s0 / 20) * 20; ts < sEnd; ts += 20) {
+          if (nearJunction(ts, 8)) continue;
+          var idx = ts / 20, wobble = Math.abs(Math.sin(idx * 12.9898) * 43758.5453) % 1;
+          things.push({ at: onRoad(ts, idx % 2 === 0 ? ROAD_LEFT - 3 - wobble * 5 : ROAD_HALF + 3 + wobble * 5), tree: 0.8 + wobble * 0.6 });
+        }
+        var signs = [12];
+        for (var sk = k0; sk < k0 + 4; sk++) signs.push(junctionAt(sk) + halfOf(sk) + 16);
+        signs.forEach(function (s) { if (s > s0 + 2 && s < sEnd - 2) things.push({ at: onRoad(s, ROAD_HALF + 1.7), limit: limitAt(s), th: poseAt(s).th }); });
+        g.cars.forEach(function (c) { if (c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, c.x), car: c, th: poseAt(c.s).th, braking: c.v < c.base * 0.6, locked: c === g.lead && g.acc }); });
+        g.onc.forEach(function (c) { if (c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, OPP_LANES[c.lane]), car: c, front: true, th: poseAt(c.s).th + Math.PI }); });
+        if (sink) {
+          // The 3D view takes it from here: it places every thing in the scene and draws your car.
+          var blinking = hazardOn() ? [-1, 1] : (g.signal ? [g.signal] : []);
+          sink.done(things, {
+            colour: col.signal, braking: g.braking || g.aeb, lean: turnTerm(g.s) * 0.12,
+            lift: api.reduceMotion ? 0 : Math.max(0, 1 - grip()) * 0.55 * (0.5 + 0.5 * Math.sin(g.t * 1.7)) * Math.min(1, Math.abs(g.v) / 6),
+            sides: blinking, blink: blinking.length > 0 && Math.floor((hazardOn() ? g.t : g.signalT) / 0.35) % 2 === 0,
+            faded: g.safe > 0 && Math.floor(g.t / 0.12) % 2 === 0
+          }, dark, grassA);
+          return;
+        }
+        things.forEach(function (th) { th.p = standing(th.at); });
+        things = things.filter(function (th) { return th.p && th.p.x > -400 && th.p.x < W + 400; });
+        things.sort(function (a, b) { return b.p.z - a.p.z; });
+        things.forEach(function (th) {
+          var p = th.p, sc = p.scale;
+          if (th.tree) {
+            ctx.fillStyle = dark ? "#0a120d" : "#70543a";
+            ctx.fillRect(p.x - 0.25 * sc, p.y - 2.4 * sc * th.tree, 0.5 * sc, 2.4 * sc * th.tree);
+            ctx.fillStyle = dark ? "#07130c" : "#3f8f55";
+            ctx.beginPath(); ctx.arc(p.x, p.y - 3.6 * sc * th.tree, 1.8 * sc * th.tree, 0, Math.PI * 2); ctx.fill();
+          } else if (th.limit) {                               // round speed limit sign, drawn larger than life
+            var sr = Math.max(2, 1.25 * sc);
+            ctx.fillStyle = dark ? "#3a3f48" : "#2a2f38";
+            ctx.fillRect(p.x - 0.1 * sc, p.y - 3.2 * sc, 0.2 * sc, 3.2 * sc);
+            signFace(ctx, p.x, p.y - 3.2 * sc - sr, sr, th.limit);
+          } else if (th.light) {
+            if (p.z < 13) return;                              // right on top of the camera: leave it out
+            ctx.fillStyle = dark ? "#3a3f48" : "#2a2f38";
+            ctx.fillRect(p.x - 0.11 * sc, p.y - 5.4 * sc, 0.22 * sc, 5.4 * sc);                 // pole
+            drawHead(ctx, p.x, p.y - 6.3 * sc, sc * 1.8, th.light, 0);     // drawn larger than life so the three lamps can be told apart
+          } else if (th.gantry) {
+            if (p.z < 13) return;
+            // A beam over your side of the road with a light for each lane: left arrow, round light, right arrow.
+            ctx.fillStyle = dark ? "#3a3f48" : "#2a2f38";
+            ctx.fillRect(p.x + (CENTRE - 0.18) * sc, p.y - 6.9 * sc, 0.22 * sc, 6.9 * sc);
+            ctx.fillRect(p.x + (ROAD_HALF + 0.7) * sc, p.y - 6.9 * sc, 0.22 * sc, 6.9 * sc);
+            ctx.fillRect(p.x + (CENTRE - 0.18) * sc, p.y - 6.9 * sc, (ROAD_HALF - CENTRE + 1.1) * sc, 0.25 * sc);
+            // Each head has three lamps: red at the top, amber in the middle, green at the bottom.
+            // The turn lanes' lamps are arrow-shaped.
+            th.gantry.forEach(function (state, lane) { drawHead(ctx, p.x + LANES[lane] * sc, p.y - 6.0 * sc, sc * 1.6, state, lane - 1); });
+          } else if (th.arrows) {
+            if (p.z < 14) return;
+            // Lane arrows painted flat on the road: turn left, straight on, turn right.
+            ctx.strokeStyle = paint; ctx.fillStyle = paint; ctx.lineWidth = Math.max(1, 0.3 * sc); ctx.lineJoin = "round";
+            LANES.forEach(function (lx, lane) {
+              var ax = p.x + lx * sc, u = sc * 0.42, d = lane - 1;       // u squashes "up the road" to look flat
+              ctx.beginPath(); ctx.moveTo(ax, p.y);
+              if (d === 0) { ctx.lineTo(ax, p.y - 4.6 * u); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ax, p.y - 6 * u); ctx.lineTo(ax - 0.6 * sc, p.y - 4.2 * u); ctx.lineTo(ax + 0.6 * sc, p.y - 4.2 * u); ctx.closePath(); ctx.fill(); }
+              else { ctx.lineTo(ax, p.y - 4.2 * u); ctx.lineTo(ax + d * 0.7 * sc, p.y - 4.2 * u); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ax + d * 1.35 * sc, p.y - 4.2 * u); ctx.lineTo(ax + d * 0.6 * sc, p.y - 5.5 * u); ctx.lineTo(ax + d * 0.6 * sc, p.y - 2.9 * u); ctx.closePath(); ctx.fill(); }
+            });
+          } else if (th.side) {                                // a crossing car, seen from the side
+            var w = 4.4 * sc, h = 1.3 * sc;
+            ctx.fillStyle = th.side; ctx.fillRect(p.x - w / 2, p.y - h, w, h * 0.9);
+            ctx.fillStyle = dark ? "#0b0f16" : "#1d2733"; ctx.fillRect(p.x - w * 0.22, p.y - h * 1.28, w * 0.46, h * 0.32);
+            ctx.fillStyle = "#11151b";
+            ctx.beginPath(); ctx.arc(p.x - w * 0.3, p.y - h * 0.08, h * 0.22, 0, Math.PI * 2); ctx.arc(p.x + w * 0.3, p.y - h * 0.08, h * 0.22, 0, Math.PI * 2); ctx.fill();
+          } else drawCar(ctx, p.x, p.y, sc, th.car.colour, th.car.v < th.car.base * 0.6, dark, th.car === g.lead && g.acc, false, 0, th.front, dark ? clamp(0.25 + p.z / 90, 0.3, 0.72) : 0);
+        });
+
+        // 7. Your own car, always in the middle near the bottom. With weak gravity it floats and bobs.
+        var me = { x: W / 2, y: HORIZON + CAM_H * FOCAL / CAM_BACK, scale: FOCAL / CAM_BACK }, gr = grip();
+        var lift = api.reduceMotion ? 0 : Math.max(0, (1 - gr)) * 0.55 * (0.5 + 0.5 * Math.sin(g.t * 1.7)) * Math.min(1, Math.abs(g.v) / 6);
+        var lean = turnTerm(g.s) * 0.12;                      // the car turns its nose into the corner
+        ctx.save(); ctx.translate(me.x, me.y); ctx.rotate(lean); ctx.translate(-me.x, -me.y);
+        drawCar(ctx, me.x, me.y, me.scale, col.signal, g.braking || g.aeb, dark, false, g.safe > 0 && Math.floor(g.t / 0.12) % 2 === 0, lift);
+        // Blinking amber lamps on your car: one side for a turn signal, both sides for hazard lights.
+        var sides = hazardOn() ? [-1, 1] : (g.signal ? [g.signal] : []);
+        if (sides.length && Math.floor((hazardOn() ? g.t : g.signalT) / 0.35) % 2 === 0) {
+          var bw = 1.9 * me.scale, bh = 1.35 * me.scale;
+          sides.forEach(function (side) {
+            ctx.fillStyle = "#ffb52e";
+            ctx.fillRect(me.x + side * bw * 0.5 - (side > 0 ? bw * 0.16 : 0), me.y - lift * me.scale - bh * 0.72, bw * 0.16, bh * 0.2);
+            ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.arc(me.x + side * bw * 0.46, me.y - lift * me.scale - bh * 0.62, bw * 0.22, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+          });
+        }
+        ctx.restore();
+      }
+      // A speed limit sign: white disc, red ring, black number.
+      function signFace(ctx, x, y, r, limit) {
+        ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#d62b20"; ctx.lineWidth = Math.max(1, r * 0.22);
+        ctx.beginPath(); ctx.arc(x, y, r * 0.88, 0, Math.PI * 2); ctx.stroke();
+        if (r < 4) return;
+        ctx.fillStyle = "#111111"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = "700 " + (r * (limit >= 100 ? 0.78 : 0.95)).toFixed(1) + "px 'Atkinson Hyperlegible', Arial, sans-serif";
+        ctx.fillText(String(limit), x, y + r * 0.06);
+        ctx.textBaseline = "alphabetic";
+      }
+      // One lamp: a round one, or an arrow pointing left (-1) or right (1).
+      function lampShape(ctx, x, y, r, dir) {
+        ctx.beginPath();
+        if (!dir) { ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); return; }
+        ctx.moveTo(x + dir * r * 1.2, y); ctx.lineTo(x + dir * r * 0.05, y - r); ctx.lineTo(x + dir * r * 0.05, y - r * 0.42);
+        ctx.lineTo(x - dir * r * 1.1, y - r * 0.42); ctx.lineTo(x - dir * r * 1.1, y + r * 0.42); ctx.lineTo(x + dir * r * 0.05, y + r * 0.42);
+        ctx.lineTo(x + dir * r * 0.05, y + r); ctx.closePath(); ctx.fill();
+      }
+      // A traffic light head: three separate lamps, with only the one that is on shining.
+      // (x, y) is the middle of the head and "unit" is how many pixels a metre is there.
+      function drawHead(ctx, x, y, unit, state, dir) {
+        var r = Math.max(1, 0.34 * unit), gap = 0.85 * unit;
+        ctx.fillStyle = "#23272f";
+        ctx.fillRect(x - 0.6 * unit, y - gap - 0.55 * unit, 1.2 * unit, gap * 2 + 1.1 * unit);
+        ["red", "amber", "green"].forEach(function (name, i) {
+          var on = name === state, ly = y + (i - 1) * gap;
+          ctx.fillStyle = LAMP[name];
+          if (on) { ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.arc(x, ly, r * 2.1, 0, Math.PI * 2); ctx.fill(); }
+          ctx.globalAlpha = on ? 1 : 0.16;
+          lampShape(ctx, x, ly, r, dir);
+          ctx.globalAlpha = 1;
+        });
+      }
+      function drawCar(ctx, x, y, sc, colour, brakeLights, dark, locked, faded, lift, front, dim) {
+        var w = 1.9 * sc, h = 1.35 * sc, up = (lift || 0) * sc;
+        if (w < 2) return;
+        ctx.globalAlpha = 0.28; ctx.fillStyle = "#000000";
+        ctx.fillRect(x - w * 0.55, y - h * 0.08, w * 1.1, h * 0.16);           // shadow stays on the road
+        y -= up;
+        ctx.globalAlpha = faded ? 0.45 : 1;
+        ctx.fillStyle = colour; ctx.fillRect(x - w / 2, y - h, w, h * 0.92);  // body
+        ctx.fillStyle = dark ? "#0b0f16" : "#1d2733"; ctx.fillRect(x - w * 0.38, y - h * 0.93, w * 0.76, h * 0.34);   // rear window
+        if (dim) { ctx.globalAlpha = dim; ctx.fillStyle = "#03060b"; ctx.fillRect(x - w / 2, y - h, w, h * 0.92); ctx.globalAlpha = faded ? 0.45 : 1; }   // at night a car further off is mostly a dark shape
+        ctx.fillStyle = "#11151b"; ctx.fillRect(x - w / 2, y - h * 0.12, w * 0.2, h * 0.12); ctx.fillRect(x + w * 0.3, y - h * 0.12, w * 0.2, h * 0.12);   // wheels
+        if (front) {                                         // coming towards you: headlights, not tail lights
+          ctx.fillStyle = dark ? "#fff6c9" : "#f4f1dc";
+          ctx.fillRect(x - w * 0.46, y - h * 0.5, w * 0.2, h * 0.14); ctx.fillRect(x + w * 0.26, y - h * 0.5, w * 0.2, h * 0.14);
+          if (dark) {
+            ctx.globalAlpha = 0.22; ctx.fillStyle = "#fff6c9";
+            ctx.beginPath(); ctx.arc(x - w * 0.36, y - h * 0.43, w * 0.34, 0, Math.PI * 2); ctx.arc(x + w * 0.36, y - h * 0.43, w * 0.34, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          return;
+        }
+        ctx.fillStyle = brakeLights ? "#ff3b2f" : (dark ? "#c92d24" : "#8f2019");            // tail lights, brighter when braking
+        ctx.fillRect(x - w * 0.46, y - h * 0.5, w * 0.2, h * 0.14); ctx.fillRect(x + w * 0.26, y - h * 0.5, w * 0.2, h * 0.14);
+        if (brakeLights || dark) {
+          ctx.globalAlpha = brakeLights ? 0.3 : 0.16; ctx.fillStyle = "#ff3b2f";
+          ctx.beginPath(); ctx.arc(x - w * 0.36, y - h * 0.43, w * 0.24, 0, Math.PI * 2); ctx.arc(x + w * 0.36, y - h * 0.43, w * 0.24, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        if (locked) {                                        // cruise marks the car it is following
+          ctx.strokeStyle = api.col.go; ctx.lineWidth = 2;
+          ctx.strokeRect(x - w * 0.62, y - h * 1.12, w * 1.24, h * 1.2);
+        }
+      }
+
+      // ---- Dashboard buttons
+      var B = {
+        laneL:    { x: 6,   y: 296, w: 56,  h: 34 },
+        centring: { x: 66,  y: 296, w: 188, h: 34 },
+        laneR:    { x: 258, y: 296, w: 56,  h: 34 },
+        acc:      { x: 6,   y: 336, w: 74,  h: 34 },
+        minus:    { x: 84,  y: 336, w: 36,  h: 34 },
+        set:      { x: 124, y: 336, w: 72,  h: 34 },
+        plus:     { x: 200, y: 336, w: 36,  h: 34 },
+        gap:      { x: 240, y: 336, w: 74,  h: 34 },
+        gearP:    { x: 6,   y: 376, w: 30,  h: 34 },
+        gearR:    { x: 38,  y: 376, w: 30,  h: 34 },
+        gearN:    { x: 70,  y: 376, w: 30,  h: 34 },
+        gearD:    { x: 102, y: 376, w: 30,  h: 34 },
+        sigL:     { x: 139, y: 376, w: 32,  h: 34 },
+        hazard:   { x: 173, y: 376, w: 32,  h: 34 },
+        sigR:     { x: 207, y: 376, w: 32,  h: 34 },
+        settings: { x: 246, y: 376, w: 68,  h: 34 },
+        brake:    { x: 6,   y: 416, w: 96,  h: 48 },
+        go:       { x: 218, y: 416, w: 96,  h: 48 }
+      };
+      // ---- Settings panel. Each row is a label and a few choices; "pick" says what a choice does.
+      var PANEL = { x: 10, y: 6, w: 300, h: 458 };
+      function rows() {
+        function onOff(value, setIt) { return [{ text: "On", on: value, pick: function () { setIt(true); } }, { text: "Off", on: !value, pick: function () { setIt(false); } }]; }
+        var parked = g.gear === "P", self = selfDriving();
+        return [
+          { head: "Car and road" },
+          { label: "Traffic", choices: DENSITY.map(function (d, i) { return { text: d.label, on: set.density === i, pick: function () { set.density = i; fillTraffic(); } }; }) },
+          { label: "Gravity", choices: GRAVITY.map(function (d, i) { return { text: d.label, on: set.gravity === i, pick: function () { set.gravity = i; } }; }) },
+          { label: "3D graphics (three.js)", choices: onOff(set.three && !three.failed, function (v) { set.three = v; if (v) three.failed = false; }) },
+          { label: "Sound", choices: onOff(set.sound, function (v) { set.sound = v; if (v) { startSound(); chime("on"); } else if (sound) sound.master.gain.value = 0; }) },
+          // One driving mode at a time, and only changed while parked.
+          { label: "Green light chime", choices: onOff(set.greenChime, function (v) { set.greenChime = v; if (v) chime("green"); }) },
+          { head: parked ? "Driving mode" : "Driving mode (shift to P to change)", greyed: !parked, choices: [
+            { text: "Assistance", w: 76, on: !self, pick: function () { set.mode = "assist"; g.confirm = -1; syncCentring(); applyLayout(); } },
+            { text: "Self-driving", w: 82, on: self, pick: function () { set.mode = "self"; syncCentring(); applyLayout(); } }] },
+          // Self-driving treats every assistance feature as switched on, so those rows show On and are greyed out there.
+          { label: self ? "Lane centring (always on)" : "Lane centring with cruise", greyed: self, choices: onOff(self || (g.centringWanted && !g.overridden), function (v) { g.centringWanted = v; g.overridden = false; set.centring = v; syncCentring(); }) },
+          { label: self ? "Follow distance (automatic)" : "Follow distance", greyed: self, choices: [{ text: "\u2212", pick: function () { setFollow(set.follow - 1); } }, { text: self ? "Auto" : set.follow + " of 7", on: true, wide: true }, { text: "+", pick: function () { setFollow(set.follow + 1); } }] },
+          { label: self ? "Keep to the limit (always on)" : "Keep to the speed limit", greyed: self, choices: onOff(self || set.keepLimit, function (v) { set.keepLimit = v; }) },
+          { label: self ? "Steering turns off (always both)" : "Steering yourself turns off", greyed: self, choices: [{ text: "Centring", w: 62, on: !self && set.override === "centring", pick: function () { set.override = "centring"; } }, { text: "Both", w: 44, on: self || set.override === "both", pick: function () { set.override = "both"; } }] },
+          // In Self-driving this is always on, so it is shown on and greyed out there.
+          { label: self ? "Traffic light control (always on)" : "Traffic light control", greyed: self, choices: onOff(self || set.tlc, function (v) { set.tlc = v; }) },
+          { head: "Self-driving only" },
+          { label: "Automatic navigation", greyed: !self, choices: onOff(set.autoNav, function (v) { set.autoNav = v; }) },
+          { label: "Change lanes to pass slower traffic", greyed: !self, choices: onOff(set.autoLane, function (v) { set.autoLane = v; }) },
+          { head: "Safety" },
+          { label: "Emergency braking", choices: onOff(set.aeb, function (v) { set.aeb = v; }) },
+          // Lane departure is greyed out while lane centring is steering, because centring already keeps the lane.
+          { label: "Lane departure", greyed: g.centring, choices: DEPART.map(function (d) { return { text: d.label, on: set.depart === d.key, pick: function () { set.depart = d.key; } }; }) }
+        ];
+      }
+      function layoutPanel() {                               // where every row and choice sits
+        var y = PANEL.y + 36, out = [], done = { x: PANEL.x + PANEL.w - 66, y: PANEL.y + 6, w: 56, h: 26 };
+        var other = { x: PANEL.x + PANEL.w - 66 - 102, y: PANEL.y + 6, w: 98, h: 26 };
+        function place(choices) {
+          var boxes = [], right = PANEL.x + PANEL.w - 10;
+          for (var i = choices.length - 1; i >= 0; i--) {
+            var ch = choices[i], w = ch.w || (ch.wide ? 58 : (choices.length === 3 && !choices[1].wide ? 50 : 40));
+            right -= w;
+            boxes.unshift({ x: right, y: y, w: w, h: 21, choice: ch });
+            right -= 3;
+          }
+          return boxes;
+        }
+        rows().forEach(function (row) {
+          if (row.head) {
+            if (row.choices) { out.push({ head: row.head, y: y + 16, line: y + 25, boxes: place(row.choices), greyed: !!row.greyed }); y += 29; }   // a set's heading, with its switch
+            else { out.push({ head: row.head, y: y + 13, line: y + 17 }); y += 20; }
+            return;
+          }
+          out.push({ label: row.label, y: y, boxes: place(row.choices), greyed: !!row.greyed });
+          y += 23.5;
+        });
+        return { rows: out, done: done, other: other };
+      }
+      function button(ctx, box, text, on, key) {
+        ctx.fillStyle = on ? api.col[key || "ink"] : api.col.card;
+        ctx.fillRect(box.x, box.y, box.w, box.h);
+        ctx.strokeStyle = on ? api.col[key || "ink"] : api.col.line; ctx.lineWidth = 1.5;
+        ctx.strokeRect(box.x, box.y, box.w, box.h);
+        ctx.fillStyle = on ? api.col.paper : api.col.ink;
+        ctx.font = "700 12px 'Atkinson Hyperlegible', Arial, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(text, box.x + box.w / 2, box.y + box.h / 2 + 1, box.w - 6);
+        ctx.textBaseline = "alphabetic";
+      }
+      function drawPanel(ctx) {
+        var col = api.col, lay = layoutPanel();
+        ctx.globalAlpha = 0.55; ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+        ctx.fillStyle = col.paper; ctx.fillRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
+        ctx.strokeStyle = col.ink; ctx.lineWidth = 2; ctx.strokeRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
+        ctx.fillStyle = col.ink; ctx.textAlign = "left";
+        ctx.font = "700 20px 'Bricolage Grotesque', 'Avenir Next', sans-serif";
+        ctx.fillText(g.page === "lights" ? "Lights" : "Settings", PANEL.x + 12, PANEL.y + 27);
+        button(ctx, lay.other, g.page === "lights" ? "Settings" : "Lights guide", false);
+        button(ctx, lay.done, "Done", true, "go");
+        if (g.page === "lights") { drawGuide(ctx); return; }
+        lay.rows.forEach(function (row) {
+          ctx.textAlign = "left";
+          if (row.head) {
+            var set2 = !!row.boxes;                           // a set heading is drawn stronger than a plain one
+            ctx.fillStyle = set2 ? col.ink : col.muted; ctx.font = "700 12px 'Atkinson Hyperlegible', Arial, sans-serif";
+            ctx.fillText(row.head.toUpperCase(), PANEL.x + 12, row.y, set2 ? row.boxes[0].x - PANEL.x - 18 : PANEL.w - 24);
+            ctx.fillStyle = set2 ? col.ink : col.line; ctx.fillRect(PANEL.x + 12, row.line, PANEL.w - 24, 1.5);
+            ctx.globalAlpha = row.greyed ? 0.45 : 1;
+            (row.boxes || []).forEach(function (bx) { button(ctx, bx, bx.choice.text, !!bx.choice.on, "go"); });
+            ctx.globalAlpha = 1;
+            return;
+          }
+          ctx.globalAlpha = row.greyed ? 0.35 : 1;
+          ctx.fillStyle = col.ink; ctx.font = "400 13px 'Atkinson Hyperlegible', Arial, sans-serif";
+          ctx.fillText(row.label, PANEL.x + 12, row.y + 14.5, row.boxes[0].x - PANEL.x - 18);
+          row.boxes.forEach(function (bx) { button(ctx, bx, bx.choice.text, !!bx.choice.on, bx.choice.pick ? null : "muted"); });
+          ctx.globalAlpha = 1;
+        });
+      }
+      // The lights guide: what each light means.
+      function wrapText(ctx, text, x, y, maxW, lineH) {
+        var words = text.split(" "), line = "";
+        for (var i = 0; i < words.length; i++) {
+          var test = line ? line + " " + words[i] : words[i];
+          if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); line = words[i]; y += lineH; }
+          else line = test;
+        }
+        if (line) { ctx.fillText(line, x, y); y += lineH; }
+        return y;
+      }
+      function drawGuide(ctx) {
+        var col = api.col, y = PANEL.y + 58, x = PANEL.x + 12;
+        var items = [
+          { lamp: "red",   text: "Red (top lamp): stop behind the white line and wait." },
+          { lamp: "amber", text: "Amber (middle): about to turn red. Stop, unless you are too close to stop safely." },
+          { lamp: "green", text: "Green (bottom): go, if the junction is clear." },
+          { lamp: "green", arrow: -1, text: "Green arrow: the lane that turns that way may go." },
+          { lamp: "red",   arrow: 1,  text: "Red arrow: that turn lane waits, even when the round light is green." }
+        ];
+        items.forEach(function (it) {
+          drawHead(ctx, x + 10, y + 8, 13, it.lamp, it.arrow || 0);    // a small three-lamp head with the right lamp lit
+          ctx.fillStyle = col.ink; ctx.textAlign = "left"; ctx.font = "400 13px 'Atkinson Hyperlegible', Arial, sans-serif";
+          y = Math.max(wrapText(ctx, it.text, x + 30, y - 1, PANEL.w - 54, 15), y + 26) + 9;
+        });
+        var notes = [
+          ["Ordinary junction", "One light for all three of your lanes. Every lane goes straight on. After every junction a round sign gives the new road's speed limit."],
+          ["Major junction", "Every second junction is wider, with a light over each lane. The left lane turns left on its arrow, the middle lane goes straight on, and the right lane turns right. Follow the route line at the top."],
+          ["Stop line", "In Driving assistance the stop line in your lane is red when the car will stop and green when it will go, and it waits at green for you to press Go unless a car ahead goes. Self-driving shows neither: it is fully automatic."]
+        ];
+        notes.forEach(function (nt) {
+          ctx.fillStyle = col.ink; ctx.font = "700 13px 'Atkinson Hyperlegible', Arial, sans-serif";
+          ctx.fillText(nt[0], x, y + 4); y += 19;
+          ctx.font = "400 12px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.fillStyle = col.muted;
+          y = wrapText(ctx, nt[1], x, y, PANEL.w - 24, 14) + 3;
+        });
+      }
+      function tapPanel(pos) {
+        var lay = layoutPanel();
+        function inBox(b) { return pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y - 3 && pos.y <= b.y + b.h + 3; }
+        if (inBox(lay.done) || pos.x < PANEL.x || pos.x > PANEL.x + PANEL.w) { g.menu = false; return; }
+        if (inBox(lay.other)) { g.page = g.page === "lights" ? "settings" : "lights"; return; }
+        if (g.page === "lights") return;
+        lay.rows.forEach(function (row) {
+          if (row.greyed) return;
+          (row.boxes || []).forEach(function (bx) { if (bx.choice.pick && inBox(bx)) { bx.choice.pick(); saveSettings(); } });
+        });
+      }
+      // In Self-driving the separate ACC and Lane centring buttons become one "Self-driving" button,
+      // and the speed and gap buttons spread out into the space the ACC button leaves.
+      function applyLayout() {
+        var one = selfDriving();
+        function put(box, x, w) { box.x = x; box.w = w; }
+        if (one) { put(B.acc, -200, 0); put(B.minus, -200, 0); put(B.plus, -200, 0); put(B.set, 6, 190); put(B.gap, 200, 114); }
+        else { put(B.acc, 6, 74); put(B.minus, 84, 36); put(B.set, 124, 72); put(B.plus, 200, 36); put(B.gap, 240, 74); }
+      }
+      applyLayout();
+      function selfButton() {                               // one tap: the whole system on or off, or back to steering after you took over
+        if (g.acc && g.overridden) { g.overridden = false; syncCentring(); say("Self-driving is steering again"); }
+        else toggleAcc();
+      }
+      function held(name) { for (var id in pointers) if (pointers[id].name === name) return true; return false; }
+      function hit(pos) { for (var name in B) { var b = B[name]; if (pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h) return name; } return null; }
+      function pedals() { g.pedalGo = held("go"); g.pedalBrake = held("brake"); }
+      function release() { pointers = {}; g.steer = 0; keys.left = keys.right = keys.up = keys.down = false; pedals(); }
+
+      // ---- The road view. With "3D graphics" on, and three.js and WebGL available, the scene is
+      // built and drawn by three.js (see drive-3d.js) and that picture is copied in here. Otherwise,
+      // or if anything goes wrong with it, the game's own flat drawing is used instead.
+      var three = { view: null, failed: false, things: null, mine: null, dark: false, grass: "" };
+      function drawView(ctx) {
+        if (set.three && !three.failed && window.Drive3D) {
+          try {
+            if (!three.view) three.view = window.Drive3D.make({ lanes: LANES, centre: CENTRE, roadHalf: ROAD_HALF });
+            if (three.view) {
+              var view = three.view, scale = ctx.getTransform ? ctx.getTransform().a : 1;
+              drawRoad(ctx, {
+                begin: view.begin, poly: view.poly, strip: view.strip,
+                done: function (things, mine, dark, grass) { three.things = things; three.mine = mine; three.dark = dark; three.grass = grass; }
+              });
+              var picture = view.render(three.things, three.mine, Math.round(W * scale), Math.round(VIEW_H * scale), three.dark, three.grass);
+              ctx.drawImage(picture, 0, 0, W, VIEW_H);
+              return;
+            }
+            three.failed = true;
+          } catch (e) { three.failed = true; }
+        }
+        drawRoad(ctx, null);
+      }
+      // The dashboard buttons hardly ever change, so they are drawn once onto a spare canvas
+      // and that picture is reused every frame until something on it changes. This saves
+      // redrawing fifteen buttons and their labels sixty times a second.
+      var dash = { key: "", cv: null };
+      function dashKey(scale) {
+        var blink = g.signal ? Math.floor(g.signalT / 0.35) % 2 : 0, flash = hazardOn() ? Math.floor(g.t / 0.35) % 2 : 0;
+        return [scale, set.mode, g.acc, g.centring, g.centringWanted, g.overridden, Math.round(g.setV * KMH), Math.round(g.aimV * KMH), followSecs().toFixed(1),
+          set.follow, g.gear, g.signal, blink, g.hazard, flash, held("laneL"), held("laneR"), g.pedalBrake, g.pedalGo, api.col.ink, api.col.paper, api.col.card].join("|");
+      }
+      function paintDash(c) {
+        var col = api.col;
+        c.fillStyle = col.paper; c.fillRect(0, VIEW_H, W, H - VIEW_H);
+        button(c, B.laneL, "\u25C0 Steer", held("laneL"));
+        if (selfDriving()) button(c, B.centring, g.acc ? "Self-driving ON" : "Self-driving OFF", g.acc && g.centring, "go");
+        else button(c, B.centring, g.centring ? "Lane centring ON" : (g.overridden && g.acc ? "Centring OFF: tap to resume" : (g.centringWanted ? "Lane centring READY (needs ACC)" : "Lane centring OFF")), g.centring, "go");
+        button(c, B.laneR, "Steer \u25B6", held("laneR"));
+        if (!selfDriving()) button(c, B.acc, "ACC " + (g.acc ? "ON" : "OFF"), g.acc, "go");
+        if (selfDriving()) {                                  // Self-driving chooses its own speed and gap, so these only show what it chose
+          button(c, B.set, "Speed: automatic" + (g.acc ? ", " + Math.round(g.aimV * KMH) : ""), false);
+          button(c, B.gap, "Gap: auto, " + followSecs().toFixed(1) + " s", false);
+        } else {
+          button(c, B.minus, "\u2212", false);
+          button(c, B.set, "SET " + Math.round(g.setV * KMH), false);
+          button(c, B.plus, "+", false);
+          button(c, B.gap, "Gap " + set.follow, false);
+        }
+        ["P", "R", "N", "D"].forEach(function (gear) { button(c, B["gear" + gear], gear, g.gear === gear); });
+        var blink = g.signal && Math.floor(g.signalT / 0.35) % 2 === 0, flash = hazardOn() && Math.floor(g.t / 0.35) % 2 === 0;
+        button(c, B.sigL, "\u21E6", (g.signal === -1 && blink) || flash, "go");
+        button(c, B.hazard, "\u25B2", flash || (g.hazard && !hazardOn()), "signal");
+        button(c, B.sigR, "\u21E8", (g.signal === 1 && blink) || flash, "go");
+        button(c, B.settings, "Settings", false);
+        button(c, B.brake, "Brake", g.pedalBrake, "signal");
+        button(c, B.go, "Go", g.pedalGo);
+      }
+      function drawDash(ctx) {
+        var scale = ctx.getTransform ? ctx.getTransform().a : 1, key = dashKey(scale);
+        if (!dash.cv || dash.key !== key) {
+          if (!dash.cv) dash.cv = document.createElement("canvas");
+          dash.cv.width = Math.round(W * scale); dash.cv.height = Math.round((H - VIEW_H) * scale);
+          var c = dash.cv.getContext("2d");
+          c.setTransform(scale, 0, 0, scale, 0, -VIEW_H * scale);
+          paintDash(c);
+          dash.key = key;
+        }
+        ctx.drawImage(dash.cv, 0, VIEW_H, W, H - VIEW_H);
+      }
+      return {
+        state: g,
+        settings: set,
+        layout: B,
+        panel: layoutPanel,
+        goal: GOAL,
+        lights: { next: nextLight, state: lightState, at: junctionAt, major: isMajor, stopBack: stopBack },
+        viewInfo: function () { return { three: !!three.view && !three.failed, failed: three.failed, hasLibrary: !!window.THREE }; },
+        soundInfo: function () { return sound ? { state: sound.ac.state, notes: sound.notes, played: played } : null; },
+        limitAt: limitAt,
+
+        step: function (dt) {
+          soundStep(dt);
+          if (g.noteT > 0) g.noteT -= dt;
+          if (g.done || g.menu || g.over) return;            // the drive waits while Settings is open, and stops for good when it is over
+          g.t += dt;
+          stepTraffic(dt);
+          stepOncoming(dt);
+          stepCar(dt);
+        },
+
+        draw: function (ctx) {
+          ctx.save();
+          ctx.beginPath(); ctx.rect(0, 0, W, VIEW_H); ctx.clip();
+          drawView(ctx);
+          ctx.restore();
+          var col = api.col;
+          // Trip line across the top of the road picture
+          ctx.fillStyle = col.card; ctx.globalAlpha = 0.85; ctx.fillRect(6, 6, 150, 22); ctx.globalAlpha = 1;
+          ctx.fillStyle = col.ink; ctx.textAlign = "left";
+          ctx.font = "700 12px 'Atkinson Hyperlegible', Arial, sans-serif";
+          ctx.fillText((clamp(g.s, 0, g.goal) / 1000).toFixed(2) + " of " + (g.goal / 1000).toFixed(2) + " km", 12, 21);
+          // Route line: what to do at the next major junction, and which lane that needs.
+          var nm = nextMajor(g.s + 2.3), toMajor = nm.stop - (g.s + 2.3), rightLane = nearestLane() - 1 === nm.want;
+          var routeText = toMajor > 400 ? "Route: stay on this road"
+            : ["\u2190 Turn left", "\u2191 Straight on", "Turn right \u2192"][nm.want + 1] + " in " + Math.max(0, Math.round(toMajor / 10) * 10) + " m: use the " + ["left", "middle", "right"][nm.want + 1] + " lane";
+          ctx.globalAlpha = 0.88; ctx.fillStyle = col.card; ctx.fillRect(6, 31, 308, 21); ctx.globalAlpha = 1;
+          ctx.fillStyle = toMajor > 400 ? col.muted : (rightLane ? col.go : col.signal);
+          ctx.font = "700 11.5px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "center";
+          ctx.fillText(routeText, W / 2, 45.5, 300); ctx.textAlign = "left"; ctx.fillStyle = col.ink;
+          // Lane departure lamp, top right: lit when it is watching, dim when it is not.
+          if (set.depart !== "off") {
+            var watching = !g.centring && g.v > 50 / KMH;
+            var lamp = g.centring ? "Lane departure: centring on" : (watching ? "Lane departure: watching" : "Lane departure: under 50");
+            ctx.globalAlpha = 0.85; ctx.fillStyle = col.card; ctx.fillRect(162, 6, 152, 22);
+            ctx.globalAlpha = watching ? 1 : 0.5; ctx.fillStyle = g.departing ? col.signal : (watching ? col.go : col.ink);
+            ctx.font = "700 10.5px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "center";
+            ctx.fillText(lamp, 238, 20.5, 146);
+            ctx.globalAlpha = 1; ctx.textAlign = "left";
+          }
+          if (g.takeOver && !g.over) {                         // a flashing red bar: the most urgent thing on the screen
+            ctx.globalAlpha = Math.floor(g.t / 0.2) % 2 ? 1 : 0.78; ctx.fillStyle = "#d91e12"; ctx.fillRect(6, 56, W - 12, 40);
+            ctx.globalAlpha = 1; ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
+            ctx.font = "700 17px 'Atkinson Hyperlegible', Arial, sans-serif";
+            ctx.fillText("TAKE OVER IMMEDIATELY", W / 2, 74);
+            ctx.font = "700 11.5px 'Atkinson Hyperlegible', Arial, sans-serif";
+            ctx.fillText("Red light ahead: brake now", W / 2, 89);
+            ctx.textAlign = "left";
+          } else
+          if (g.done) api.big(ctx, "You have arrived", W / 2, 92);
+          else if (g.noteT > 0) api.plate(ctx, g.note, W / 2, g.waiting && !selfDriving() ? 104 : 74, /Bump|Off the road|red light|Lane departure|Emergency|violation|Wrong way|Solid line|Head-on|Cannot proceed|is red|Turn-only|now to take|Minor/.test(g.note) ? "signal" : "ink");
+          else if (!g.started) api.plate(ctx, selfDriving() ? "Tap Self-driving and let the car drive" : "Tap ACC and let the car drive", W / 2, 74, "ink");
+
+          // Traffic light control at work: a banner with a picture of the light, for as long as the
+          // car is slowing for it or stopped at it. At a green light that needs your say-so it
+          // turns green and asks for Go.
+          if (g.waiting && !selfDriving() && !g.over && !g.done && !g.takeOver) {
+            var lit = nextLight(g.s + 2.3, nearestLane()).state, askGo = lit === "green" && !selfDriving();
+            var bx = 46, by = 55, bw = W - 92, bh = 32;
+            ctx.globalAlpha = 0.94; ctx.fillStyle = col.card; ctx.fillRect(bx, by, bw, bh); ctx.globalAlpha = 1;
+            ctx.strokeStyle = askGo ? col.go : "#e2352b"; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+            // the picture: a small traffic light with the lit lamp showing
+            ctx.fillStyle = "#1b1f26"; ctx.fillRect(bx + 9, by + 3, 13, 26);
+            [["red", "#ff3b2f"], ["amber", "#ffb52e"], ["green", "#3ddc84"]].forEach(function (lampIs, n) {
+              ctx.fillStyle = lampIs[0] === lit ? lampIs[1] : "#454b55";
+              ctx.beginPath(); ctx.arc(bx + 15.5, by + 8 + n * 8, 3, 0, Math.PI * 2); ctx.fill();
+            });
+            ctx.fillStyle = askGo ? col.go : col.ink; ctx.textAlign = "center";
+            ctx.font = "700 13px 'Atkinson Hyperlegible', Arial, sans-serif";
+            ctx.fillText(askGo ? "Press Go to proceed" : "Stopping for traffic control", bx + 14 + (bw - 14) / 2, by + 20.5, bw - 40);
+            ctx.textAlign = "left";
+          }
+          drawDash(ctx);
+          var limitHere = limitAt(g.s), tooFast = g.v * KMH > limitHere + 5;
+          signFace(ctx, 126, 438, 14, limitHere);              // this road's speed limit
+          ctx.fillStyle = tooFast ? col.signal : col.ink; ctx.textAlign = "center";
+          ctx.font = "700 34px 'Bricolage Grotesque', 'Avenir Next', sans-serif";
+          ctx.fillText(String(Math.round(Math.abs(g.v) * KMH)), 178, 450);
+          ctx.font = "400 11px 'Atkinson Hyperlegible', Arial, sans-serif";
+          ctx.fillStyle = col.muted; ctx.fillText("km/h", 178, 463);
+          ctx.font = "400 9.5px 'Atkinson Hyperlegible', Arial, sans-serif";
+          ctx.fillText(Math.round(g.rpm / 100) * 100 + " rpm", 126, 465);   // the rev counter: watch it hold steady as you speed up
+          if (g.over) {
+            ctx.globalAlpha = 0.6; ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, W, VIEW_H); ctx.globalAlpha = 1;
+            api.big(ctx, "Game over", W / 2, 118, "signal");
+            api.plate(ctx, g.over, W / 2, 150, "ink");
+            api.plate(ctx, "Tap here to try the level again", W / 2, 192, "ink");
+          }
+          if (g.menu) drawPanel(ctx);
+        },
+
+        down: function (pos, e) {
+          startSound();                                      // the first tap is what lets the browser play sound
+          if (g.menu) { tapPanel(pos); return; }
+          if (g.over) { if (Date.now() - g.overAt > 700) api.restart(); return; }   // a short pause, so a held finger does not restart by accident
+          var id = e && e.pointerId !== undefined ? e.pointerId : 0, name = hit(pos);
+          if (name === "acc") toggleAcc();
+          else if (name === "centring") { if (selfDriving()) selfButton(); else toggleCentring(); }
+          else if (name === "minus") setSpeed(-10);
+          else if (name === "plus") setSpeed(10);
+          else if (name === "set") setSpeed(0);
+          else if (name === "gap") setFollow(set.follow >= 7 ? 1 : set.follow + 1);
+          else if (name === "sigL") signal(-1);
+          else if (name === "sigR") signal(1);
+          else if (name === "hazard") { g.hazard = !g.hazard; g.hazardT = 0; say(g.hazard ? "Hazard lights on" : "Hazard lights off", 1.5); }
+          else if (name === "settings") { release(); g.menu = true; g.page = "settings"; return; }
+          else if (name && name.indexOf("gear") === 0) shift(name.charAt(4));
+          else if (name === "laneL" || name === "laneR") {
+            pointers[id] = { name: name };                 // holding the button steers, and takes over from lane centring
+            begin();
+          } else if (name === "go" || name === "brake") { pointers[id] = { name: name }; if (name === "brake") g.brakeTap = true; begin(); }
+          else if (pos.y < VIEW_H) pointers[id] = { name: "wheel", x: pos.x };   // drag on the road to steer by hand
+          pedals();
+        },
+        move: function (pos, e) {
+          var p = pointers[e && e.pointerId !== undefined ? e.pointerId : 0];
+          if (p && p.name === "wheel") g.steer = clamp((pos.x - p.x) / 55, -1, 1);
+        },
+        up: function (pos, e) {
+          var id = e && e.pointerId !== undefined ? e.pointerId : 0;
+          if (pointers[id] && pointers[id].name === "wheel") g.steer = 0;
+          delete pointers[id];
+          pedals();
+        },
+        cancel: release,
+        // Called by the app when you leave the game or the level starts again: stop the sound for good.
+        destroy: function () {
+          document.removeEventListener("visibilitychange", quietWhenHidden);
+          if (sound) { try { sound.ac.close(); } catch (e) {} sound = null; }
+          if (three.view) { three.view.dispose(); three.view = null; }
+        },
+        key: function (key, isDown, e) {
+          var first = isDown && !(e && e.repeat);
+          // Letting go of an arrow key always counts, even while Settings is open or the drive is
+          // over. Otherwise the car would carry on steering or braking after you had let go.
+          if (!isDown) { if (key === "ArrowLeft") keys.left = false; if (key === "ArrowRight") keys.right = false; if (key === "ArrowUp") keys.up = false; if (key === "ArrowDown") keys.down = false; }
+          if (first) startSound();
+          if (g.over) { if (first && (key === "Enter" || key === " ") && Date.now() - g.overAt > 700) api.restart(); return key === "Enter" || key === " "; }
+          if (g.menu) { if (first && (key === "Escape" || key === "Enter")) g.menu = false; return key === "Escape" || key === "Enter"; }
+          if (key === "ArrowLeft" || key === "ArrowRight") {
+            var side = key === "ArrowLeft" ? "left" : "right";
+            keys[side] = isDown;
+            if (first) begin();
+            return true;
+          }
+          if (key === "ArrowUp") { keys.up = isDown; if (first) begin(); return true; }
+          if (key === "ArrowDown") { keys.down = isDown; return true; }
+          if (key.length !== 1 || "cClLgG+-=pPrRnNdDqQeEhH".indexOf(key) < 0) return false;
+          if (!first) return true;
+          var low = key.toLowerCase();
+          if (low === "c" || low === "l") { if (selfDriving()) selfButton(); else if (low === "c") toggleAcc(); else toggleCentring(); }
+          else if (low === "q") signal(-1);
+          else if (low === "e") signal(1);
+          else if (low === "h") { g.hazard = !g.hazard; g.hazardT = 0; say(g.hazard ? "Hazard lights on" : "Hazard lights off", 1.5); }
+          else if (low === "g") setFollow(set.follow >= 7 ? 1 : set.follow + 1);
+          else if (key === "+" || key === "=") setSpeed(10);
+          else if (key === "-") setSpeed(-10);
+          else shift(key.toUpperCase());
+          return true;
+        },
+        status: function () {
+          var assist = selfDriving()
+            ? g.gear + ", Self-driving " + (g.acc ? "on, aiming for " + Math.round(g.aimV * KMH) : "off")
+            : g.gear + ", Assistance, " + (g.acc ? "ACC " + Math.round(g.setV * KMH) : "ACC off") + ", " + (g.centring ? "centring on" : "you steer");
+          return [g.done ? "You have arrived" : (g.over ? "Game over" : assist), g.over ? g.over : "Minors " + g.minors + " of " + MINOR_LIMIT + (g.wrong ? ", " + g.wrong + (g.wrong === 1 ? " wrong turn" : " wrong turns") : "")];
+        }
+      };
+    }
+  });
+})();

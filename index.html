@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integrated games</title>
+<meta name="claude:search" content="Integrated games is a small collection of eight touch games picked from a home-screen style grid of app icons. The games are a press-and-hold pressure wall, dodging copies of your own path, a block-fitting puzzle, a paddle-and-ball game where the ball must reach the sky, mixing slime from a recipe or freely and then poking the finished slime, sorting rubbish into ten recycling bins, a marble run where you turn pipes or build your own, and a highway drive with lane centring and adaptive cruise control. Each game has unlimited levels and remembers your level and best times in the browser. Behind everything is a moving 3D background, green hills by default, with two others to choose from and a night look for dark mode. A mini arcade or game hub.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one narrow phone column. The menu looks like a phone's home screen:
+   a grid of app icons with the name and your level under each. Tap one to play. */
+:root {
+  --paper: #e9efec;
+  --card: #f6f9f7;
+  --ink: #14312b;
+  --muted: #557069;
+  --line: #c5d3ce;
+  --signal: #d2452d;      /* the ball, sparks and warnings */
+  --brick: #2d4f73;       /* the wall in the games */
+  --on-brick: #f3f7fb;
+  --go: #1f7a5c;          /* success */
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f211d;
+    --card: #17302a;
+    --ink: #e4efea;
+    --muted: #94b0a7;
+    --line: #2c4a42;
+    --signal: #ff7a5c;
+    --brick: #7fa8d6;
+    --on-brick: #0d1a26;
+    --go: #5fd0a6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0f211d;
+  --card: #17302a;
+  --ink: #e4efea;
+  --muted: #94b0a7;
+  --line: #2c4a42;
+  --signal: #ff7a5c;
+  --brick: #7fa8d6;
+  --on-brick: #0d1a26;
+  --go: #5fd0a6;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.45;
+}
+main {
+  position: relative;
+  z-index: 1;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 24px 20px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+p { margin: 0; }
+[hidden] { display: none !important; }
+a { color: inherit; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.hint { font-size: 14px; color: var(--muted); }
+
+/* Masthead */
+h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 36px;
+  line-height: 1.05;
+  margin: 0;
+}
+h1 a { text-decoration: none; }
+.lede { color: var(--muted); margin-top: 4px; }
+
+/* Menu: the games shown like apps on a home screen */
+.picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px 8px; padding: 8px 0; }
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.icon { display: block; width: 76px; height: 76px; border-radius: 19px; overflow: hidden; flex: none; }
+.icon svg { display: block; width: 100%; height: 100%; }
+.pick .name { font-size: 14px; line-height: 1.2; text-align: center; margin-top: 2px; }
+.pick .level { font-size: 12px; line-height: 1.2; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pick:focus-visible { outline-offset: 5px; }
+
+/* Background setting */
+.settings { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.settings h2 { font-size: 18px; flex: none; }
+.seg { display: flex; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+.seg button {
+  flex: 1; min-width: 0; border: 0; border-radius: 0; padding: 10px 4px;
+  background: transparent; color: var(--ink); font-size: 14px; line-height: 1.2;
+}
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 700; }
+
+/* Play screen */
+.play { display: flex; flex-direction: column; gap: 12px; }
+.back { font-weight: 700; text-decoration: none; border-bottom: 2px solid var(--brick); align-self: flex-start; }
+.playhead { display: flex; align-items: center; gap: 12px; }
+.playhead .icon { width: 48px; height: 48px; border-radius: 12px; }
+h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1.1;
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.stepper { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.stepper span { min-width: 68px; text-align: center; font-weight: 700; }
+.stepper button {
+  width: 36px; height: 36px; border-radius: 10px; border: 2px solid var(--line);
+  background: transparent; color: var(--ink); font-weight: 700; line-height: 1;
+}
+.stepper button:disabled { color: var(--line); cursor: not-allowed; }
+#backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+#game {
+  display: block;
+  width: 100%;
+  aspect-ratio: 320 / 260;
+  background: var(--card);       /* solid, so the phone does not have to blend the game with the moving backdrop */
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+.status {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.status .time { font-weight: 700; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn {
+  border: 2px solid var(--line); border-radius: 10px; padding: 9px 16px;
+  background: transparent; color: var(--ink); font-weight: 700;
+}
+.btn.primary { background: var(--go); border-color: var(--go); color: var(--paper); }
+.result {
+  background: var(--card);
+  border-left: 6px solid var(--go);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.result h3 { font-family: var(--font-display); font-weight: 700; font-size: 20px; margin: 0; }
+</style>
+</head>
+<body>
+<!-- The moving 3D backdrop, drawn by background.js. It sits behind everything. -->
+<canvas id="backdrop" aria-hidden="true"></canvas>
+<main>
+  <header>
+    <h1><a href="#all-games">Integrated games</a></h1>
+    <p class="lede" id="lede">Eight small games with no clock to beat. Pick one.</p>
+  </header>
+
+  <!-- The menu. The icons are filled in by the script from the list of games. -->
+  <nav class="picker" id="picker" aria-label="Games"></nav>
+
+  <!-- Background setting: three moving backdrops to choose from. -->
+  <section class="settings" id="settings" aria-labelledby="bgTitle">
+    <h2 id="bgTitle">Background</h2>
+    <div class="seg" role="group" aria-labelledby="bgTitle" id="bgSeg"></div>
+    <p class="hint">Each background has a daytime look and a night look, and follows your phone's light or dark mode.</p>
+    <p class="hint" id="speedNote" hidden>The drawing has been made lighter to keep things smooth on this device.</p>
+  </section>
+
+  <!-- The play screen, shared by every game. -->
+  <section class="play" id="play" hidden>
+    <a class="back" href="#all-games">All games</a>
+    <div class="playhead">
+      <span class="icon" id="gameIcon"></span>
+      <h2 id="gameName">Game</h2>
+      <div class="stepper" role="group" aria-label="Level">
+        <button type="button" id="levelDown" aria-label="Previous level">&#8249;</button>
+        <span id="levelLabel">Level 1</span>
+        <button type="button" id="levelUp" aria-label="Next level">&#8250;</button>
+      </div>
+    </div>
+    <canvas id="game" tabindex="0" role="img" aria-labelledby="gameName" aria-describedby="gameHelp"></canvas>
+    <div class="status">
+      <span id="statLeft"></span>
+      <span id="statRight"></span>
+      <span class="time" id="statTime">0.0 s</span>
+    </div>
+    <div class="result" id="result" hidden>
+      <h3 id="resultTitle"></h3>
+      <p id="resultBody"></p>
+      <div class="row">
+        <button type="button" class="btn primary" id="nextBtn">Next level</button>
+        <button type="button" class="btn" id="againBtn">Play again</button>
+      </div>
+    </div>
+    <div class="row">
+      <button type="button" class="btn" id="restartBtn">Restart</button>
+    </div>
+    <p class="hint" id="gameHelp"></p>
+    <p class="hint" id="storageNote" hidden>This browser is not letting the page save, so your levels and best times reset each visit.</p>
+  </section>
+</main>
+
+<!-- three.js draws the 3D road in Drive around. It is loaded in the background ("async"), and
+     if it cannot be loaded the game simply uses its own flat drawing. -->
+<script async src="lib/three.min.js"></script>
+<script src="games/drive-3d.js"></script>
+<script src="background.js"></script>
+<!-- Each game lives in its own file and adds itself to the list window.WALL_GAMES. -->
+<script src="games/pressure-wall.js"></script>
+<script src="games/past-self.js"></script>
+<script src="games/fill-the-wall.js"></script>
+<script src="games/brick-bounce.js"></script>
+<script src="games/slime-lab.js"></script>
+<script src="games/recycle-sort.js"></script>
+<script src="games/marble-pipes.js"></script>
+<script src="games/drive-around.js"></script>
+
+<script>
+// The shell: menu, play screen, clock, levels and best times. It knows nothing about any one game.
+// A game may also set autoNext: true to go straight to the next level after a win,
+// or playAfterWin: true to keep taking touches after a win. A game that makes sound gives a
+// destroy() function, which the shell calls when the round ends.
+// A game file gives: id, name, tagline, how, width, height, icon and create(api).
+// create(api) returns an object with draw(ctx) and status(), and optionally
+// step(dt), down(pos, e), move(pos, e), up(pos, e), cancel() and key(key, isDown, e).
+(function () {
+  var GAMES = window.WALL_GAMES || [];
+  var PROGRESS_KEY = "relaxing-progress-v1";   // per game: the level you are on, the highest you have reached, best times
+  var SETTINGS_KEY = "relaxing-settings-v1";   // which background you chose
+  var DEFAULT_BG = "green-hills";
+
+  var picker = document.getElementById("picker");
+  var play = document.getElementById("play");
+  var lede = document.getElementById("lede");
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+  var result = document.getElementById("result");
+  var levelDown = document.getElementById("levelDown");
+  var levelUp = document.getElementById("levelUp");
+
+  // ---- Storage (may be unavailable; the games still work without it)
+  var storageOk = true;
+  function load(key, fallback) {
+    try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+    catch (e) { storageOk = false; return fallback; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); }
+    catch (e) { storageOk = false; }
+  }
+  var progress = load(PROGRESS_KEY, {});
+  if (!progress || typeof progress !== "object") progress = {};
+  // Levels are counted from 0 inside the code and shown from 1 on screen. There is no top level.
+  function prog(id) {
+    var p = progress[id];
+    if (!p || typeof p !== "object") p = progress[id] = {};
+    p.top = Math.max(0, Math.floor(Number(p.top) || 0));           // highest level you may play
+    p.level = Math.min(p.top, Math.max(0, Math.floor(Number(p.level) || 0)));
+    if (!p.best || typeof p.best !== "object") p.best = {};
+    return p;
+  }
+
+  function seconds(t) { return (Math.round(t * 10) / 10).toFixed(1) + " s"; }
+  function iconInto(node, game) {
+    node.style.background = game.icon.bg;
+    // The logo is a small drawing kept in the game's own file.
+    node.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true">' + game.icon.svg + "</svg>";
+  }
+
+  // ---- Colours come from the page's tokens so the games follow light and dark themes.
+  var col = {};
+  function readColours() {
+    var cs = getComputedStyle(document.documentElement);
+    ["paper", "card", "ink", "muted", "line", "brick", "signal", "go"].forEach(function (k) {
+      col[k] = cs.getPropertyValue("--" + k).trim() || "#888";
+    });
+  }
+  var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  // ---- Background setting
+  var settings = load(SETTINGS_KEY, {});
+  if (!settings || typeof settings !== "object") settings = {};
+  var BG = window.RelaxBackground;
+  function showBackground() {
+    if (!BG) return;
+    BG.set(settings.bg || DEFAULT_BG);
+    [].forEach.call(document.querySelectorAll("#bgSeg button"), function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-bg") === BG.get()));
+    });
+  }
+  if (BG) {
+    BG.scenes.forEach(function (sc) {
+      var b = document.createElement("button");
+      b.type = "button"; b.id = "bg-" + sc.id; b.setAttribute("data-bg", sc.id); b.textContent = sc.name;
+      b.addEventListener("click", function () { settings.bg = sc.id; save(SETTINGS_KEY, settings); showBackground(); });
+      document.getElementById("bgSeg").appendChild(b);
+    });
+    showBackground();
+  } else document.getElementById("settings").hidden = true;
+
+  // ---- Menu
+  function renderMenu() {
+    picker.textContent = "";
+    GAMES.forEach(function (game) {
+      var a = document.createElement("a");
+      a.className = "pick"; a.id = "pick-" + game.id; a.href = "#" + game.id;
+      a.setAttribute("aria-label", game.name + ". " + game.tagline);
+      var icon = document.createElement("span"); icon.className = "icon";
+      iconInto(icon, game);
+      var name = document.createElement("span"); name.className = "name"; name.textContent = game.name;
+      var level = document.createElement("span"); level.className = "level";
+      level.textContent = "Level " + (prog(game.id).level + 1);
+      a.appendChild(icon); a.appendChild(name); a.appendChild(level);
+      picker.appendChild(a);
+    });
+  }
+
+  // ---- Keeping it smooth. The app watches how long each picture takes. If the screen cannot
+  // keep up, it lightens the drawing by itself, one step at a time: first a slower backdrop
+  // and a slightly less sharp game, then a still backdrop and a plainer game picture.
+  var quality = 0, frameAvg = 16, lastRaw = 0, sinceChange = 0;      // quality: 0 full, 1 lighter, 2 lightest
+  function backdropRate(game) {
+    if (!BG || !BG.rate) return;
+    if (!game && cur) game = cur.game;
+    if (game) BG.rate(game.ownScene ? 0 : [8, 0, 0][quality]);       // slow behind a game, still behind one that draws its own world
+    else BG.rate([20, 10, 0][quality]);                               // the backdrop moves freely on the menu
+  }
+  function watchSpeed(ts) {
+    var raw = ts - lastRaw; lastRaw = ts;
+    if (raw <= 0 || raw > 250 || document.hidden) return;             // ignore pauses, such as switching away
+    frameAvg = frameAvg * 0.94 + raw * 0.06; sinceChange++;
+    if (sinceChange > 90 && frameAvg > 25 && quality < 2) {           // under 40 pictures a second for a while
+      quality++; sinceChange = 0; frameAvg = 16;
+      backdropRate(); fitCanvas();
+      var note = document.getElementById("speedNote"); if (note) note.hidden = false;
+    }
+  }
+
+  // ---- One round of one game
+  var cur = null;                                       // the round being played, or null on the menu
+  function fitCanvas() {
+    if (!cur) return;
+    var w = canvas.clientWidth || cur.game.width;
+    var dpr = Math.min(cur.game.maxDpr || 2, [2, 1.25, 1][quality], window.devicePixelRatio || 1);   // sharper than this costs speed for little gain
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(w * cur.game.height / cur.game.width * dpr);
+  }
+  function showLevel() {
+    var p = prog(cur.game.id);
+    document.getElementById("levelLabel").textContent = "Level " + (cur.level + 1);
+    levelDown.disabled = cur.level <= 0;
+    levelUp.disabled = cur.level >= p.top;              // you can only go up to a level you have unlocked
+  }
+  function startRound(game, level) {
+    if (cur && cur.inst && cur.inst.destroy) cur.inst.destroy();   // let the old round tidy up, such as stopping its sound
+    var p = prog(game.id);
+    level = Math.min(p.top, Math.max(0, level));
+    var round = { game: game, level: level, started: false, won: false, elapsed: 0, inst: null, shown: "" };
+    var api = {
+      level: level,                                     // 0 for level 1, with no top level
+      col: col,
+      reduceMotion: reduceMotion,
+      clamp: function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); },
+      rand: function (n) { return Math.floor(Math.random() * n); },
+      start: function () { round.started = true; },     // a game calls this on the first move; the clock starts
+      restart: function () { startRound(game, level); },   // a game calls this to start the same level again, after a game over
+      win: function () { if (!round.won) { round.won = true; onWin(round); } },
+      plate: function (c, text, cx, cy, key) {          // a line of text on a readable background
+        c.save();
+        c.font = "700 14px 'Atkinson Hyperlegible', Arial, sans-serif";
+        c.textAlign = "center";
+        var tw = Math.min(game.width - 16, c.measureText(text).width + 22);
+        c.globalAlpha = 0.94; c.fillStyle = col.card;
+        c.fillRect(cx - tw / 2, cy - 15, tw, 30);
+        c.globalAlpha = 1; c.fillStyle = col[key || "ink"];
+        c.fillText(text, cx, cy + 5, tw - 12);
+        c.restore();
+      },
+      big: function (c, text, cx, cy, key) {            // the large line shown when a game is won
+        c.save();
+        c.font = "700 26px 'Bricolage Grotesque', 'Avenir Next', sans-serif";
+        c.textAlign = "center";
+        c.globalAlpha = 1; c.fillStyle = col[key || "go"];
+        c.fillText(text, cx, cy, game.width - 16);
+        c.restore();
+      }
+    };
+    round.inst = game.create(api);
+    cur = round;
+    p.level = level; save(PROGRESS_KEY, progress);
+    canvas.style.aspectRatio = game.width + " / " + game.height;
+    result.hidden = true;
+    showLevel();
+    fitCanvas();
+    document.getElementById("storageNote").hidden = storageOk;
+  }
+  function onWin(round) {
+    var p = prog(round.game.id), old = p.best[round.level];
+    var isBest = typeof old !== "number" || round.elapsed < old;
+    if (isBest) p.best[round.level] = Math.round(round.elapsed * 10) / 10;
+    p.top = Math.max(p.top, round.level + 1);           // winning a level unlocks the next one
+    p.level = round.level + 1;                          // and next time you open the game, you start there
+    save(PROGRESS_KEY, progress);
+    document.getElementById("resultTitle").textContent = "Level " + (round.level + 1) + " done in " + seconds(round.elapsed);
+    document.getElementById("resultBody").textContent = typeof old !== "number"
+      ? "That is your first time on this level. Level " + (round.level + 2) + " is unlocked."
+      : (isBest ? "A new best. Your old best was " + seconds(old) + "." : "Your best on this level is " + seconds(old) + ".");
+    showLevel();
+    document.getElementById("storageNote").hidden = storageOk;
+    if (round.game.autoNext) {
+      // Some games move straight on: after a short pause the next level starts by itself.
+      setTimeout(function () { if (cur === round) startRound(round.game, round.level + 1); }, 1500);
+    } else result.hidden = false;
+  }
+
+  // ---- Which screen? The link's #name picks the game; anything else is the menu.
+  function route() {
+    var id = (location.hash || "").replace(/^#/, ""), game = null;
+    GAMES.forEach(function (g) { if (g.id === id) game = g; });
+    if (!game) {
+      if (cur && cur.inst && cur.inst.destroy) cur.inst.destroy();
+      cur = null;
+      renderMenu();
+      play.hidden = true; picker.hidden = false; lede.hidden = false;
+      backdropRate();
+      document.getElementById("settings").hidden = !BG;
+      return;
+    }
+    if (cur && cur.game === game) return;
+    picker.hidden = true; lede.hidden = true; play.hidden = false;
+    backdropRate(game);
+    document.getElementById("settings").hidden = true;
+    iconInto(document.getElementById("gameIcon"), game);
+    document.getElementById("gameName").textContent = game.name;
+    document.getElementById("gameHelp").textContent = game.how;
+    startRound(game, prog(game.id).level);
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", route);
+
+  // ---- Buttons
+  levelDown.addEventListener("click", function () { if (cur) startRound(cur.game, cur.level - 1); });
+  levelUp.addEventListener("click", function () { if (cur) startRound(cur.game, cur.level + 1); });
+  document.getElementById("restartBtn").addEventListener("click", function () { if (cur) startRound(cur.game, cur.level); });
+  document.getElementById("againBtn").addEventListener("click", function () { if (cur) startRound(cur.game, cur.level); });
+  document.getElementById("nextBtn").addEventListener("click", function () { if (cur) startRound(cur.game, cur.level + 1); });
+
+  // ---- The loop: move the game forward, draw it, refresh the status line.
+  var lastFrame = 0, frames = 0;
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    var dt = lastFrame ? Math.min(0.033, (ts - lastFrame) / 1000) : 0;
+    lastFrame = ts;
+    watchSpeed(ts);
+    if (frames++ % 60 === 0) readColours();
+    var r = cur;
+    if (!r) return;
+    var live = !r.won || r.game.playAfterWin;           // some games can still be played with after a win
+    if (!document.hidden && live) {
+      if (r.inst.step) r.inst.step(dt);
+      if (r.started && !r.won) r.elapsed += dt;
+    }
+    ctx.setTransform(canvas.width / r.game.width, 0, 0, canvas.height / r.game.height, 0, 0);
+    ctx.clearRect(0, 0, r.game.width, r.game.height);
+    ctx.globalAlpha = 1;
+    r.inst.draw(ctx);
+    var st = r.inst.status(), text = st[0] + "|" + st[1] + "|" + seconds(r.elapsed);
+    if (text !== r.shown) {
+      r.shown = text;
+      document.getElementById("statLeft").textContent = st[0];
+      document.getElementById("statRight").textContent = st[1];
+      document.getElementById("statTime").textContent = seconds(r.elapsed);
+    }
+  }
+
+  // ---- Touch, mouse and keyboard are passed to the game in game units.
+  function pointerPos(e) {
+    var b = canvas.getBoundingClientRect();
+    return { x: (e.clientX - b.left) / b.width * cur.game.width, y: (e.clientY - b.top) / b.height * cur.game.height };
+  }
+  function send(name, e) {
+    if (!cur || (cur.won && !cur.game.playAfterWin) || !cur.inst[name]) return;
+    cur.inst[name](pointerPos(e), e);
+  }
+  canvas.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    try { canvas.focus({ preventScroll: true }); } catch (err) {}
+    send("down", e);
+  });
+  canvas.addEventListener("pointermove", function (e) { send("move", e); });
+  canvas.addEventListener("pointerup", function (e) { send("up", e); });
+  function cancelInput() { if (cur && cur.inst.cancel) cur.inst.cancel(); }
+  canvas.addEventListener("pointercancel", cancelInput);
+  canvas.addEventListener("blur", cancelInput);
+  canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) cancelInput(); });
+  function sendKey(e, isDown) {
+    if (!cur || (cur.won && !cur.game.playAfterWin) || !cur.inst.key) return;
+    if (cur.inst.key(e.key, isDown, e)) e.preventDefault();
+  }
+  // Keys work anywhere on the page while a game is open, so you can hold a button with the
+  // mouse or trackpad and steer with the arrow keys at the same time. Keys pressed on a page
+  // button or link are left alone, so those still work normally.
+  function forPage(e) { return !!(e.target && e.target.closest && e.target.closest("button, a, input, select, textarea")); }
+  document.addEventListener("keydown", function (e) { if (!forPage(e)) sendKey(e, true); });
+  document.addEventListener("keyup", function (e) { if (!forPage(e)) sendKey(e, false); });
+  window.addEventListener("resize", fitCanvas);
+
+  readColours();
+  route();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
