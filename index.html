@@ -148,6 +148,8 @@ h2 {
 #game {
   display: block;
   width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
   aspect-ratio: 320 / 260;
   background: var(--card);       /* solid, so the phone does not have to blend the game with the moving backdrop */
   border: 2px solid var(--line);
@@ -378,10 +380,21 @@ h2 {
 
   // ---- One round of one game
   var cur = null;                                       // the round being played, or null on the menu
+  var mainEl = document.querySelector("main"), titleEl = document.querySelector("h1");
   function fitCanvas() {
     if (!cur) return;
+    // The game is drawn as large as the window allows: as wide as fits, but never so tall that
+    // the game and the line under it run off the bottom. On a phone that is the full width; on
+    // a computer it fills the height of the window.
+    var pageW = document.documentElement.clientWidth, pageH = window.innerHeight, shape = cur.game.width / cur.game.height;
+    var topOfGame = canvas.getBoundingClientRect().top + window.scrollY;
+    var roomW = Math.min(pageW - 40, 1500), roomH = Math.max(240, pageH - topOfGame - 92);
+    var fit = Math.max(Math.min(280, roomW), Math.min(roomW, roomH * shape));
+    mainEl.style.maxWidth = Math.max(440, Math.round(fit) + 40) + "px";
+    canvas.style.width = Math.round(fit) + "px";
     var w = canvas.clientWidth || cur.game.width;
     var dpr = Math.min(cur.game.maxDpr || 2, [2, 1.25, 1][quality], window.devicePixelRatio || 1);   // sharper than this costs speed for little gain
+    dpr = Math.min(dpr, Math.max(1, 1700 / w));          // a very large game is drawn a little less sharply, to stay smooth
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(w * cur.game.height / cur.game.width * dpr);
   }
@@ -462,12 +475,15 @@ h2 {
       cur = null;
       renderMenu();
       play.hidden = true; picker.hidden = false; lede.hidden = false;
+      mainEl.style.maxWidth = "";                         // the menu goes back to its usual width
+      titleEl.hidden = false;
       backdropRate();
       document.getElementById("settings").hidden = !BG;
       return;
     }
     if (cur && cur.game === game) return;
     picker.hidden = true; lede.hidden = true; play.hidden = false;
+    titleEl.hidden = true;                                // the big page title makes way, so the game can be larger
     backdropRate(game);
     document.getElementById("settings").hidden = true;
     iconInto(document.getElementById("gameIcon"), game);
