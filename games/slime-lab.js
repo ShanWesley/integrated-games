@@ -230,10 +230,16 @@
         }
         return surf;
       }
+      function slimeR() { return api.clamp(g.blob.R * 1.45, 70, 116); }       // more glue, bigger slime
       function drawSurface(ctx) {
         var s = surface();
-        if (!s) return false;
+        if (!s || !g.blob) return false;
         try {
+          // a soft shadow on the table under the slime
+          var R = slimeR(), sx = g.blob.cx + 5, sy = g.blob.cy + 9;
+          var shade = ctx.createRadialGradient(sx, sy, R * 0.75, sx, sy, R * 1.14);
+          shade.addColorStop(0, "rgba(0,0,0,0.34)"); shade.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = shade; ctx.fillRect(sx - R * 1.2, sy - R * 1.2, R * 2.4, R * 2.4);
           var scale = ctx.getTransform ? ctx.getTransform().a : 1;
           var picture = s.render(Math.round(W * scale), Math.round(H * scale), window.Stage3D ? window.Stage3D.dark() : false);
           ctx.drawImage(picture, 0, 0, W, H);
@@ -244,7 +250,7 @@
         g.phase = "done"; g.stirring = false; g.keyStir = false; sfx("squish");
         makeBlob();
         var s = surface();
-        if (s) { s.fresh(); s.look(slimeColour(), (g.have.glitter || 0) / 3); }
+        if (s) { s.fresh(); s.round(g.blob.cx, g.blob.cy, slimeR()); s.look(slimeColour(), (g.have.glitter || 0) / 3); }
         g.note = "Slime ready. Press it and pull it"; g.noteT = 4;
         if (g.mode === "recipe") api.win();
       }
@@ -355,7 +361,7 @@
         v3.mix.scale.set((58 + wob) * (0.35 + 0.65 * f), (58 - wob) * (0.35 + 0.65 * f), 4 + 20 * f);
         st.put(v3.mix, CX, CY, 3); v3.mix.rotation.z = -g.spin;
         // the finished slime
-        v3.slime.visible = done && !!g.blob;
+        v3.slime.visible = done && !!g.blob && !surface();   // the older slime, only where the glossy one cannot run
         v3.glitter.forEach(function (m) { m.visible = false; });
         if (v3.slime.visible) {
           var b = g.blob, P = b.pts, mx = 0, my = 0, area = 0, j, p;
@@ -413,8 +419,8 @@
 
         draw: function (ctx) {
           var col = api.col, f = g.phase === "add" ? 0 : Math.min(1, g.angle / (g.turns * Math.PI * 2));
-          var whole = g.phase === "done" && drawSurface(ctx);   // the finished slime fills the screen
-          var in3d = whole || draw3d(ctx);                 // otherwise the bowl and pots in 3D; the words and buttons go on top
+          var in3d = draw3d(ctx);                          // the table, bowl and pots in 3D; the words and buttons go on top
+          if (g.phase === "done" && drawSurface(ctx)) in3d = true;   // the finished slime, glossy and round, on the table
 
           // Tabs: Recipe or DIY
           TABS.forEach(function (tab) {
@@ -531,7 +537,7 @@
           } else if (g.phase === "stir") {
             g.stirring = true; g.lastA = pointerAngle(pos);
           } else if (g.mode === "diy" && inside(pos, AGAIN)) reset("diy");
-          else { blobTouch(pos); if (surf && !surfFailed) { surf.press(pos.x, pos.y); if (!g.blob || !g.blob.grab) sfx("squish"); } }
+          else { blobTouch(pos); if (surf && !surfFailed) surf.press(pos.x, pos.y); }
         },
         move: function (pos) {
           if (g.phase === "done") { blobDrag(pos); if (surf) surf.drag(pos.x, pos.y); return; }

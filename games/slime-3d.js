@@ -1,4 +1,4 @@
-// The finished slime for Slime lab: a whole screen of glossy slime you can press and drag.
+// The finished slime for Slime lab: a round blob of glossy slime you can press and drag.
 //
 // The slime is a sheet of points, each with a height. Your finger pushes a dent into it, piles
 // slime up round the dent, and drags the surface along as it moves, which makes folds and
@@ -11,7 +11,9 @@
       var THREE = window.THREE;
       if (!THREE) return null;
       var renderer;
-      try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { return null; }
+      try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return null; }
+      renderer.setClearColor(0x000000, 0);                  // see-through round the slime, so the table shows
+      var blob = { x: W / 2, y: H / 2, R: 90 };             // the slime is a round dome: its middle and how far it reaches
 
       // ---- The sheet: GW by GH points, CELL game units apart.
       var GW = 97, CELL = W / (GW - 1), GH = Math.round(H / CELL) + 1, N = GW * GH;
@@ -46,7 +48,7 @@
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
       geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage));
       geo.setIndex(index);
-      var uniforms = { uCol: { value: new THREE.Color(0xc0308a) }, uGlit: { value: 0.1 }, uT: { value: 0 }, uDim: { value: 1 } };
+      var uniforms = { uMid: { value: new THREE.Vector2(W / 2, H / 2) }, uR: { value: 90 }, uCol: { value: new THREE.Color(0xc0308a) }, uGlit: { value: 0.1 }, uT: { value: 0 }, uDim: { value: 1 } };
       var material = new THREE.ShaderMaterial({
         uniforms: uniforms,
         vertexShader: [
@@ -57,7 +59,7 @@
         fragmentShader: [
           "precision highp float;",
           "varying vec3 vN; varying vec2 vP; varying float vH;",
-          "uniform vec3 uCol; uniform float uGlit; uniform float uT; uniform float uDim;",
+          "uniform vec3 uCol; uniform float uGlit; uniform float uT; uniform float uDim; uniform vec2 uMid; uniform float uR;",
           "float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
           "float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
           "  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }",
@@ -88,7 +90,10 @@
           "  float twinkle = 0.65 + 0.35 * sin(uT * 2.5 + r * 60.0);",
           "  float dotShape = smoothstep(0.5, 0.12, length(inCell + vec2(hash(cell + 3.1), hash(cell + 5.9)) * 0.4 - 0.2));",
           "  col += step(1.0 - uGlit, r) * flash * twinkle * dotShape * mix(vec3(1.0), bright, 0.25) * 1.8;",
-          "  gl_FragColor = vec4(col * uDim, 1.0);",
+          // only the round blob is drawn: the edge fades out over a pixel or two so it is smooth
+          "  float edge = smoothstep(uR, uR - 1.2, length(vP - uMid));",
+          "  if (edge <= 0.0) discard;",
+          "  gl_FragColor = vec4(col * uDim * edge, edge);",
           "}"
         ].join("\n")
       });
@@ -134,7 +139,11 @@
       }
       function shape() {                                   // heights and the slope of the surface at every point
         var i, j, k;
-        for (k = 0; k < N; k++) pos[k * 3 + 2] = rest[k] + h[k];
+        for (j = 0; j < GH; j++) for (i = 0; i < GW; i++) {    // a dome, with the folds and your dents on top of it
+          k = j * GW + i;
+          var bx = i * CELL - blob.x, by = j * CELL - blob.y, s2 = (bx * bx + by * by) / (blob.R * blob.R);
+          pos[k * 3 + 2] = s2 >= 1 ? 0 : blob.R * 0.3 * Math.sqrt(1 - s2) + (rest[k] + h[k]) * (1 - s2 * s2);
+        }
         for (j = 0; j < GH; j++) for (i = 0; i < GW; i++) {
           k = j * GW + i;
           var l = pos[(j * GW + Math.max(0, i - 1)) * 3 + 2], r = pos[(j * GW + Math.min(GW - 1, i + 1)) * 3 + 2];
@@ -155,7 +164,10 @@
           uniforms.uGlit.value = 0.05 + 0.4 * Math.min(1, glitter);
         },
         fresh: function () { settle(1 + Math.random() * 50); finger = null; },
-        press: function (x, y) { finger = { x: x, y: y, vx: 0, vy: 0, tx: x, ty: y }; pokes++; },
+        // Where the round slime sits and how big it is, in game units.
+        round: function (x, y, R) { blob.x = x; blob.y = y; blob.R = R; uniforms.uMid.value.set(x, y); uniforms.uR.value = R; },
+        inside: function (x, y) { var dx = x - blob.x, dy = y - blob.y; return dx * dx + dy * dy < blob.R * blob.R; },
+        press: function (x, y) { if (this.inside(x, y)) { finger = { x: x, y: y, vx: 0, vy: 0, tx: x, ty: y }; pokes++; } },
         drag: function (x, y) { if (finger) { finger.tx = x; finger.ty = y; } },
         release: function () { finger = null; },
         step: function (dt) {

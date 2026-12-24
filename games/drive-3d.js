@@ -172,6 +172,19 @@
       }
       // Speed limit sign: the number is painted onto a small canvas and used as the sign's face.
       var faces = {};
+      // The North American sign: an upright white board with a black edge.
+      function boardFace(limit, unit) {
+        var key = "na" + unit + limit;
+        if (faces[key]) return faces[key];
+        var c = document.createElement("canvas"); c.width = 192; c.height = 256;
+        var x = c.getContext("2d");
+        x.fillStyle = "#ffffff"; x.fillRect(0, 0, 192, 256);
+        x.strokeStyle = "#111111"; x.lineWidth = 9; x.strokeRect(10, 10, 172, 236);
+        x.fillStyle = "#111111"; x.textAlign = "center"; x.textBaseline = "middle";
+        if (unit === "mph") { x.font = "700 42px Arial, sans-serif"; x.fillText("SPEED", 96, 50); x.fillText("LIMIT", 96, 94); x.font = "700 118px Arial, sans-serif"; x.fillText(String(limit), 96, 182); }
+        else { x.font = "700 31px Arial, sans-serif"; x.fillText("MAXIMUM", 96, 46); x.font = "700 " + (limit >= 100 ? 96 : 116) + "px Arial, sans-serif"; x.fillText(String(limit), 96, 138); x.font = "700 40px Arial, sans-serif"; x.fillText("km/h", 96, 216); }
+        return (faces[key] = new THREE.CanvasTexture(c));
+      }
       function signFace(limit) {
         if (faces[limit]) return faces[limit];
         var c = document.createElement("canvas"); c.width = c.height = 128;
@@ -187,6 +200,8 @@
         var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.2, 6), steel); pole.position.y = 1.6; g.add(pole);
         g.userData.face = new THREE.Mesh(new THREE.CircleGeometry(1.25, 24), new THREE.MeshBasicMaterial({ map: signFace(50), fog: false, side: THREE.DoubleSide }));
         g.userData.face.position.set(0, 4.45, 0.02); g.add(g.userData.face);
+        g.userData.board = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.8), new THREE.MeshBasicMaterial({ map: boardFace(50, "mph"), fog: false, side: THREE.DoubleSide }));
+        g.userData.board.position.set(0, 4.6, 0.02); g.add(g.userData.board);
         return g;
       }
       // Lane arrows painted on the road before a major junction: left, straight on, right.
@@ -274,7 +289,7 @@
           [cars, trees, poleLights, gantries, signs, arrows, people, oneWays].forEach(function (p) { p.start(); });
           things.forEach(function (th) {
             if (th.tree) { var t = trees.take(); place(t, th.at, 0); t.scale.setScalar(th.tree); }
-            else if (th.limit) { var s = signs.take(); place(s, th.at, th.th); s.userData.face.material.map = signFace(th.limit); }
+            else if (th.limit) { var s = signs.take(); place(s, th.at, th.th); s.userData.face.visible = !th.na; s.userData.board.visible = !!th.na; if (th.na) s.userData.board.material.map = boardFace(th.limit, th.unit); else s.userData.face.material.map = signFace(th.limit); }
             else if (th.light) { var l = poleLights.take(); place(l, th.at, th.th); lightHead(l.userData.head, th.light); }
             else if (th.gantry) {
               var gt = gantries.take(); place(gt, th.at, th.th);

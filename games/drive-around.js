@@ -23,7 +23,7 @@
 (function () {
   var SETTINGS_KEY = "relaxing-drive-settings-v1";
   // Everything here is remembered in this browser, so the car is set up the way you left it.
-  var DEFAULTS = { density: 1, gravity: 1, follow: 3, tlc: true, autoLane: true, aeb: true, depart: "assist", centring: true, setKmh: 80, keepLimit: true, autoNav: true, override: "centring", mode: "assist", sound: true, greenChime: true, three: true };
+  var DEFAULTS = { density: 1, gravity: 1, follow: 3, tlc: true, autoLane: true, aeb: true, depart: "assist", centring: true, setKmh: 80, keepLimit: true, autoNav: true, override: "centring", mode: "assist", sound: true, greenChime: true, avh: false, unit: "kmh", region: "world", three: true };
   var DEPART = [{ key: "assist", label: "Assist" }, { key: "warn", label: "Warn" }, { key: "off", label: "Off" }];
   var DENSITY = [{ label: "Light", times: 0.5 }, { label: "Normal", times: 1 }, { label: "Heavy", times: 1.7 }];
   var GRAVITY = [{ label: "Moon", g: 0.17 }, { label: "Earth", g: 1 }, { label: "Heavy", g: 2.2 }];
@@ -35,7 +35,7 @@
     if (saved && typeof saved === "object") {
       if (saved.density >= 0 && saved.density <= 2) out.density = Math.floor(saved.density);
       if (saved.gravity >= 0 && saved.gravity <= 2) out.gravity = Math.floor(saved.gravity);
-      if (saved.follow >= 1 && saved.follow <= 7) out.follow = Math.floor(saved.follow);
+      if (saved.follow >= 1 && saved.follow <= 7) out.follow = Math.min(4, Math.max(2, Math.floor(saved.follow)));   // the gap goes from 2 to 4
       if (typeof saved.tlc === "boolean") out.tlc = saved.tlc;
       if (typeof saved.autoLane === "boolean") out.autoLane = saved.autoLane;
       if (typeof saved.aeb === "boolean") out.aeb = saved.aeb;
@@ -45,10 +45,13 @@
       if (saved.override === "centring" || saved.override === "both") out.override = saved.override;
       if (typeof saved.sound === "boolean") out.sound = saved.sound;
       if (typeof saved.greenChime === "boolean") out.greenChime = saved.greenChime;
+      if (typeof saved.avh === "boolean") out.avh = saved.avh;
+      if (saved.unit === "kmh" || saved.unit === "mph") out.unit = saved.unit;
+      if (saved.region === "world" || saved.region === "na") out.region = saved.region;
       if (typeof saved.three === "boolean") out.three = saved.three;
       if (saved.mode === "assist" || saved.mode === "self") out.mode = saved.mode;
       else { out.autoNav = true; out.autoLane = true; }       // saved before driving modes existed: start the self-driving options switched on
-      if (saved.setKmh >= 30 && saved.setKmh <= 130) out.setKmh = Math.round(saved.setKmh / 10) * 10;
+      if (saved.setKmh >= 30 && saved.setKmh <= 130) out.setKmh = saved.setKmh;
       if (saved.depart === "assist" || saved.depart === "warn" || saved.depart === "off") out.depart = saved.depart;
     }
     return out;
@@ -58,7 +61,7 @@
     id: "drive-around",
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the left lane turns left and the right lane turns right. One crash or one traffic violation ends the drive: a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Settings also has traffic, gravity, sound and a guide to the lights. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    how: "The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the left lane turns left and the right lane turns right. One crash or one traffic violation ends the drive: a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Settings also has traffic, gravity, sound and a guide to the lights. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
     height: 470,
     ownScene: true,                                       // it draws a whole world itself, so the page's moving backdrop rests while you drive
@@ -358,13 +361,23 @@
       }
       // Speed limits: every road (the stretch from one junction to the next) has its own limit, in km/h.
       // Turning or passing a junction puts you on a new road with its own limit.
-      var LIMITS = [50, 70, 80, 100];
+      // The speed unit is a setting: km/h or mph. Inside the game every speed is in metres per
+      // second. These turn one into the number you see, in the unit you chose.
+      var MILE = 1.609344;
+      function mph() { return set.unit === "mph"; }
+      function shown(v) { return Math.round(Math.abs(v) * KMH / (mph() ? MILE : 1)); }      // a speed, as a whole number in your unit
+      function unitName() { return mph() ? "mph" : "km/h"; }
+      function far(m) { return mph() ? Math.max(0, Math.round(m * 3.28084 / 50) * 50) + " ft" : Math.max(0, Math.round(m / 10) * 10) + " m"; }
+      // Limits are round numbers in whichever unit is in use: 50 to 100 km/h, or 30 to 60 mph.
+      var LIMITS = [50, 70, 80, 100], LIMITS_MPH = [30, 45, 50, 60];
       function roadIndex(s) {                               // 0 before the first junction, 1 after it, and so on
         var k = Math.max(0, Math.floor((s - J_FIRST) / J_EVERY) - 1), count = 0;
         for (var i = 0; i <= k + 2; i++) if (junctionAt(i) <= s) count = i + 1;
         return count;
       }
-      function limitAt(s) { return LIMITS[Math.floor(hash(roadIndex(s) * 5.7 + n * 1.3) * LIMITS.length) % LIMITS.length]; }
+      function limitIndex(s) { return Math.floor(hash(roadIndex(s) * 5.7 + n * 1.3) * LIMITS.length) % LIMITS.length; }
+      function limitAt(s) { return mph() ? LIMITS_MPH[limitIndex(s)] * MILE : LIMITS[limitIndex(s)]; }      // always in km/h
+      function limitShown(s) { return mph() ? LIMITS_MPH[limitIndex(s)] : LIMITS[limitIndex(s)]; }           // the number on the sign
       // Solid lane lines: for the last 90 m before every stop line, and on some stretches in
       // between. No lane changes there. Lane centring refuses; steering across is a violation.
       function solidAt(s) {
@@ -570,7 +583,7 @@
         g.acc = !g.acc; if (g.acc) g.overridden = false; syncCentring();
         chime(g.acc ? "on" : "off");
         if (selfDriving()) say(g.acc ? "Self-driving on" : "Self-driving off");
-        else say(g.acc ? "ACC on: holding " + Math.round(g.setV * KMH) + " km/h" + (g.centring ? ", lane centring on" : "") : "ACC off" + (g.centringWanted ? ", so lane centring is off too" : ""));
+        else say(g.acc ? "ACC on: holding " + shown(g.setV) + " " + unitName() + (g.centring ? ", lane centring on" : "") : "ACC off" + (g.centringWanted ? ", so lane centring is off too" : ""));
       }
       function toggleCentring() {
         if (selfDriving() && !g.overridden) { say("Self-driving always keeps lane centring on"); return; }
@@ -593,13 +606,15 @@
       }
       function setSpeed(byKmh) {
         if (selfDriving()) { say("Self-driving sets its own speed", 1.8); return; }
-        g.setV = clamp(Math.round(g.setV * KMH / 10) * 10 + byKmh, 30, 130) / KMH;
-        set.setKmh = Math.round(g.setV * KMH); saveSettings();
-        say("Set speed " + Math.round(g.setV * KMH) + " km/h", 1.5);
+        // steps of 10 km/h from 30 to 130, or steps of 5 mph from 20 to 80
+        if (mph()) g.setV = clamp(Math.round(g.setV * KMH / MILE / 5) * 5 + byKmh / 2, 20, 80) * MILE / KMH;
+        else g.setV = clamp(Math.round(g.setV * KMH / 10) * 10 + byKmh, 30, 130) / KMH;
+        set.setKmh = g.setV * KMH; saveSettings();
+        say("Set speed " + shown(g.setV) + " " + unitName(), 1.5);
       }
       function setFollow(to) {
         if (selfDriving()) { say("Self-driving sets the gap itself", 1.8); return; }
-        set.follow = clamp(to, 1, 7); saveSettings(); say("Gap " + set.follow + " of 7", 1.5);
+        set.follow = clamp(to, 2, 4); saveSettings(); say("Gap " + set.follow + " (2 is closest, 4 is furthest)", 1.8);
       }
       // A turn begins: from "start" the road bends that way for a quarter circle, and the route is checked.
       function beginTurn(k, dir, start) {
@@ -614,7 +629,7 @@
       }
       function routeCheck(k, took) {                        // took: -1 turned left, 0 straight on, 1 turned right
         if (took === wantedAt(k)) say(["Turned left", "Straight on", "Turned right"][took + 1] + ": on route", 2.2);
-        else { g.wrong++; g.goal += 300; say("Wrong way: 300 m added to the trip", 3.5); }
+        else { g.wrong++; g.goal += 300; say("Wrong way: " + far(300) + " added to the trip", 3.5); }
       }
       // Is this lane clear of other cars from "behind" metres back to "ahead" metres in front of you?
       function laneRoom(lane, behind, ahead) {
@@ -646,6 +661,11 @@
       function stepCar(dt) {
         var go = g.pedalGo || keys.up, brake = g.pedalBrake || keys.down || g.brakeTap, a, gr = grip(), was = g.s;
         g.brakeTap = false;                                   // a tap on Brake counts once, however short it was
+        // AVH (auto vehicle hold): driving by hand in D or R, once you have braked to a stop the car
+        // holds itself there with no foot on the brake, so it does not creep. Pressing Go lets it go.
+        if (!set.avh || g.acc || (g.gear !== "D" && g.gear !== "R") || go) g.hold = false;
+        else if (brake && Math.abs(g.v) < 0.15 && g.started && !g.hold) { g.hold = true; say("AVH is holding the car. Press Go to move off", 2.2); chime("confirm"); }
+        if (g.hold) brake = true;
         var brakes = 6.5 * Math.min(1.5, gr), roll = 0.45 * Math.min(2, gr + 0.2);   // weak gravity: weak brakes, and the car rolls on for longer
         g.lead = findLead(); g.waiting = false; g.lineShow = ""; g.takeOver = false; g.redHold = false;
         if (brake && g.acc) {
@@ -674,7 +694,7 @@
               var limitV = Math.min(limitAt(g.s), limitAt(g.s + 10 + g.v * 4)) / KMH, keepLimit = set.keepLimit || selfDriving();
               var aim = selfDriving() ? flowSpeed(limitV) : (keepLimit ? Math.min(g.setV, limitV) : g.setV);   // self-driving chooses its own speed
               g.aimV = aim;
-              if (!selfDriving() && keepLimit && g.setV > limitV + 0.1 && g.capTold !== roadIndex(g.s)) { g.capTold = roadIndex(g.s); say("Holding the " + limitAt(g.s) + " km/h limit", 2.2); }
+              if (!selfDriving() && keepLimit && g.setV > limitV + 0.1 && g.capTold !== roadIndex(g.s)) { g.capTold = roadIndex(g.s); say("Holding the " + limitShown(g.s) + " " + unitName() + " limit", 2.2); }
               var cruise = clamp(0.6 * (aim - g.v), -3, 1.9);
               if (g.lead) {                                   // keep the chosen gap behind the car in front
                 var room = g.lead.s - g.s - 4.6, wanted = 3 + followSecs() * g.v / Math.min(1, gr + 0.25);
@@ -901,7 +921,7 @@
         if (road !== g.limitRoad) { g.limitRoad = road; g.overT = -3; }
         if (g.v > limitNow + 5 / KMH) {
           g.overT += dt;
-          if (g.overT > 2 && !g.overFlag) { g.overFlag = true; g.speeding++; gameOver("You went over the " + limitAt(g.s) + " km/h limit"); }
+          if (g.overT > 2 && !g.overFlag) { g.overFlag = true; g.speeding++; gameOver("You went over the " + limitShown(g.s) + " " + unitName() + " limit"); }
         } else { g.overT = Math.min(g.overT, 0); if (g.v <= limitNow) g.overFlag = false; }
         if (g.hazardT > 0) g.hazardT -= dt;
         // The turn signal cancels itself once you are settled in a new lane, or after 15 seconds.
@@ -1263,7 +1283,7 @@
         }
         var signs = [12];
         for (var sk = k0; sk < k0 + 4; sk++) signs.push(junctionAt(sk) + halfOf(sk) + 16);
-        signs.forEach(function (s) { if (s > s0 + 2 && s < sEnd - 2) things.push({ at: onRoad(s, ROAD_HALF + 1.7), limit: limitAt(s), th: poseAt(s).th }); });
+        signs.forEach(function (s) { if (s > s0 + 2 && s < sEnd - 2) things.push({ at: onRoad(s, ROAD_HALF + 1.7), limit: limitShown(s), na: set.region === "na", unit: set.unit, th: poseAt(s).th }); });
         g.cars.forEach(function (c) { if (c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, c.x), car: c, th: poseAt(c.s).th, braking: c.v < c.base * 0.6, locked: c === g.lead && g.acc }); });
         g.onc.forEach(function (c) { if (c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, OPP_LANES[c.lane]), car: c, front: true, th: poseAt(c.s).th + Math.PI }); });
         if (sink) {
@@ -1291,7 +1311,7 @@
             var sr = Math.max(2, 1.25 * sc);
             ctx.fillStyle = dark ? "#3a3f48" : "#2a2f38";
             ctx.fillRect(p.x - 0.1 * sc, p.y - 3.2 * sc, 0.2 * sc, 3.2 * sc);
-            signFace(ctx, p.x, p.y - 3.2 * sc - sr, sr, th.limit);
+            signFace(ctx, p.x, p.y - 3.2 * sc - sr * (th.na ? 1.25 : 1), sr, th.limit);
           } else if (th.light) {
             if (p.z < 13) return;                              // right on top of the camera: leave it out
             ctx.fillStyle = dark ? "#3a3f48" : "#2a2f38";
@@ -1355,7 +1375,24 @@
         ctx.restore();
       }
       // A speed limit sign: white disc, red ring, black number.
+      // A speed limit sign. Outside North America: a white disc with a red ring. In North America:
+      // a white upright board with a black edge, reading SPEED LIMIT (or MAXIMUM, with km/h).
       function signFace(ctx, x, y, r, limit) {
+        if (set.region === "na") {
+          var bw = r * 1.6, bh = r * 2.1;
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(x - bw / 2, y - bh / 2, bw, bh);
+          ctx.strokeStyle = "#111111"; ctx.lineWidth = Math.max(0.8, r * 0.1); ctx.strokeRect(x - bw / 2 + r * 0.09, y - bh / 2 + r * 0.09, bw - r * 0.18, bh - r * 0.18);
+          if (r < 4) return;
+          ctx.fillStyle = "#111111"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.font = "700 " + (r * 0.36).toFixed(1) + "px Arial, sans-serif";
+          if (mph()) { ctx.fillText("SPEED", x, y - r * 0.68); ctx.fillText("LIMIT", x, y - r * 0.32); }
+          else ctx.fillText("MAXIMUM", x, y - r * 0.6, bw - r * 0.3);
+          ctx.font = "700 " + (r * (limit >= 100 ? 0.8 : 1.0)).toFixed(1) + "px Arial, sans-serif";
+          ctx.fillText(String(limit), x, y + r * (mph() ? 0.42 : 0.2));
+          if (!mph()) { ctx.font = "700 " + (r * 0.34).toFixed(1) + "px Arial, sans-serif"; ctx.fillText("km/h", x, y + r * 0.78); }
+          ctx.textBaseline = "alphabetic";
+          return;
+        }
         ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "#d62b20"; ctx.lineWidth = Math.max(1, r * 0.22);
         ctx.beginPath(); ctx.arc(x, y, r * 0.88, 0, Math.PI * 2); ctx.stroke();
@@ -1440,16 +1477,26 @@
         hazard:   { x: 173, y: 376, w: 32,  h: 34 },
         sigR:     { x: 207, y: 376, w: 32,  h: 34 },
         settings: { x: 246, y: 376, w: 68,  h: 34 },
-        brake:    { x: 6,   y: 416, w: 96,  h: 48 },
+        brake:    { x: 6,   y: 416, w: 46,  h: 48 },
+        avh:      { x: 56,  y: 416, w: 46,  h: 48 },
         go:       { x: 218, y: 416, w: 96,  h: 48 }
       };
       // ---- Settings panel. Each row is a label and a few choices; "pick" says what a choice does.
       var PANEL = { x: 10, y: 6, w: 300, h: 458 };
+      function setUnit(unit) {                               // the set speed moves to the nearest round number in the new unit
+        if (set.unit === unit) return;
+        set.unit = unit;
+        if (mph()) g.setV = clamp(Math.round(g.setV * KMH / MILE / 5) * 5, 20, 80) * MILE / KMH;
+        else g.setV = clamp(Math.round(g.setV * KMH / 10) * 10, 30, 130) / KMH;
+        set.setKmh = g.setV * KMH;
+      }
       function rows() {
         function onOff(value, setIt) { return [{ text: "On", on: value, pick: function () { setIt(true); } }, { text: "Off", on: !value, pick: function () { setIt(false); } }]; }
         var parked = g.gear === "P", self = selfDriving();
         return [
           { head: "Car and road" },
+          { label: "Speed unit", choices: [{ text: "km/h", on: !mph(), w: 50, pick: function () { setUnit("kmh"); } }, { text: "mph", on: mph(), w: 50, pick: function () { setUnit("mph"); } }] },
+          { label: "Location (road signs)", choices: [{ text: "N. America", on: set.region === "na", w: 76, pick: function () { set.region = "na"; } }, { text: "Elsewhere", on: set.region !== "na", w: 70, pick: function () { set.region = "world"; } }] },
           { label: "Traffic", choices: DENSITY.map(function (d, i) { return { text: d.label, on: set.density === i, pick: function () { set.density = i; fillTraffic(); } }; }) },
           { label: "Gravity", choices: GRAVITY.map(function (d, i) { return { text: d.label, on: set.gravity === i, pick: function () { set.gravity = i; } }; }) },
           { label: "3D graphics (three.js)", choices: onOff(set.three && !three.failed, function (v) { set.three = v; if (v) three.failed = false; }) },
@@ -1461,7 +1508,7 @@
             { text: "Self-driving", w: 82, on: self, pick: function () { set.mode = "self"; syncCentring(); applyLayout(); } }] },
           // Self-driving treats every assistance feature as switched on, so those rows show On and are greyed out there.
           { label: self ? "Lane centring (always on)" : "Lane centring with cruise", greyed: self, choices: onOff(self || (g.centringWanted && !g.overridden), function (v) { g.centringWanted = v; g.overridden = false; set.centring = v; syncCentring(); }) },
-          { label: self ? "Follow distance (automatic)" : "Follow distance", greyed: self, choices: [{ text: "\u2212", pick: function () { setFollow(set.follow - 1); } }, { text: self ? "Auto" : set.follow + " of 7", on: true, wide: true }, { text: "+", pick: function () { setFollow(set.follow + 1); } }] },
+          { label: self ? "Follow distance (automatic)" : "Follow distance", greyed: self, choices: [{ text: "\u2212", pick: function () { setFollow(set.follow - 1); } }, { text: self ? "Auto" : set.follow + " (2\u20134)", on: true, wide: true }, { text: "+", pick: function () { setFollow(set.follow + 1); } }] },
           { label: self ? "Keep to the limit (always on)" : "Keep to the speed limit", greyed: self, choices: onOff(self || set.keepLimit, function (v) { set.keepLimit = v; }) },
           { label: self ? "Steering turns off (always both)" : "Steering yourself turns off", greyed: self, choices: [{ text: "Centring", w: 62, on: !self && set.override === "centring", pick: function () { set.override = "centring"; } }, { text: "Both", w: 44, on: self || set.override === "both", pick: function () { set.override = "both"; } }] },
           // In Self-driving this is always on, so it is shown on and greyed out there.
@@ -1484,7 +1531,7 @@
           for (var i = choices.length - 1; i >= 0; i--) {
             var ch = choices[i], w = ch.w || (ch.wide ? 58 : (choices.length === 3 && !choices[1].wide ? 50 : 40));
             right -= w;
-            boxes.unshift({ x: right, y: y, w: w, h: 21, choice: ch });
+            boxes.unshift({ x: right, y: y, w: w, h: 18.5, choice: ch });
             right -= 3;
           }
           return boxes;
@@ -1496,7 +1543,7 @@
             return;
           }
           out.push({ label: row.label, y: y, boxes: place(row.choices), greyed: !!row.greyed });
-          y += 23.5;
+          y += 20.4;
         });
         return { rows: out, done: done, other: other };
       }
@@ -1536,7 +1583,7 @@
           }
           ctx.globalAlpha = row.greyed ? 0.35 : 1;
           ctx.fillStyle = col.ink; ctx.font = "400 13px 'Atkinson Hyperlegible', Arial, sans-serif";
-          ctx.fillText(row.label, PANEL.x + 12, row.y + 14.5, row.boxes[0].x - PANEL.x - 18);
+          ctx.fillText(row.label, PANEL.x + 12, row.y + 13, row.boxes[0].x - PANEL.x - 18);
           row.boxes.forEach(function (bx) { button(ctx, bx, bx.choice.text, !!bx.choice.on, bx.choice.pick ? null : "muted"); });
           ctx.globalAlpha = 1;
         });
@@ -1598,6 +1645,7 @@
         else { put(B.acc, 6, 74); put(B.minus, 84, 36); put(B.set, 124, 72); put(B.plus, 200, 36); put(B.gap, 240, 74); }
       }
       applyLayout();
+      function toggleHold() { set.avh = !set.avh; saveSettings(); if (!set.avh) g.hold = false; say(set.avh ? "AVH on: brake to a stop and the car holds itself" : "AVH off", 2.2); }
       function selfButton() {                               // one tap: the whole system on or off, or back to steering after you took over
         if (g.acc && g.overridden) { g.overridden = false; syncCentring(); say("Self-driving is steering again"); }
         else toggleAcc();
@@ -1636,8 +1684,8 @@
       var dash = { key: "", cv: null };
       function dashKey(scale) {
         var blink = g.signal ? Math.floor(g.signalT / 0.35) % 2 : 0, flash = hazardOn() ? Math.floor(g.t / 0.35) % 2 : 0;
-        return [scale, set.mode, g.acc, g.centring, g.centringWanted, g.overridden, Math.round(g.setV * KMH), Math.round(g.aimV * KMH), followSecs().toFixed(1),
-          set.follow, g.gear, g.signal, blink, g.hazard, flash, held("laneL"), held("laneR"), g.pedalBrake, g.pedalGo, api.col.ink, api.col.paper, api.col.card].join("|");
+        return [scale, set.mode, g.acc, g.centring, g.centringWanted, g.overridden, shown(g.setV), shown(g.aimV), set.unit, followSecs().toFixed(1),
+          set.follow, g.gear, g.signal, blink, g.hazard, flash, held("laneL"), held("laneR"), g.pedalBrake, g.pedalGo, set.avh, g.hold, api.col.ink, api.col.paper, api.col.card].join("|");
       }
       function paintDash(c) {
         var col = api.col;
@@ -1648,11 +1696,11 @@
         button(c, B.laneR, "Steer \u25B6", held("laneR"));
         if (!selfDriving()) button(c, B.acc, "ACC " + (g.acc ? "ON" : "OFF"), g.acc, "go");
         if (selfDriving()) {                                  // Self-driving chooses its own speed and gap, so these only show what it chose
-          button(c, B.set, "Speed: automatic" + (g.acc ? ", " + Math.round(g.aimV * KMH) : ""), false);
+          button(c, B.set, "Speed: automatic" + (g.acc ? ", " + shown(g.aimV) : ""), false);
           button(c, B.gap, "Gap: auto, " + followSecs().toFixed(1) + " s", false);
         } else {
           button(c, B.minus, "\u2212", false);
-          button(c, B.set, "SET " + Math.round(g.setV * KMH), false);
+          button(c, B.set, "SET " + shown(g.setV), false);
           button(c, B.plus, "+", false);
           button(c, B.gap, "Gap " + set.follow, false);
         }
@@ -1663,6 +1711,7 @@
         button(c, B.sigR, "\u21E8", (g.signal === 1 && blink) || flash, "go");
         button(c, B.settings, "Settings", false);
         button(c, B.brake, "Brake", g.pedalBrake, "signal");
+        button(c, B.avh, g.hold ? "HOLD" : "AVH", set.avh, g.hold ? "signal" : "go");   // lit when switched on, red while it is holding the car
         button(c, B.go, "Go", g.pedalGo);
       }
       function drawDash(ctx) {
@@ -1713,11 +1762,12 @@
           ctx.fillStyle = col.card; ctx.globalAlpha = 0.85; ctx.fillRect(6, 6, 150, 22); ctx.globalAlpha = 1;
           ctx.fillStyle = col.ink; ctx.textAlign = "left";
           ctx.font = "700 12px 'Atkinson Hyperlegible', Arial, sans-serif";
-          ctx.fillText((clamp(g.s, 0, g.goal) / 1000).toFixed(2) + " of " + (g.goal / 1000).toFixed(2) + " km", 12, 21);
+          var tripUnit = mph() ? 1609.344 : 1000;
+          ctx.fillText((clamp(g.s, 0, g.goal) / tripUnit).toFixed(2) + " of " + (g.goal / tripUnit).toFixed(2) + (mph() ? " mi" : " km"), 12, 21);
           // Route line: what to do at the next major junction, and which lane that needs.
           var nm = nextMajor(g.s + 2.3), toMajor = nm.stop - (g.s + 2.3), rightLane = turnOf(nm.k, nearestLane()) === nm.want;
           var routeText = toMajor > 400 ? "Route: stay on this road"
-            : ["\u2190 Turn left", "\u2191 Straight on", "Turn right \u2192"][nm.want + 1] + " in " + Math.max(0, Math.round(toMajor / 10) * 10) + " m: use the " + ["left", "middle", "right"][nm.want + 1] + " lane";
+            : ["\u2190 Turn left", "\u2191 Straight on", "Turn right \u2192"][nm.want + 1] + " in " + far(toMajor) + ": use the " + ["left", "middle", "right"][nm.want + 1] + " lane";
           ctx.globalAlpha = 0.88; ctx.fillStyle = col.card; ctx.fillRect(6, 31, 308, 21); ctx.globalAlpha = 1;
           ctx.fillStyle = toMajor > 400 ? col.muted : (rightLane ? col.go : col.signal);
           ctx.font = "700 11.5px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "center";
@@ -1725,7 +1775,7 @@
           // Lane departure lamp, top right: lit when it is watching, dim when it is not.
           if (set.depart !== "off") {
             var watching = !g.centring && g.v > 50 / KMH;
-            var lamp = g.centring ? "Lane departure: centring on" : (watching ? "Lane departure: watching" : "Lane departure: under 50");
+            var lamp = g.centring ? "Lane departure: centring on" : (watching ? "Lane departure: watching" : "Lane departure: under " + (mph() ? 30 : 50));
             ctx.globalAlpha = 0.85; ctx.fillStyle = col.card; ctx.fillRect(162, 6, 152, 22);
             ctx.globalAlpha = watching ? 1 : 0.5; ctx.fillStyle = g.departing ? col.signal : (watching ? col.go : col.ink);
             ctx.font = "700 10.5px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "center";
@@ -1769,12 +1819,12 @@
           ctx.restore(); ctx.save(); ctx.translate(DASH.x, DASH.y);
           drawDash(ctx);
           var limitHere = limitAt(g.s), tooFast = g.v * KMH > limitHere + 5;
-          signFace(ctx, 126, 438, 14, limitHere);              // this road's speed limit
+          signFace(ctx, 126, set.region === "na" ? 436 : 438, set.region === "na" ? 11.5 : 14, limitShown(g.s));              // this road's speed limit
           ctx.fillStyle = tooFast ? col.signal : col.ink; ctx.textAlign = "center";
           ctx.font = "700 34px 'Bricolage Grotesque', 'Avenir Next', sans-serif";
-          ctx.fillText(String(Math.round(Math.abs(g.v) * KMH)), 178, 450);
+          ctx.fillText(String(shown(g.v)), 178, 450);
           ctx.font = "400 11px 'Atkinson Hyperlegible', Arial, sans-serif";
-          ctx.fillStyle = col.muted; ctx.fillText("km/h", 178, 463);
+          ctx.fillStyle = col.muted; ctx.fillText(unitName(), 178, 463);
           ctx.font = "400 9.5px 'Atkinson Hyperlegible', Arial, sans-serif";
           ctx.fillText(Math.round(g.rpm / 100) * 100 + " rpm", 126, 465);   // the rev counter: watch it hold steady as you speed up
           ctx.restore(); ctx.save(); ctx.translate(MID.x, MID.y);
@@ -1800,10 +1850,11 @@
           else if (name === "minus") setSpeed(-10);
           else if (name === "plus") setSpeed(10);
           else if (name === "set") setSpeed(0);
-          else if (name === "gap") setFollow(set.follow >= 7 ? 1 : set.follow + 1);
+          else if (name === "gap") setFollow(set.follow >= 4 ? 2 : set.follow + 1);
           else if (name === "sigL") signal(-1);
           else if (name === "sigR") signal(1);
           else if (name === "hazard") { g.hazard = !g.hazard; g.hazardT = 0; say(g.hazard ? "Hazard lights on" : "Hazard lights off", 1.5); }
+          else if (name === "avh") toggleHold();
           else if (name === "settings") { release(); g.menu = true; g.page = "settings"; return; }
           else if (name && name.indexOf("gear") === 0) shift(name.charAt(4));
           else if (name === "laneL" || name === "laneR") {
@@ -1846,14 +1897,15 @@
           }
           if (key === "ArrowUp") { keys.up = isDown; if (first) begin(); return true; }
           if (key === "ArrowDown") { keys.down = isDown; return true; }
-          if (key.length !== 1 || "cClLgG+-=pPrRnNdDqQeEhH".indexOf(key) < 0) return false;
+          if (key.length !== 1 || "cClLgG+-=pPrRnNdDqQeEhHaA".indexOf(key) < 0) return false;
           if (!first) return true;
           var low = key.toLowerCase();
           if (low === "c" || low === "l") { if (selfDriving()) selfButton(); else if (low === "c") toggleAcc(); else toggleCentring(); }
+          else if (low === "a") toggleHold();
           else if (low === "q") signal(-1);
           else if (low === "e") signal(1);
           else if (low === "h") { g.hazard = !g.hazard; g.hazardT = 0; say(g.hazard ? "Hazard lights on" : "Hazard lights off", 1.5); }
-          else if (low === "g") setFollow(set.follow >= 7 ? 1 : set.follow + 1);
+          else if (low === "g") setFollow(set.follow >= 4 ? 2 : set.follow + 1);
           else if (key === "+" || key === "=") setSpeed(10);
           else if (key === "-") setSpeed(-10);
           else shift(key.toUpperCase());
@@ -1861,8 +1913,8 @@
         },
         status: function () {
           var assist = selfDriving()
-            ? g.gear + ", Self-driving " + (g.acc ? "on, aiming for " + Math.round(g.aimV * KMH) : "off")
-            : g.gear + ", Assistance, " + (g.acc ? "ACC " + Math.round(g.setV * KMH) : "ACC off") + ", " + (g.centring ? "centring on" : "you steer");
+            ? g.gear + ", Self-driving " + (g.acc ? "on, aiming for " + shown(g.aimV) : "off")
+            : g.gear + ", Assistance, " + (g.acc ? "ACC " + shown(g.setV) : "ACC off") + ", " + (g.centring ? "centring on" : "you steer");
           return [g.done ? "You have arrived" : (g.over ? "Game over" : assist), g.over ? g.over : "Minors " + g.minors + " of " + MINOR_LIMIT + (g.wrong ? ", " + g.wrong + (g.wrong === 1 ? " wrong turn" : " wrong turns") : "")];
         }
       };
