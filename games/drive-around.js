@@ -62,7 +62,8 @@
     width: 320,
     height: 470,
     ownScene: true,                                       // it draws a whole world itself, so the page's moving backdrop rests while you drive
-    maxDpr: 2,                                            // the 3D view is drawn by the graphics chip, so it can afford to be sharp
+    maxDpr: 3,
+    sharp: true,                                          // always at the screen's full resolution, up to 4K wide                                            // the 3D view is drawn by the graphics chip, so it can afford to be sharp
     icon: {
       bg: "#3a3f4b",
       svg: '<path d="M17 43 22 7h4l5 36z" fill="#fff" opacity=".3"/><rect x="23.2" y="10" width="1.6" height="5" fill="#fff"/><rect x="23.2" y="19" width="1.6" height="6" fill="#fff"/><rect x="15.5" y="27" width="17" height="12" rx="3" fill="#fff"/><rect x="18" y="29.5" width="12" height="4" rx="1" fill="#3a3f4b"/><rect x="17" y="35.5" width="3" height="2" fill="#e2452d"/><rect x="28" y="35.5" width="3" height="2" fill="#e2452d"/>'

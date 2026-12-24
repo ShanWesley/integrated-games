@@ -13,6 +13,7 @@
       var renderer;
       try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
       catch (e) { return null; }
+      renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;   // soft shadows under everything
       renderer.setClearColor(0x000000, 0);                  // see-through: the sky and hills are painted behind it
 
       var scene = new THREE.Scene();
@@ -21,9 +22,16 @@
       camera.position.set(0, 5, 9);
       camera.rotation.set(-0.192, 0, 0);
       scene.fog = new THREE.Fog(0xdcebe4, 140, 330);        // distance haze by day, darkness at night
-      var ambient = new THREE.AmbientLight(0xffffff, 0.8), sun = new THREE.DirectionalLight(0xffffff, 0.55);
-      sun.position.set(-30, 60, 20);
-      scene.add(ambient); scene.add(sun);
+      // Light: a soft glow from the sky and the grass, and a sun that casts shadows.
+      var ambient = new THREE.HemisphereLight(0xffffff, 0x8fae86, 0.8), sun = new THREE.DirectionalLight(0xfff4e0, 0.7);
+      sun.position.set(-45, 70, 30); sun.target.position.set(0, 0, -45);
+      sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.radius = 3;
+      var sc0 = sun.shadow.camera; sc0.left = -70; sc0.right = 70; sc0.top = 85; sc0.bottom = -75; sc0.near = 10; sc0.far = 260;
+      scene.add(ambient); scene.add(sun); scene.add(sun.target);
+      // An invisible sheet just above the road that only shows the shadows falling on it.
+      var shade = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false }));
+      shade.rotation.x = -Math.PI / 2; shade.position.set(0, 0.02, -60); shade.receiveShadow = true; shade.renderOrder = 3; scene.add(shade);
+      function casts(obj) { obj.traverse(function (o) { if (o.isMesh && o.material.type !== "MeshBasicMaterial") o.castShadow = true; }); return obj; }
 
       // ---- The ground: grass, then every painted shape of road and marking, in the order given.
       // They all lie flat at height 0, so they are drawn in order without depth testing,
@@ -53,7 +61,7 @@
         var items = [], used = 0;
         return {
           take: function () {
-            if (used >= items.length) { var made = build(); made.renderOrder = 5; scene.add(made); items.push(made); }
+            if (used >= items.length) { var made = casts(build()); made.renderOrder = 5; scene.add(made); items.push(made); }
             var it = items[used++]; it.visible = true; return it;
           },
           start: function () { used = 0; },
@@ -68,20 +76,37 @@
         var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
         m.position.set(x || 0, y || 0, z || 0); return m;
       }
-      var glass = new THREE.MeshLambertMaterial({ color: 0x1d2733 }), tyre = new THREE.MeshLambertMaterial({ color: 0x11151b });
+      var glass = new THREE.MeshPhongMaterial({ color: 0x16212e, shininess: 140, specular: 0x9fb4c8 }), tyre = new THREE.MeshLambertMaterial({ color: 0x14171c });
+      var rim = new THREE.MeshPhongMaterial({ color: 0xc9ced6, shininess: 90, specular: 0xffffff });
+      // The car's shape: a side view drawn as an outline, then pushed out sideways with rounded edges.
+      function sideView(points, width, round) {
+        var s = new THREE.Shape(); points.forEach(function (p, i) { if (i) s.lineTo(p[0], p[1]); else s.moveTo(p[0], p[1]); }); s.closePath();
+        var gm = new THREE.ExtrudeGeometry(s, { depth: width - round * 2, bevelEnabled: true, bevelSize: round, bevelThickness: round, bevelSegments: 4, curveSegments: 8 });
+        gm.translate(0, 0, -(width - round * 2) / 2); gm.rotateY(Math.PI / 2);      // nose towards minus z
+        return gm;
+      }
+      var shellShape = sideView([[-2.08, 0.38], [2.08, 0.38], [2.1, 0.72], [1.85, 0.9], [0.95, 0.98], [-1.55, 1.0], [-2.08, 0.9]], 1.9, 0.13);
+      var cabinShape = sideView([[0.9, 0.98], [0.3, 1.44], [-0.95, 1.46], [-1.55, 1.0]], 1.62, 0.1);
+      var roofShape = sideView([[0.22, 1.5], [0.26, 1.55], [-0.9, 1.56], [-0.92, 1.51]], 1.36, 0.04);
+      var wheelShape = new THREE.CylinderGeometry(0.35, 0.35, 0.26, 22); wheelShape.rotateZ(Math.PI / 2);
+      var rimShape = new THREE.CylinderGeometry(0.2, 0.2, 0.28, 14); rimShape.rotateZ(Math.PI / 2);
       var steel = new THREE.MeshLambertMaterial({ color: 0x2a2f38 });
       function buildCar() {                                 // nose towards minus z, so its tail lamps face a camera behind it
         var car = new THREE.Group(), u = car.userData;
-        u.body = new THREE.MeshLambertMaterial({ color: 0xc9483b });
+        u.body = new THREE.MeshPhongMaterial({ color: 0xc9483b, shininess: 110, specular: 0x8a8a8a });   // glossy paint
         u.tail = new THREE.MeshBasicMaterial({ color: 0x8f2019, fog: false });
         u.head = new THREE.MeshBasicMaterial({ color: 0xf4f1dc, fog: false });
-        car.add(box(1.9, 0.7, 4.4, u.body, 0, 0.65, 0));
-        car.add(box(1.6, 0.55, 2.2, glass, 0, 1.25, 0.25));
-        [[-0.9, 1.35], [0.9, 1.35], [-0.9, -1.35], [0.9, -1.35]].forEach(function (w) { car.add(box(0.24, 0.6, 0.72, tyre, w[0], 0.3, w[1])); });
-        car.add(box(0.42, 0.2, 0.08, u.tail, -0.66, 0.78, 2.21)); car.add(box(0.42, 0.2, 0.08, u.tail, 0.66, 0.78, 2.21));
-        car.add(box(0.42, 0.2, 0.08, u.head, -0.66, 0.72, -2.21)); car.add(box(0.42, 0.2, 0.08, u.head, 0.66, 0.72, -2.21));
-        u.blinkL = box(0.3, 0.24, 0.1, new THREE.MeshBasicMaterial({ color: 0xffb52e, fog: false }), -0.84, 0.8, 2.22);
-        u.blinkR = box(0.3, 0.24, 0.1, u.blinkL.material, 0.84, 0.8, 2.22);
+        car.add(new THREE.Mesh(shellShape, u.body)); car.add(new THREE.Mesh(cabinShape, glass)); car.add(new THREE.Mesh(roofShape, u.body));
+        [[-0.84, 1.36], [0.84, 1.36], [-0.84, -1.36], [0.84, -1.36]].forEach(function (w) {
+          var wheel = new THREE.Mesh(wheelShape, tyre); wheel.position.set(w[0], 0.35, w[1]); car.add(wheel);
+          var hub = new THREE.Mesh(rimShape, rim); hub.position.set(w[0], 0.35, w[1]); car.add(hub);
+        });
+        car.add(box(0.5, 0.16, 0.08, u.tail, -0.62, 0.8, 2.19)); car.add(box(0.5, 0.16, 0.08, u.tail, 0.62, 0.8, 2.19));
+        car.add(box(0.46, 0.15, 0.08, u.head, -0.62, 0.74, -2.2)); car.add(box(0.46, 0.15, 0.08, u.head, 0.62, 0.74, -2.2));
+        car.add(box(0.5, 0.13, 0.05, new THREE.MeshBasicMaterial({ color: 0xf1f1ec }), 0, 0.58, 2.2));       // number plate
+        car.add(box(1.5, 0.14, 0.06, tyre, 0, 0.5, -2.19));                                                   // grille
+        u.blinkL = box(0.22, 0.16, 0.1, new THREE.MeshBasicMaterial({ color: 0xffb52e, fog: false }), -0.84, 0.8, 2.2);
+        u.blinkR = box(0.22, 0.16, 0.1, u.blinkL.material, 0.84, 0.8, 2.2);
         u.blinkL.visible = false; u.blinkR.visible = false; car.add(u.blinkL); car.add(u.blinkR);
         // A green frame, shown round the car that cruise is following.
         u.frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.5, 1.9, 5)), new THREE.LineBasicMaterial({ color: 0x3ddc84, fog: false }));
@@ -94,11 +119,14 @@
         u.tail.color.set(brake ? 0xff3b2f : (dark ? 0xc92d24 : 0x8f2019));
         u.head.color.set(dark ? 0xfff6c9 : 0xe9e6d2);
       }
-      var bark = new THREE.MeshLambertMaterial({ color: 0x70543a }), leaf = new THREE.MeshLambertMaterial({ color: 0x3f8f55 });
+      var bark = new THREE.MeshLambertMaterial({ color: 0x70543a }), leaf = new THREE.MeshLambertMaterial({ color: 0x3f8f55 }), leaf2 = new THREE.MeshLambertMaterial({ color: 0x4fa463 });
       function buildTree() {
         var tree = new THREE.Group();
-        var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.4, 6), bark); trunk.position.y = 1.2; tree.add(trunk);
-        var crown = new THREE.Mesh(new THREE.SphereGeometry(1.8, 8, 6), leaf); crown.position.y = 3.6; tree.add(crown);
+        var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.32, 2.6, 12), bark); trunk.position.y = 1.3; tree.add(trunk);
+        // A crown made of several round clumps of leaves, in two greens.
+        [[0, 3.7, 0, 1.55], [0.95, 3.3, 0.3, 1.1], [-0.9, 3.4, -0.2, 1.15], [0.2, 4.5, -0.3, 1.05], [-0.2, 3.3, 0.9, 1.0], [0.3, 3.2, -0.95, 1.0]].forEach(function (c, i) {
+          var clump = new THREE.Mesh(new THREE.SphereGeometry(c[3], 18, 14), i % 2 ? leaf2 : leaf); clump.position.set(c[0], c[1], c[2]); tree.add(clump);
+        });
         return tree;
       }
       // A traffic light head: three separate lamps, red on top, amber, green. "dir" makes arrow lamps.
@@ -204,7 +232,7 @@
       }
       var people = pool(buildPerson), oneWays = pool(buildOneWay);
       var cars = pool(buildCar), trees = pool(buildTree), poleLights = pool(buildPoleLight), gantries = pool(buildGantry), signs = pool(buildSign), arrows = pool(buildArrows);
-      var me = buildCar(); me.renderOrder = 6; scene.add(me);
+      var me = casts(buildCar()); me.renderOrder = 6; scene.add(me);
 
       // At night the headlights light a pool of road ahead: a soft glow laid on the ground.
       var glowCanvas = document.createElement("canvas"); glowCanvas.width = glowCanvas.height = 128;
@@ -238,7 +266,9 @@
           geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true; geo.setDrawRange(0, count);
           grass.material.color.set(grassCss);
           scene.fog.color.set(dark ? 0x04070c : 0xdcebe4); scene.fog.near = dark ? 16 : 140; scene.fog.far = dark ? 175 : 330;
-          ambient.intensity = dark ? 0.3 : 0.8; sun.intensity = dark ? 0.1 : 0.55;
+          ambient.intensity = dark ? 0.3 : 0.8; sun.intensity = dark ? 0.1 : 0.7;
+          sun.castShadow = !dark; shade.visible = !dark;
+          leaf2.color.set(dark ? 0x10301c : 0x4fa463);
           leaf.color.set(dark ? 0x0d2616 : 0x3f8f55); bark.color.set(dark ? 0x1a140e : 0x70543a);
           glow.visible = dark;
           [cars, trees, poleLights, gantries, signs, arrows, people, oneWays].forEach(function (p) { p.start(); });

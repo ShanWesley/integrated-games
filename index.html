@@ -410,7 +410,9 @@ h2 {
     canvas.style.width = Math.round(fit) + "px";
     var w = canvas.clientWidth || cur.game.width;
     var dpr = Math.min(cur.game.maxDpr || 2, [2, 1.25, 1][quality], window.devicePixelRatio || 1);   // sharper than this costs speed for little gain
-    dpr = Math.min(dpr, Math.max(1, 1700 / w));          // a very large game is drawn a little less sharply, to stay smooth
+    dpr = Math.min(dpr, Math.max(1, 1700 / w));
+    // A game marked "sharp" is drawn by the graphics chip, so it always uses every pixel the screen has.
+    if (cur.game.sharp) dpr = Math.min(3, window.devicePixelRatio || 1, Math.max(1, 3840 / w));          // a very large game is drawn a little less sharply, to stay smooth
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(w * cur.game.height / cur.game.width * dpr);
   }
