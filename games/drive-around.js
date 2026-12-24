@@ -58,7 +58,7 @@
     id: "drive-around",
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "The car starts in D. Go and Brake are pedals you hold. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the left lane turns left and the right lane turns right. One crash or one traffic violation ends the drive: a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Settings also has traffic, gravity, sound and a guide to the lights. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    how: "The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the left lane turns left and the right lane turns right. One crash or one traffic violation ends the drive: a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Settings also has traffic, gravity, sound and a guide to the lights. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
     height: 470,
     ownScene: true,                                       // it draws a whole world itself, so the page's moving backdrop rests while you drive
@@ -512,6 +512,7 @@
         if (gear !== "D" && g.acc) { g.acc = false; syncCentring(); chime("off"); }   // cruise needs D
         say({ P: "Park", R: "Reverse", N: "Neutral: the car just rolls", D: "Drive" }[gear] + (gear !== "D" && selfDriving() && g.started ? ". Self-driving off" : ""), 1.5);
       }
+      var CREEP = 6 / KMH, CREEP_BACK = 4 / KMH;            // creeping speeds in D and R, in metres per second
       function stepCar(dt) {
         var go = g.pedalGo || keys.up, brake = g.pedalBrake || keys.down || g.brakeTap, a, gr = grip(), was = g.s;
         g.brakeTap = false;                                   // a tap on Brake counts once, however short it was
@@ -529,6 +530,8 @@
           var slow = (brake ? brakes : roll) * dt;
           if (g.gear === "R" && go && !brake) g.v = Math.max(-MAX_REVERSE, g.v - 2 * dt);
           else if (g.gear === "D" && go && !brake) g.v = Math.min(0, g.v + 2.6 * dt);
+          // In R with both pedals up, the car creeps backwards at walking pace, like any automatic.
+          else if (g.gear === "R" && !brake && g.started && g.v <= 0) g.v = g.v > -CREEP_BACK ? Math.max(-CREEP_BACK, g.v - 1.0 * dt) : Math.min(-CREEP_BACK, g.v + slow);
           else g.v = g.v > 0 ? Math.max(0, g.v - slow) : Math.min(0, g.v + slow);
           a = brake ? -1 : 0;
         } else {
@@ -596,7 +599,13 @@
               if (g.noteT <= 0 || g.note !== "Emergency braking") say("Emergency braking", 1.2);
             }
           }
+          // Driving by hand in D with both pedals up: an automatic with an engine creeps forward at
+          // walking pace, and never rolls to a complete stop. Hold Brake to stay still.
+          var creeping = !g.acc && !go && !brake && g.started;
+          if (creeping && g.v < CREEP) a = 1.0;
+          var before = g.v;
           g.v = clamp(g.v + a * dt, 0, MAX_V);
+          if (creeping) g.v = before < CREEP ? Math.min(g.v, CREEP) : Math.max(g.v, CREEP);
         }
         // Cruise is driving but traffic light control is off, so nothing will stop the car for this
         // light. If it is red, or amber with no chance of being over the line in time, and you
