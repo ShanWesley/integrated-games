@@ -228,7 +228,8 @@
   var BULBS = []; (function () { for (var i = 0; i < 15; i++) { var x = 6 + i * 22; BULBS.push({ x: x, y: 66 + Math.sin(i * 0.9) * 2 + Math.pow((x % 110) / 55 - 1, 2) * -7 + 9, hue: ["255,196,110", "255,150,120", "255,226,160"][i % 3] }); } })();
   var FLAKES = []; (function () { var r = seeded(77); for (var i = 0; i < 70; i++) FLAKES.push({ x: r() * 340, y: r() * 380, s: 0.6 + r() * 1.6, v: 14 + r() * 26, w: r() * 6 }); })();
   var LIVE = {
-    "balcony-summer": function (c, W, H, t) {             // the shadow of leaves moving on the table
+    "balcony-summer": function (c, W, H, t, info) {       // the shadow of leaves moving on the table
+      var EDGE = info.edge;
       c.save(); c.beginPath(); c.rect(0, EDGE, W, H - EDGE); c.clip();
       for (var i = 0; i < 16; i++) {
         var sway = Math.sin(t * 0.8 + i) * 3, x = ((i * 53) % 130) - 20 + sway, y = EDGE + 10 + ((i * 31) % 120) + Math.cos(t * 0.6 + i * 2) * 2;
@@ -243,18 +244,24 @@
         c.fillStyle = "rgba(255,255,255," + (0.35 + f.s * 0.25) + ")"; c.beginPath(); c.arc(x, y, f.s, 0, Math.PI * 2); c.fill();
       });
     },
-    "bedroom-winter": function (c, W, H, t) {             // string lights along the top of the wall, each twinkling in its own time
-      c.strokeStyle = "rgba(20,16,24,0.8)"; c.lineWidth = 0.7; c.beginPath();
-      BULBS.forEach(function (b, i) { if (i) c.lineTo(b.x, b.y - 2); else c.moveTo(b.x, b.y - 2); }); c.stroke();
+    "bedroom-winter": function (c, W, H, t, info) {       // string lights on the wall, each twinkling in its own time
+      var BULBS = info.bulbs, r = info.real ? 7 : 15;
+      if (!info.real) c.strokeStyle = "rgba(20,16,24,0.8)"; c.lineWidth = 0.7; c.beginPath();
+      if (!info.real) { BULBS.forEach(function (b, i) { if (i) c.lineTo(b.x, b.y - 2); else c.moveTo(b.x, b.y - 2); }); c.stroke(); }
       BULBS.forEach(function (b, i) {
         var on = 0.6 + 0.4 * Math.sin(t * 1.6 + i * 1.9);
-        glow(c, b.x, b.y, 15, b.hue, 0.5 * on); c.fillStyle = "rgba(255,246,220," + (0.6 + 0.4 * on) + ")"; c.beginPath(); c.arc(b.x, b.y, 1.5, 0, Math.PI * 2); c.fill();
+        glow(c, b.x, b.y, r, b.hue, 0.5 * on); c.fillStyle = "rgba(255,246,220," + (0.6 + 0.4 * on) + ")"; c.beginPath(); c.arc(b.x, b.y, info.real ? 0.8 : 1.5, 0, Math.PI * 2); c.fill();
       });
     }
   };
 
-  var still = { key: "", canvas: null };
+  var still = { key: "", canvas: null, info: null };
+  function shade(hex, k) {                                // a colour made lighter or darker
+    var n = parseInt(hex.slice(1), 16), f = function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); };
+    return "rgb(" + f(n >> 16) + "," + f((n >> 8) & 255) + "," + f(n & 255) + ")";
+  }
   window.SlimeScenes = {
+    tools: { wood: wood, grad: grad, glow: glow, shade: shade },
     list: LIST,
     name: function (id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].name; return LIST[0].name; },
     next: function (id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[(i + 1) % LIST.length].id; return LIST[0].id; },
@@ -267,12 +274,27 @@
         var cv = still.canvas || (still.canvas = document.createElement("canvas"));
         cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
         var c = cv.getContext("2d"); c.setTransform(scale, 0, 0, scale, 0, 0);
-        PAINT[id](c, W, H);
+        // A real 3D room where the device can do it; the painted picture otherwise.
+        var rooms = window.SlimeRooms, shot = rooms && rooms.ready() && rooms.has(id) ? rooms.shoot(cv, id, cv.width, cv.height, W, H) : null;
+        c.setTransform(scale, 0, 0, scale, 0, 0);
+        if (shot) {
+          shot.real = true; still.info = shot;
+          try {                                            // like a camera focused on the table: what is far away goes soft
+            var soft = document.createElement("canvas"); soft.width = cv.width; soft.height = cv.height;
+            var sc = soft.getContext("2d"); sc.filter = "blur(" + (0.9 * scale).toFixed(1) + "px)"; sc.drawImage(cv, 0, 0); sc.filter = "none";
+            sc.globalCompositeOperation = "destination-in"; sc.setTransform(scale, 0, 0, scale, 0, 0);
+            sc.fillStyle = grad(sc, 0, 0, 0, shot.edge + 30, [[0, "rgba(0,0,0,1)"], [0.6, "rgba(0,0,0,0.85)"], [1, "rgba(0,0,0,0)"]]); sc.fillRect(0, 0, W, H);
+            c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(soft, 0, 0); c.setTransform(scale, 0, 0, scale, 0, 0);
+          } catch (e) {}
+          shot.glows.forEach(function (g) { glow(c, g.x, g.y, g.r, g.hue, 0.55); });     // the haze round each lamp
+          var v = c.createRadialGradient(W / 2, H * 0.55, H * 0.3, W / 2, H * 0.55, H * 0.85);
+          v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.3)"); c.fillStyle = v; c.fillRect(0, 0, W, H);
+        } else { still.info = { edge: EDGE, bulbs: BULBS, real: false }; PAINT[id](c, W, H); }
         if (dark) { c.fillStyle = "rgba(6,10,26,0.34)"; c.fillRect(0, 0, W, H); }      // dark mode: evening in every place
         still.key = key;
       }
       ctx.drawImage(still.canvas, 0, 0, W, H);
-      if (LIVE[id]) LIVE[id](ctx, W, H, quiet ? 0 : t);
+      if (LIVE[id]) LIVE[id](ctx, W, H, quiet ? 0 : t, still.info);
       return true;
     }
   };
