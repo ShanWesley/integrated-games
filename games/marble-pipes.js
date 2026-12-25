@@ -1,4 +1,4 @@
-// Game 7: Marble pipes.
+// Game 5: Marble pipes.
 // A marble drops from the funnel at the top and has to roll through the pipes into the cup.
 // Levels: the pipes are there but turned the wrong way. Tap a pipe to turn it, then drop the marble.
 // Build: an empty board. Lay your own pipes, then drop the marble to test your run.

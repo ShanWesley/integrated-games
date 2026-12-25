@@ -1,7 +1,7 @@
 # Integrated games
 
-Eight small games with no clock to beat, in one web page:
-Pressure wall, Past self, Fill the wall, Brick bounce, Slime lab, Recycle sort, Marble pipes and Drive around.
+Six small games with no clock to beat, in one web page:
+Pressure wall, Past self, Slime lab, Recycle sort, Marble pipes and Drive around.
 
 ## Playing
 

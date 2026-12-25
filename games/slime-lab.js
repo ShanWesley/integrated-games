@@ -1,4 +1,4 @@
-// Game 5: Slime lab.
+// Game 3: Slime lab.
 // Recipe mode: tap the pots until each amount matches the recipe, then stir in circles.
 // DIY mode: put in whatever you like, then stir.
 // Either way, the finished slime is soft: you can poke it and pull it, and it wobbles back.

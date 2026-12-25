@@ -1,4 +1,4 @@
-// Game 6: Recycle sort.
+// Game 4: Recycle sort.
 // One piece of rubbish at a time. Put it in the right one of ten bins. Nothing is timed,
 // and a wrong bin just gives you a tip and the item back.
 // Blue, yellow and brown are Hong Kong's paper, metal and plastic bin colours. The other

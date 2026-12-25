@@ -1,4 +1,4 @@
-// Game 8: Drive around.
+// Game 6: Drive around.
 // A calm drive seen from behind the car, on a two-way road: three lanes your way and two
 // lanes of oncoming traffic beyond a double centre line, with bends, junctions and traffic lights. The car is an automatic with a P R N D gear selector.
 //
