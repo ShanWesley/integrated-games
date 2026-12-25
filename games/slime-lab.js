@@ -12,7 +12,7 @@
     id: "slime-lab",
     name: "Slime lab",
     tagline: "Mix slime from a recipe or your own way, then poke, bounce and fold it.",
-    how: "Recipe: tap the pots at the bottom until each number at the top matches. If you add too much, tap Empty bowl. Then drag round and round in the bowl to stir. DIY: tap the DIY tab, add anything you like, tap Stir it, and stir. When the slime is ready, press it and pull it with your finger. More glue makes it bigger and more activator makes it firmer. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs. With the finished slime: B makes it bounce, and holding the up and down arrows together squeezes it.",
+    how: "Recipe: tap the pots at the bottom until each number at the top matches. If you add too much, tap Empty bowl. Then drag round and round in the bowl to stir. DIY: tap the DIY tab, add anything you like, tap Stir it, and stir. When the slime is ready, press it and pull it with your finger. More glue makes it bigger and more activator makes it firmer. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs. Tap Place to change where you are: at home, on a balcony or in a bedroom, in summer or winter. With the finished slime: B makes it bounce, and holding the up and down arrows together squeezes it.",
     width: 320,
     height: 370,
     playAfterWin: true,
@@ -33,6 +33,20 @@
       var AGAIN = { x: 95, y: 334, w: 130, h: 28 };       // "Make another" (DIY only)
       var UNFOLD = { x: 232, y: 40, w: 80, h: 24 };       // "Unfold", while the finished slime is folded
       var MAX_DROPS = 16;                                 // how much a DIY bowl holds
+      // The place you are making slime in (see slime-scenes.js). Tap the Place button to change it.
+      var SCENE_KEY = "relaxing-slime-scene-v1", PLACE = { x: 170, y: 6, w: 142, h: 24 };
+      var scenes = window.SlimeScenes || null, sceneId = "home";
+      try { var savedScene = window.Store ? window.Store.get(SCENE_KEY) : localStorage.getItem(SCENE_KEY); if (savedScene && scenes && (scenes.has(savedScene) || savedScene === "plain")) sceneId = savedScene; } catch (e) {}
+      function placed() { return !!(scenes && scenes.has(sceneId)); }
+      function nextPlace() {
+        if (!scenes) return;
+        sceneId = scenes.next(sceneId);
+        try { if (window.Store) window.Store.set(SCENE_KEY, sceneId); else localStorage.setItem(SCENE_KEY, sceneId); } catch (e) {}
+        sfx("tap");
+      }
+      function strip(ctx, x, y, w, h) {                   // a soft panel behind words, so they stay readable over a picture
+        ctx.globalAlpha = 0.8; ctx.fillStyle = api.col.card; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1;
+      }
       var ING = [
         { key: "glue",      label: "Glue",      colour: "#f1f1ea" },
         { key: "red",       label: "Red",       colour: "#e4572e" },
@@ -330,7 +344,7 @@
         if (!st) return false;
         var col = api.col, dark = window.Stage3D.dark(), dt = st.dt, done = g.phase === "done";
         var f = g.phase === "add" ? 0 : Math.min(1, g.angle / (g.turns * Math.PI * 2));
-        st.backdrop(col.card);
+        st.backdrop(placed() ? null : col.card);
         v3.inner.visible = v3.rim.visible = !done;
         v3.inner.material = st.mat(col.paper, "shiny"); v3.rim.material = st.mat(col.ink, "shiny");
         v3.pots.forEach(function (p) { p.pot.visible = p.top.visible = !done; p.pot.material = st.mat(col.muted, "shiny"); });
@@ -428,7 +442,11 @@
 
         draw: function (ctx) {
           var col = api.col, f = g.phase === "add" ? 0 : Math.min(1, g.angle / (g.turns * Math.PI * 2));
-          var in3d = draw3d(ctx);                          // the table, bowl and pots in 3D; the words and buttons go on top
+          var isDark = !!(window.Stage3D && window.Stage3D.dark());
+          var inPlace = placed() && scenes.draw(ctx, sceneId, W, 370, g.t, isDark, api.reduceMotion);    // the room or the view, and the table
+          var in3d = draw3d(ctx);                          // the bowl and pots in 3D; the words and buttons go on top
+          if (inPlace) { if (g.phase === "done") { if (surf && !surfFailed) strip(ctx, 4, 36, 172, 30); } else { strip(ctx, 4, 38, 312, 26); strip(ctx, 4, 341, 312, 24); } }
+          if (scenes) button(ctx, PLACE, "Place: " + scenes.name(sceneId));
           if (g.phase === "done" && drawSurface(ctx)) in3d = true;   // the finished slime, glossy and round, on the table
 
           // Tabs: Recipe or DIY
@@ -539,6 +557,7 @@
         },
 
         down: function (pos) {
+          if (scenes && inside(pos, PLACE)) { nextPlace(); return; }
           for (var i = 0; i < TABS.length; i++) {
             if (pos.x >= TABS[i].x && pos.x <= TABS[i].x + TAB_W && pos.y >= TAB_Y - 4 && pos.y <= TAB_Y + TAB_H + 6) {
               if (TABS[i].mode !== g.mode) reset(TABS[i].mode);

@@ -203,7 +203,14 @@ h2 {
   <section class="settings" id="settings" aria-labelledby="bgTitle">
     <h2 id="bgTitle">Background</h2>
     <div class="seg" role="group" aria-labelledby="bgTitle" id="bgSeg"></div>
-    <p class="hint">Each background has a daytime look and a night look, and follows your phone's light or dark mode.</p>
+    <p class="hint">Each background has a daytime look and a night look, and follows the theme below.</p>
+    <h2 id="themeTitle">Theme</h2>
+    <div class="seg" role="group" aria-labelledby="themeTitle" id="themeSeg">
+      <button type="button" id="theme-auto" data-theme-pick="auto">Auto</button>
+      <button type="button" id="theme-light" data-theme-pick="light">Light</button>
+      <button type="button" id="theme-dark" data-theme-pick="dark">Dark</button>
+    </div>
+    <p class="hint">Auto follows your device's light or dark setting.</p>
     <h2 id="soundTitle">Sound effects</h2>
     <div class="seg" role="group" aria-labelledby="soundTitle" id="soundSeg">
       <button type="button" id="sound-on">On</button>
@@ -257,6 +264,7 @@ h2 {
 <!-- Each game lives in its own file and adds itself to the list window.WALL_GAMES. -->
 <script src="games/pressure-wall.js"></script>
 <script src="games/past-self.js"></script>
+<script src="games/slime-scenes.js"></script>
 <script src="games/slime-3d.js"></script>
 <script src="games/slime-lab.js"></script>
 <script src="games/recycle-sort.js"></script>
@@ -338,6 +346,18 @@ h2 {
   document.getElementById("sound-on").addEventListener("click", function () { settings.sound = true; save(SETTINGS_KEY, settings); showSound(); if (window.Sfx) window.Sfx.play("ping"); });
   document.getElementById("sound-off").addEventListener("click", function () { settings.sound = false; save(SETTINGS_KEY, settings); showSound(); });
   showSound();
+  // Theme: light, dark, or auto (whatever the device is set to). The page's colours, the
+  // backdrop and every game take their light or dark look from this.
+  function showTheme() {
+    var theme = settings.theme === "light" || settings.theme === "dark" ? settings.theme : "auto";
+    if (theme === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", theme);
+    [].forEach.call(document.querySelectorAll("#themeSeg button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-pick") === theme)); });
+  }
+  [].forEach.call(document.querySelectorAll("#themeSeg button"), function (b) {
+    b.addEventListener("click", function () { settings.theme = b.getAttribute("data-theme-pick"); save(SETTINGS_KEY, settings); showTheme(); });
+  });
+  showTheme();
   var BG = window.RelaxBackground;
   function showBackground() {
     if (!BG) return;
@@ -362,7 +382,7 @@ h2 {
   if (window.Store) window.Store.onChange(function (key) {
     if (key === SETTINGS_KEY) {
       settings = load(SETTINGS_KEY, {}); if (!settings || typeof settings !== "object") settings = {};
-      showSound(); showBackground();
+      showSound(); showTheme(); showBackground();
     } else if (key === PROGRESS_KEY) {
       var fresh = load(PROGRESS_KEY, {});
       if (fresh && typeof fresh === "object") { progress = fresh; if (!cur) renderMenu(); }

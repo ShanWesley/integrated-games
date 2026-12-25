@@ -82,6 +82,7 @@
         scene.add(mesh); return mesh;
       }
       var unitBox = new THREE.BoxGeometry(1, 1, 1), unitBall = new THREE.SphereGeometry(1, 28, 20), unitGem = new THREE.OctahedronGeometry(1, 0);
+      var shadowOnly = null;
       var back = new THREE.Mesh(new THREE.PlaneGeometry(W * 4, H * 4), mat("#888888"));
       back.position.z = o.backZ === undefined ? -30 : o.backZ; back.receiveShadow = true; scene.add(back);
 
@@ -127,7 +128,9 @@
         gem: function (r, material) { var m = new THREE.Mesh(unitGem, material); m.scale.set(r, r, r); return add(m); },
         mesh: function (geometry, material, shadow) { return add(new THREE.Mesh(geometry, material), shadow); },
         group: function () { var gp = new THREE.Group(); scene.add(gp); return gp; },
-        backdrop: function (css) { back.material = mat(css); },
+        // The wall or table behind everything: a colour, or null for see-through with only the
+        // shadows showing, so a picture already painted underneath shows through.
+        backdrop: function (css) { back.material = css ? mat(css) : (shadowOnly || (shadowOnly = new THREE.ShadowMaterial({ opacity: 0.32 }))); },
         toss: toss,
         // A burst of small chunks thrown outwards from one spot.
         burst: function (x, y, z, p) {
