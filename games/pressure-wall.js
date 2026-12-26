@@ -9,7 +9,7 @@ var WALL_NEXT = null;                                    // set by the level pag
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium and hard have 60% less time on levels 1 to 5, easing to 50% less from level 9 on. In hard, each level tile shows the level's score on top and its gate check's score below, and the Official run replays both. Hard also has a gate check before each next level opens: the same wall with no power-ups, and a green zone that jumps instead of gliding. Its clock turns red for the last 3 seconds. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 40 coins at most; coins earned over that are lost. Coins: 4 for 80% to 99%, and 8 for the whole wall. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either an Official run (it counts: up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or a Warm-up (for fun: no coins, unlimited). You apply for an Official run: one application every 48 hours, which counts even if you never play, and the run opens 24 hours after you finish that level's Training. Training is the fourth choice on the mode page: it has no clock and four steps that teach accuracy and speed, and it follows the level you applied for. The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium and hard have 60% less time on levels 1 to 5, easing to 50% less from level 9 on. In hard, each level tile shows the level's score on top and its gate check's score below, and the Official run replays both. Hard also has a gate check before each next level opens: the same wall with no power-ups, and a green zone that jumps instead of gliding. Its clock turns red for the last 3 seconds. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 40 coins at most; coins earned over that are lost. Coins: 4 for 80% to 99%, and 8 for the whole wall. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either an Official run (it counts: up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or a Warm-up (for fun: no coins, unlimited). You apply for an Official run: one application every 48 hours, which counts even if you never play, and the run opens 24 hours after you finish that level's Training. Training is the first choice on the mode page: it has no clock and four steps that teach accuracy and speed, on any level you like. While an Official run you applied for is waiting, Training is that level's tutorial only. The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   playAfterWin: true,                                  // the home, again and next buttons still work after a win
   height: 296,
@@ -61,7 +61,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     //   Easy:   the full clock and the full green zone. 80% of the bricks passes.
     //   Medium: 60% less time (but never less than a near-perfect run needs). 80% passes.
     //   Hard:   the same clock as medium. 80% passes. A gate check comes before each next level.
-    var MODES = [["easy", "Easy", "Full time. 80% passes."], ["medium", "Medium", "50 to 60% less time. 80% passes."], ["hard", "Hard", "50 to 60% less time. 80% passes. A gate check before each next level."], ["train", "Training", "No clock. Four steps for accuracy and speed."]];
+    var MODES = [["train", "Training", "No clock. Four steps. Any level you like."], ["easy", "Easy", "Full time. 80% passes."], ["medium", "Medium", "50 to 60% less time. 80% passes."], ["hard", "Hard", "50 to 60% less time. 80% passes. A gate check before each next level."]];
     var EXTRA_COST = 3;
     function rec() { return shop.diff === "medium" ? shop.m : (shop.diff === "hard" ? shop.h : shop); }
     function passMark() { return PASS; }
@@ -125,6 +125,13 @@ var WALL_NEXT = null;                                    // set by the level pag
     function applied(l) { return !!shop.apply && shop.apply.diff === shop.diff && shop.apply.level === l; }
     function runWait(l) { return Math.max(0, trainedAt(l) + TRAIN_WAIT - Date.now()); }
     function hoursOf(ms) { var h = Math.ceil(ms / 3600000); return h > 1 ? h + " hours" : "1 hour"; }
+    // Once you have committed to an official run, Training is that level's tutorial only: until the run
+    // is ready, or until the 48-hour slot is over if you never trained.
+    function trainLock() {
+      if (!shop.apply || !redoUsed()) return false;
+      var at = shop.train[shop.apply.diff + ":" + shop.apply.level] || 0;
+      return !(at && at + TRAIN_WAIT <= Date.now());
+    }
     function runState(l) {                                 // what the Official run box says and does
       if (accOf(l) >= REDO_CAP) return { text: "Not open: you already have 100%.", warn: "", off: true };
       if (applied(l)) {
@@ -148,7 +155,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     // ---- The level page: every level is an uneven four-sided tile showing the accuracy you passed it with.
     var M_BACK = { x: 8, y: 6, w: 54, h: 24 }, M_PREV = { x: 66, y: 6, w: 62, h: 24 }, M_NEXT = { x: 250, y: 6, w: 62, h: 24 };
     // The levels never end. The page lists 12 at a time; once level 13 is open, buttons at the top go to the previous and next 12.
-    function pages() { return Math.floor(highest() / 12) + 1; }
+    function pages() { return Math.floor(highest() / 12) + 1 + (g && g.trainPick ? 40 : 0); }     // training can pick any level, far past the ones you have opened
     function span(pg) { return (pg * 12 + 1) + "\u2013" + (pg * 12 + 12); }
     function cellAt(k) { return { x: 12 + (k % 4) * 76, y: 44 + Math.floor(k / 4) * 82, w: 68, h: 72 }; }
     function wonky(l, c) {                                 // the tile's four corners, each pushed a little its own way
@@ -159,9 +166,9 @@ var WALL_NEXT = null;                                    // set by the level pag
       var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif";
       ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 0, 320, H);
       tile(ctx, M_BACK, "Back", "line"); if (g.page > 0) tile(ctx, M_PREV, "\u2190 " + span(g.page - 1), "line"); if (g.page < pages() - 1) tile(ctx, M_NEXT, span(g.page + 1) + " \u2192", "line");
-      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.font = "700 15" + font; ctx.fillText(MODES.filter(function (m) { return m[0] === shop.diff; })[0][1] + ": " + (pages() > 1 ? span(g.page) : "levels"), pages() > 1 ? 189 : 160, 24);
+      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.font = "700 15" + font; ctx.fillText((g.trainPick ? "Train" : MODES.filter(function (m) { return m[0] === shop.diff; })[0][1]) + ": " + (pages() > 1 ? span(g.page) : "levels"), pages() > 1 ? 189 : 160, 24);
       for (var k = 0; k < 12; k++) {
-        var l = g.page * 12 + k, c = cellAt(k), q = wonky(l, c), open = isOpen(l), done = passed(l);
+        var l = g.page * 12 + k, c = cellAt(k), q = wonky(l, c), open = g.trainPick || isOpen(l), done = !g.trainPick && passed(l);
         ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (var n = 1; n < 4; n++) ctx.lineTo(q[n][0], q[n][1]); ctx.closePath();
         ctx.fillStyle = !open ? "rgba(120,125,130,0.75)" : (done ? col.card : col.go); ctx.fill();
         ctx.strokeStyle = !open ? "rgba(255,255,255,0.35)" : (done ? col.go : "#ffffff"); ctx.lineWidth = 2; ctx.stroke();
@@ -178,7 +185,7 @@ var WALL_NEXT = null;                                    // set by the level pag
             ctx.font = "700 10" + font; ctx.fillStyle = regateDue(l) || !gs ? col.signal : col.ink; ctx.fillText(gt, c.x + c.w / 2, c.y + 61, c.w - 14);
           }
         }
-        else ctx.fillText(open ? "play" : "unlock: " + UNLOCK_COST, c.x + c.w / 2, c.y + 54);
+        else ctx.fillText(g.trainPick ? (trainedAt(l) ? "trained" : "train") : (open ? "play" : "unlock: " + UNLOCK_COST), c.x + c.w / 2, c.y + 54);
       }
       if (g.choice >= 0) drawChoice(ctx);
       if (g.buy >= 0) drawBuy(ctx);
@@ -217,13 +224,14 @@ var WALL_NEXT = null;                                    // set by the level pag
         return;
       }
       if (g.buy >= 0) { if (hit(pos, U_YES)) unlock(g.buy); else { g.buy = -1; sfx("tap"); } return; }
-      if (hit(pos, M_BACK)) { g.screen = "modes"; sfx("tap"); return; }
+      if (hit(pos, M_BACK)) { g.screen = "modes"; g.trainPick = false; sfx("tap"); return; }
       if (g.page > 0 && hit(pos, M_PREV)) { g.page--; sfx("tap"); return; }
       if (g.page < pages() - 1 && hit(pos, M_NEXT)) { g.page++; sfx("tap"); return; }
       for (var k = 0; k < 12; k++) {
         var c = cellAt(k), l = g.page * 12 + k;
         if (pos.x >= c.x && pos.x <= c.x + c.w && pos.y >= c.y && pos.y <= c.y + c.h) {
-          if (!isOpen(l) && gateDue(l - 1)) startLevel(l - 1, "gate");      // hard: the gate check stands in the way
+          if (g.trainPick) startLevel(l, "train");
+          else if (!isOpen(l) && gateDue(l - 1)) startLevel(l - 1, "gate");      // hard: the gate check stands in the way
           else if (!isOpen(l)) { g.buy = l; sfx("tap"); }
           else if (regateDue(l)) startLevel(l, "gate");                   // the second half of a counted redo
           else if (passed(l)) { g.choice = l; sfx("tap"); }
@@ -243,7 +251,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       "Keep the bar inside the green zone to break bricks. Its two yellow ends break them at half the rate. Outside it the wall slowly rebuilds, and hitting the red top rebuilds 10% of it.",
       "When the time runs out you pass if at least 80% of the bricks are broken. Breaking them all ends the level at once.",
       "You can hold 40 coins at most, so spend them as you go. Coins: 80% to 99% gives 4 and 100% gives 8.",
-      "A locked level can be opened in any order for 25 coins. Playing a passed level again: an Official run counts (the new score replaces the old, a lower score or under 80% costs 5 coins, closed once you have 100%). You apply for it: one application every 48 hours, and it counts even if you never play. It opens 24 hours after you finish that level's Training. A Warm-up is for fun (no coins, unlimited). Training is the fourth choice on the mode page: no clock, four steps for accuracy and speed.",
+      "A locked level can be opened in any order for 25 coins. Playing a passed level again: an Official run counts (the new score replaces the old, a lower score or under 80% costs 5 coins, closed once you have 100%). You apply for it: one application every 48 hours, and it counts even if you never play. It opens 24 hours after you finish that level's Training. A Warm-up is for fun (no coins, unlimited). Training is the first choice on the mode page: no clock, four steps for accuracy and speed, on any level you like. While an Official run you applied for is waiting, Training is that level's tutorial only.",
       "Break (or B) smashes 3 bricks. Freeze (or F) stops the clock for 5 seconds. Buy more, and backdrops, in the Shop on the home page."
     ];
     var TAIL = 0.6, YELLOW = "#f5b000";                  // each tail is three tenths of the zone's length (0.6 of its half)
@@ -261,7 +269,9 @@ var WALL_NEXT = null;                                    // set by the level pag
       // mode: "first" (a new level), "sum" (a redo that counts) or "form" (a redo for fun)
       mode: WALL_NEXT && WALL_NEXT.mode ? WALL_NEXT.mode : "first", choice: -1, buy: -1, page: 0
     };
+    var WALL_PICK = !!(WALL_NEXT && WALL_NEXT.pick);
     WALL_NEXT = null;
+    if (g.screen === "map" && WALL_PICK) g.trainPick = true;
     if (g.screen === "map") g.page = Math.min(pages() - 1, Math.floor(api.level / 12));
     g.blocks = g.cols * g.rows;
     // The time limit: several times what a perfect run needs on the early levels, so there
@@ -525,7 +535,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         if (!hit(pos, b)) continue;
         sfx("tap");
         if (b.what === "keep") g.pauseOpen = false;
-        else if (b.what === "back") { WALL_NEXT = { screen: "map" }; api.restart(); }
+        else if (b.what === "back") { WALL_NEXT = { screen: "map", pick: g.mode === "train" && !trainLock() }; api.restart(); }
         else if (b.what === "again") { WALL_NEXT = { mode: g.mode === "sum" ? "form" : g.mode }; api.restart(); }    // a counted redo is used once it starts: again is for fun
         else api.restart();
         return;
@@ -600,12 +610,12 @@ var WALL_NEXT = null;                                    // set by the level pag
       ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.font = "700 15" + font; ctx.fillText("Choose how hard", 175, 24);
       ctx.font = "12" + font; ctx.fillText("Each one keeps its own levels.", 160, 48);
       D_ROWS.forEach(function (b, i) {
-        var was = shop.diff, at = shop.apply ? shop.apply.level : api.level; if (b.id !== "train") { shop.diff = b.id; at = highest(); shop.diff = was; }
+        var was = shop.diff, at = trainLock() ? shop.apply.level : api.level; if (b.id !== "train") { shop.diff = b.id; at = highest(); shop.diff = was; }
         ctx.globalAlpha = 0.94; ctx.fillStyle = col.card; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.globalAlpha = 1;
         ctx.strokeStyle = shop.diff === b.id ? col.go : col.line; ctx.lineWidth = shop.diff === b.id ? 3 : 1.5; ctx.strokeRect(b.x, b.y, b.w, b.h);
         ctx.fillStyle = col.ink; ctx.textAlign = "left"; ctx.font = "700 17" + font; ctx.fillText(MODES[i][1], b.x + 12, b.y + 21);
-        ctx.textAlign = "right"; ctx.font = "700 12" + font; ctx.fillStyle = col.go; ctx.fillText((b.id === "train" && shop.apply ? "For your run: level " : "Level ") + (at + 1), b.x + b.w - 12, b.y + 20);
-        ctx.textAlign = "left"; ctx.font = "11.5" + font; ctx.fillStyle = col.ink; ctx.fillText(MODES[i][2], b.x + 12, b.y + 40, b.w - 24);
+        ctx.textAlign = "right"; ctx.font = "700 12" + font; ctx.fillStyle = col.go; ctx.fillText((b.id === "train" ? (trainLock() ? "Only your run: level " + (at + 1) : "Any level") : "Level " + (at + 1)), b.x + b.w - 12, b.y + 20);
+        ctx.textAlign = "left"; ctx.font = "11.5" + font; ctx.fillStyle = col.ink; ctx.fillText(b.id === "train" && trainLock() ? "Only the tutorial for your official run, until it opens." : MODES[i][2], b.x + 12, b.y + 40, b.w - 24);
       });
       ctx.textAlign = "left";
     }
@@ -613,10 +623,14 @@ var WALL_NEXT = null;                                    // set by the level pag
       if (hit(pos, D_BACK)) { g.screen = "home"; sfx("tap"); return; }
       for (var i = 0; i < D_ROWS.length; i++) if (hit(pos, D_ROWS[i])) {
         if (D_ROWS[i].id === "train") {                    // training follows the run you applied for; otherwise the level you are on
-          if (shop.apply && shop.apply.diff !== shop.diff) { shop.diff = shop.apply.diff; keep(); }
-          startLevel(shop.apply ? shop.apply.level : api.level, "train"); return;
+          if (trainLock()) {
+            if (shop.apply.diff !== shop.diff) { shop.diff = shop.apply.diff; keep(); }
+            startLevel(shop.apply.level, "train"); return;
+          }
+          g.trainPick = true; g.screen = "map"; g.page = Math.floor(api.level / 12); sfx("confirm"); return;      // any level, in the mode you last chose
         }
         if (shop.diff !== D_ROWS[i].id) { shop.diff = D_ROWS[i].id; keep(); }
+        g.trainPick = false;
         g.screen = "map"; g.page = Math.min(pages() - 1, Math.floor(highest() / 12)); sfx("confirm"); return;
       }
     }
