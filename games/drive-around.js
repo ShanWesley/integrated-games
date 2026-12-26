@@ -23,7 +23,7 @@
 (function () {
   var SETTINGS_KEY = "relaxing-drive-settings-v1";
   // Everything here is remembered in this browser, so the car is set up the way you left it.
-  var DEFAULTS = { density: 1, gravity: 1, follow: 3, tlc: true, autoLane: true, aeb: true, depart: "assist", centring: true, setKmh: 80, keepLimit: true, autoNav: true, override: "centring", mode: "assist", sound: true, greenChime: true, avh: false, unit: "kmh", region: "world", three: true };
+  var DEFAULTS = { density: 1, gravity: 1, follow: 3, tlc: true, autoLane: true, aeb: true, depart: "assist", centring: true, setKmh: 80, keepLimit: true, style: "standard", autoNav: true, override: "centring", mode: "assist", sound: true, greenChime: true, avh: false, unit: "kmh", region: "world", three: true };
   var DEPART = [{ key: "assist", label: "Assist" }, { key: "warn", label: "Warn" }, { key: "off", label: "Off" }];
   var DENSITY = [{ label: "Light", times: 0.5 }, { label: "Normal", times: 1 }, { label: "Heavy", times: 1.7 }];
   var GRAVITY = [{ label: "Moon", g: 0.17 }, { label: "Earth", g: 1 }, { label: "Heavy", g: 2.2 }];
@@ -48,7 +48,7 @@
       if (typeof saved.avh === "boolean") out.avh = saved.avh;
       if (saved.unit === "kmh" || saved.unit === "mph") out.unit = saved.unit;
       if (saved.region === "world" || saved.region === "na") out.region = saved.region;
-      if (typeof saved.three === "boolean") out.three = saved.three;
+      if (saved.style === "chill" || saved.style === "standard") out.style = saved.style;
       if (saved.mode === "assist" || saved.mode === "self") out.mode = saved.mode;
       else { out.autoNav = true; out.autoLane = true; }       // saved before driving modes existed: start the self-driving options switched on
       if (saved.setKmh >= 30 && saved.setKmh <= 130) out.setKmh = saved.setKmh;
@@ -188,15 +188,15 @@
       //   Self-driving: all of that, plus it follows the route, takes corners, passes slower
       //     cars and sets off on green by itself.
       function selfDriving() { return set.mode === "self"; }
-      function navOn() { return selfDriving() && set.autoNav; }
-      function passOn() { return selfDriving() && set.autoLane; }
+      function navOn() { return selfDriving(); }             // Self-driving always follows the route
+      function passOn() { return selfDriving(); }            // and always changes lane to pass by itself
       // The gap behind the car in front, in seconds. In Driving assistance it is your Gap setting.
       // Self-driving picks it from the conditions: longer when fast, when grip is low (weak gravity)
       // and at night, a little shorter in heavy traffic.
       function followSecs() {
         if (!selfDriving()) return 0.6 + 0.3 * set.follow;
         var fast = clamp((g.v * KMH - 40) / 80, 0, 1);
-        return clamp(1.3 + 0.9 * fast + 1.4 * (1 - Math.min(1, grip())) + (night() ? 0.2 : 0) - (set.density === 2 ? 0.2 : 0), 1.1, 3.2);
+        return clamp(1.3 + 0.9 * fast + 1.4 * (1 - Math.min(1, grip())) + (night() ? 0.2 : 0) - (set.density === 2 ? 0.2 : 0) + (set.style === "chill" ? 0.9 : 0), 1.1, 4.1);      // Chill leaves almost a second more
       }
       // The speed Self-driving aims for: this road's limit, or a little above the speed of the
       // traffic ahead when that is slower, so it goes with the flow instead of charging up to it.
@@ -656,7 +656,8 @@
       }
       function setFollow(to) {
         if (selfDriving()) { say("Self-driving sets the gap itself", 1.8); return; }
-        set.follow = clamp(to, 2, 4); saveSettings(); say("Gap " + set.follow, 1.5);
+        var was = set.follow; set.follow = clamp(to, 2, 4); saveSettings();
+        say(set.follow === was ? "Gap " + set.follow + (to < 2 ? " is the smallest" : " is the largest") : "Gap " + set.follow, 1.5);
       }
       // A turn begins: from "start" the road bends that way for a quarter circle, and the route is checked.
       function beginTurn(k, dir, start) {
@@ -1554,7 +1555,6 @@
           { label: "Speed unit", choices: [{ text: "km/h", on: !mph(), w: 50, pick: function () { setUnit("kmh"); } }, { text: "mph", on: mph(), w: 50, pick: function () { setUnit("mph"); } }] },
           { label: "Location (road signs)", choices: [{ text: "N. America", on: set.region === "na", w: 76, pick: function () { set.region = "na"; } }, { text: "Elsewhere", on: set.region !== "na", w: 70, pick: function () { set.region = "world"; } }] },
           { label: "Traffic", choices: DENSITY.map(function (d, i) { return { text: d.label, on: set.density === i, pick: function () { set.density = i; fillTraffic(); } }; }) },
-          { label: "3D graphics (three.js)", choices: onOff(set.three && !three.failed, function (v) { set.three = v; if (v) three.failed = false; }) },
           { label: "Sound", choices: onOff(set.sound, function (v) { set.sound = v; if (v) { startSound(); chime("on"); } else if (sound) sound.master.gain.value = 0; }) },
           // One driving mode at a time, and only changed while parked.
           { label: "Green light chime", choices: onOff(set.greenChime, function (v) { set.greenChime = v; if (v) chime("green"); }) },
@@ -1570,8 +1570,9 @@
           // It can only be switched while parked: turning it off on the move, close to a light, would be dangerous.
           { label: self ? "Traffic light control (always on)" : (parked ? "Traffic light control" : "Traffic light control (P to change)"), greyed: self || !parked, choices: onOff(self || set.tlc, function (v) { set.tlc = v; }) },
           { head: "Self-driving only" },
-          { label: "Automatic navigation", greyed: !self, choices: onOff(set.autoNav, function (v) { set.autoNav = v; }) },
-          { label: "Change lanes to pass slower traffic", greyed: !self, choices: onOff(set.autoLane, function (v) { set.autoLane = v; }) },
+          // Self-driving always follows the route and changes lane by itself. The one choice is how
+          // much room it leaves behind the car in front: Chill leaves more than Standard.
+          { label: "Driving style (following gap)", greyed: !self, choices: [{ text: "Chill", w: 56, on: set.style === "chill", pick: function () { set.style = "chill"; } }, { text: "Standard", w: 70, on: set.style !== "chill", pick: function () { set.style = "standard"; } }] },
           { head: "Safety" },
           { label: "Emergency braking", choices: onOff(set.aeb, function (v) { set.aeb = v; }) },
           // Lane departure is greyed out while lane centring is steering, because centring already keeps the lane.
@@ -1761,7 +1762,7 @@
           button(c, B.minus, "\u2212", false);
           button(c, B.set, "SET " + shown(g.setV), false);
           button(c, B.plus, "+", false);
-          button(c, B.gap, "Gap " + set.follow, false);
+          button(c, B.gap, "\u2212  Gap " + set.follow + "  +", false);
         }
         ["P", "R", "N", "D"].forEach(function (gear) { button(c, B["gear" + gear], gear, g.gear === gear); });
         var blink = g.signal && Math.floor(g.signalT / 0.35) % 2 === 0, flash = hazardOn() && Math.floor(g.t / 0.35) % 2 === 0;
@@ -2029,7 +2030,7 @@
           else if (name === "minus") setSpeed(-10);
           else if (name === "plus") setSpeed(10);
           else if (name === "set") setSpeed(0);
-          else if (name === "gap") setFollow(set.follow >= 4 ? 2 : set.follow + 1);
+          else if (name === "gap") setFollow(set.follow + (pos.x < B.gap.x + B.gap.w / 2 ? -1 : 1));     // left half is minus, right half is plus
           else if (name === "sigL") signal(-1);
           else if (name === "sigR") signal(1);
           else if (name === "hazard") { g.hazard = !g.hazard; g.hazardT = 0; say(g.hazard ? "Hazard lights on" : "Hazard lights off", 1.5); }
