@@ -199,7 +199,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     var BACKDROPS = [["plain", "Plain", 0], ["home", "Home", 15], ["balcony-summer", "Balcony, summer", 25], ["balcony-winter", "Balcony, winter", 25], ["bedroom-summer", "Bedroom, summer", 35], ["bedroom-winter", "Bedroom, winter", 35]];
     // While playing: time, the two power-ups and the i button. On the home page: coins on the
     // left, the i button and the Shop on the right, and a big play button in the middle.
-    var B_TIME = { x: 6, y: 5, w: 48, h: 26 }, B_BREAK = { x: 60, y: 5, w: 108, h: 26 }, B_FREEZE = { x: 174, y: 5, w: 108, h: 26 }, B_INFO = { x: 288, y: 5, w: 26, h: 26 };
+    var B_BACK = { x: 6, y: 5, w: 26, h: 26 }, B_TIME = { x: 36, y: 5, w: 44, h: 26 }, B_BREAK = { x: 84, y: 5, w: 98, h: 26 }, B_FREEZE = { x: 186, y: 5, w: 98, h: 26 }, B_INFO = { x: 288, y: 5, w: 26, h: 26 };
     var B_COINS = { x: 6, y: 5, w: 70, h: 26 }, B_INFO_HOME = { x: 218, y: 5, w: 26, h: 26 }, B_SHOP = { x: 250, y: 5, w: 64, h: 26 }, PLAY = { x: 160, y: 158, r: 38 };
     var RULES = [
       "Press and hold to raise the bar on the right. Let go to lower it. Holding Space works too.",
@@ -220,11 +220,12 @@ var WALL_NEXT = null;                                    // set by the level pag
       holding: false, started: false, inZone: false,
       slips: 0, cleared: false, note: "", noteT: 0, order: [],
       limit: 0, left: 0, frozen: 0, over: false, earned: 0, shopOpen: false, infoOpen: false, infoY: 0, infoMax: 0, drag: null,
-      screen: WALL_NEXT ? "play" : "home",
+      screen: WALL_NEXT ? (WALL_NEXT.screen || "play") : "home",
       // mode: "first" (a new level), "sum" (a redo that counts) or "form" (a redo for fun)
-      mode: WALL_NEXT ? WALL_NEXT.mode : "first", choice: -1, buy: -1, page: 0
+      mode: WALL_NEXT && WALL_NEXT.mode ? WALL_NEXT.mode : "first", choice: -1, buy: -1, page: 0
     };
     WALL_NEXT = null;
+    if (g.screen === "map") g.page = Math.min(pages() - 1, Math.floor(api.level / 12));
     g.blocks = g.cols * g.rows;
     // The time limit: several times what a perfect run needs on the early levels, so there
     // is room to think twice, and tighter as the levels go up.
@@ -342,11 +343,13 @@ var WALL_NEXT = null;                                    // set by the level pag
       if (g.screen === "modes") { drawModes(ctx); return; }
       if (g.screen === "map") { drawMap(ctx); if (g.noteT > 0) api.plate(ctx, g.note, 160, 280, "signal"); return; }
       var secs = Math.ceil(g.left), low = secs <= (hard() ? 3 : 10) && !g.cleared;      // the clock turns red near the end: the last 3 seconds in hard
+      if (!g.cleared && !g.over) tile(ctx, B_BACK, "\u25c0", "line", true);
       tile(ctx, B_TIME, g.frozen > 0 ? "\u2744 " + secs : secs + "s", g.frozen > 0 ? "brick" : (low ? "signal" : "line"), true);
       tile(ctx, B_BREAK, "Break \u00d7" + shop.breaks, shop.breaks ? "go" : "line");
       tile(ctx, B_FREEZE, "Freeze \u00d7" + shop.freezes, shop.freezes ? "go" : "line");
       infoButton(ctx, B_INFO);
       if (g.infoOpen) drawInfo(ctx);
+      if (g.pauseOpen) drawPause(ctx);
     }
     // ---- The home page: coins, the Shop, the rules and a play button.
     function home(ctx) {
@@ -468,6 +471,26 @@ var WALL_NEXT = null;                                    // set by the level pag
         return;
       }
     }
+    // ---- The back button at the top left. It pauses the round and offers: keep playing, back one step
+    // (the level page), start this level again, or quit to the home page.
+    var PAUSE = [["keep", "Keep playing"], ["back", "Back to levels"], ["again", "Restart level"], ["quit", "Quit to home"]].map(function (row, i) { return { what: row[0], text: row[1], x: 70, y: 84 + i * 40, w: 180, h: 32 }; });
+    function drawPause(ctx) {
+      ctx.globalAlpha = 0.6; ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, 320, 296); ctx.globalAlpha = 1;
+      api.plate(ctx, "Paused", 160, 56, "ink");
+      PAUSE.forEach(function (b) { tile(ctx, b, b.text, b.what === "keep" ? "go" : "line", b.what === "keep"); });
+    }
+    function pauseTap(pos) {
+      for (var i = 0; i < PAUSE.length; i++) {
+        var b = PAUSE[i];
+        if (!hit(pos, b)) continue;
+        sfx("tap");
+        if (b.what === "keep") g.pauseOpen = false;
+        else if (b.what === "back") { WALL_NEXT = { screen: "map" }; api.restart(); }
+        else if (b.what === "again") { WALL_NEXT = { mode: g.mode === "sum" ? "form" : g.mode }; api.restart(); }    // a counted redo is used once it starts: again is for fun
+        else api.restart();
+        return;
+      }
+    }
     function endButtons(ctx) {
       END.forEach(function (b) {
         var dim = b.what === "next" && !nextOpen();
@@ -543,7 +566,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       step: function (dt) {
         if (g.shopNoteT > 0) g.shopNoteT -= dt;
         if ((g.screen === "map" || g.cleared || g.over) && g.noteT > 0) g.noteT -= dt;
-        if (g.cleared || g.over || g.offer || g.shopOpen || g.infoOpen || g.screen !== "play") return;     // the home page, the Shop and the rules pause the game
+        if (g.cleared || g.over || g.offer || g.shopOpen || g.infoOpen || g.pauseOpen || g.screen !== "play") return;     // the home page, the Shop and the rules pause the game
         if (g.started) {                                   // the clock, unless it is frozen
           if (g.frozen > 0) g.frozen -= dt; else g.left -= dt;
           if (g.left <= 0) {                               // time is up: 80% or more of the bricks broken passes the level
@@ -641,6 +664,8 @@ var WALL_NEXT = null;                                    // set by the level pag
         if (g.screen === "map") { mapTap(pos); return; }
         if (g.offer) { offerTap(pos); return; }
         if (g.cleared || g.over) { endTap(pos); return; }    // the round is over: only the three round buttons do anything
+        if (g.pauseOpen) { pauseTap(pos); return; }
+        if (hit(pos, B_BACK)) { g.pauseOpen = true; letGo(); sfx("tap"); return; }
         if (hit(pos, B_INFO)) { g.infoOpen = true; g.infoY = 0; g.holding = false; sfx("tap"); return; }
         if (hit(pos, B_BREAK)) { useBreak(); return; }
         if (hit(pos, B_FREEZE)) { useFreeze(); return; }

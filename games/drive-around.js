@@ -168,7 +168,7 @@
         over: "", overAt: 0,                                // why the drive ended (empty while it is still going)
         note: "", noteT: 0, done: false, started: false, t: 0,
         // The menus before the drive: home, mode (Career or Free ride), levels, cond (conditions), then drive.
-        screen: DRIVE_NEXT ? "drive" : "home", free: !!(DRIVE_NEXT && DRIVE_NEXT.free), pick: api.level, lvPage: Math.floor(api.level / 12), buyAsk: "", mNote: "", mNoteT: 0,
+        screen: DRIVE_NEXT ? (DRIVE_NEXT.screen || "drive") : "home", free: !!(DRIVE_NEXT && DRIVE_NEXT.free), pick: api.level, lvPage: Math.floor(api.level / 12), buyAsk: "", mNote: "", mNoteT: 0,
         traction: 1, slipping: false, tcActive: false, minorKinds: {}, resFail: false, resAlarm: 0,
         usedAcc: false, usedCentring: false, usedSelf: false, pay: null,     // which driver aids were used (they cut the coins), and what the level paid
         street: { from: -1e9, one: false, before: false }     // the street you are on: one-way or two-way, and where it began
@@ -191,6 +191,39 @@
           else { DRIVE_NEXT = { free: false }; api.goto(api.level + 1); }
           return;
         }
+      }
+      // ---- The back button on the road picture. It pauses the drive and offers: keep driving, back one
+      // step (the conditions page), start this drive again, or quit to the home page.
+      var BACK_BTN = { x: 296, y: 268, r: 15 };                 // bottom right of the road picture
+      var PAUSE = [["keep", "Keep driving"], ["back", "Back one step"], ["again", "Restart"], ["quit", "Quit to home"]].map(function (row, i) { return { what: row[0], text: row[1], x: 70, y: 84 + i * 38, w: 180, h: 32 }; });
+      function backTap(pos) {                                // true when the tap was for the back button or its list
+        if (g.pause) {
+          for (var i = 0; i < PAUSE.length; i++) {
+            var b = PAUSE[i];
+            if (pos.x < b.x || pos.x > b.x + b.w || pos.y < b.y || pos.y > b.y + b.h) continue;
+            if (b.what === "keep") g.pause = false;
+            else if (b.what === "back") { DRIVE_NEXT = { free: g.free, screen: "cond" }; api.restart(); }
+            else if (b.what === "again") { DRIVE_NEXT = { free: g.free }; api.restart(); }
+            else { DRIVE_NEXT = null; api.restart(); }
+            return true;
+          }
+          return true;
+        }
+        if (!(Math.pow(pos.x - BACK_BTN.x, 2) + Math.pow(pos.y - BACK_BTN.y, 2) <= 22 * 22)) return false;
+        release(); g.pause = true; return true;
+      }
+      function backDraw(ctx) {
+        var col = api.col;
+        if (!g.pause) {
+          ctx.globalAlpha = 0.92; ctx.fillStyle = col.card; ctx.beginPath(); ctx.arc(BACK_BTN.x, BACK_BTN.y, BACK_BTN.r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+          ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = col.ink; ctx.beginPath(); ctx.moveTo(BACK_BTN.x - 7, BACK_BTN.y); ctx.lineTo(BACK_BTN.x + 4, BACK_BTN.y - 7); ctx.lineTo(BACK_BTN.x + 4, BACK_BTN.y + 7); ctx.closePath(); ctx.fill();
+          return;
+        }
+        ctx.globalAlpha = 0.6; ctx.fillStyle = "#000000"; ctx.fillRect(-MID.x, 0, VW, VIEW_H); ctx.globalAlpha = 1;
+        api.plate(ctx, "Paused", DW / 2, 58, "ink");
+        PAUSE.forEach(function (b) { mBox(ctx, b, b.text, b.what === "keep" ? "go" : "line", b.what === "keep"); });
+        ctx.textBaseline = "alphabetic";
       }
       function endButtons(ctx) {
         END.forEach(function (b) {
@@ -2307,7 +2340,7 @@
           if (g.noteT > 0) g.noteT -= dt;
           if (g.mNoteT > 0) g.mNoteT -= dt;
           if (g.screen !== "drive") return;                  // the menus come before the drive
-          if (g.done || g.menu || g.over) return;            // the drive waits while Settings is open, and stops for good when it is over
+          if (g.done || g.menu || g.over || g.pause) return;   // the drive waits while Settings is open, and stops for good when it is over
           g.t += dt;
           stepPeople(dt);
           stepTraffic(dt);
@@ -2424,6 +2457,7 @@
             endButtons(ctx);
             if (g.noteT > 0 && /locked/.test(g.note)) api.plate(ctx, g.note, DW / 2, 244, "signal");
           }
+          if (!g.over && !g.done && !g.menu && g.screen === "drive") backDraw(ctx);
           ctx.restore();
           if (g.menu) { ctx.save(); ctx.translate(PANEL_X, 0); ctx.scale(PANEL_K, PANEL_K); drawPanel(ctx); ctx.restore(); }
           if (g.screen !== "drive") drawMenus(ctx);
@@ -2435,7 +2469,8 @@
           if (g.screen !== "drive") { menuTap({ x: pos.x - MX, y: pos.y - MY }); return; }
           if (g.menu) { tapPanel({ x: (pos.x - PANEL_X) / PANEL_K, y: pos.y / PANEL_K }); return; }
           pos = { x: pos.x - DASH.x, y: pos.y - DASH.y };    // measured from the corner of the dashboard
-          if (g.over || g.done) { endTap({ x: raw.x - MID.x, y: raw.y - MID.y }); return; }   // the drive is over: only the round buttons do anything
+          if (g.over || g.done) { endTap({ x: raw.x - MID.x, y: raw.y - MID.y }); return; }
+          if (backTap({ x: raw.x - MID.x, y: raw.y - MID.y })) return;   // the drive is over: only the round buttons do anything
           var id = e && e.pointerId !== undefined ? e.pointerId : 0, name = hit(pos);
           if (name === "acc") toggleAcc();
           else if (name === "centring") { if (selfDriving()) selfButton(); else toggleCentring(); }
@@ -2486,6 +2521,7 @@
           }
           if (g.over) { if (first && (key === "Enter" || key === " ") && Date.now() - g.overAt > 700) again(); return key === "Enter" || key === " "; }
           if (g.menu) { if (first && (key === "Escape" || key === "Enter")) g.menu = false; return key === "Escape" || key === "Enter"; }
+          if (key === "Escape" && g.screen === "drive" && !g.over && !g.done) { if (first) { release(); g.pause = !g.pause; } return true; }
           if (key === "ArrowLeft" || key === "ArrowRight") {
             var side = key === "ArrowLeft" ? "left" : "right";
             keys[side] = isDown;
