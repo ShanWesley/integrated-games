@@ -597,7 +597,7 @@
             if (light.state === "green") c.stopFor = -1;
             else if (light.state === "red" || c.stopFor === light.k || toLine > c.v * AMBER * 0.8) { c.stopFor = light.k; if (toLine < room) { room = toLine; frontV = 0; } }
           }
-          var folk = crossingAhead(c.s - 2.3, "theirs");
+          var folk = crossingAhead(c.s - 2.3, "theirs", OPP_LANES[c.lane]);
           if (folk !== null && folk < room) { room = Math.max(0, folk); frontV = 0; }
           var closing = Math.max(0, c.v * c.v - frontV * frontV);
           if (room < 5 + c.v * 0.9 + closing / 8) c.v -= clamp(closing / (2 * Math.max(1, room - 3)) + (c.v > frontV ? 1 : 0), 0.5, 9) * dt;
@@ -625,7 +625,7 @@
           var stopFor = light.state === "red" || (light.state === "amber" && (c.stopFor === light.k || toLine > c.v * AMBER * 0.8));
           if (stopFor) c.stopFor = light.k;
           if (stopFor && toLine < room) { room = toLine; frontV = 0; }
-          var folk = crossingAhead(c.s + 2.3, "ours");       // someone on a zebra crossing ahead: stop for them
+          var folk = crossingAhead(c.s + 2.3, "early", c.x);       // someone on a zebra crossing ahead: stop for them
           if (folk !== null && folk < room) { room = Math.max(0, folk); frontV = 0; }
           var closing = Math.max(0, c.v * c.v - frontV * frontV);
           if (room < 5 + c.v * 0.9 + closing / 8) {
@@ -681,7 +681,7 @@
             var count = 1 + rand(2), side = Math.random() < 0.5 ? -1 : 1;
             for (var i = 0; i < count; i++) {
               var from = (i ? -side : side) < 0 ? roadHalfAt(z.s) + 2.5 + i : leftEdgeAt(z.s) - 2.5 - i;
-              st.people.push({ x: from, dir: from > 0 ? -1 : 1, v: 1.6 + Math.random() * 0.5, colour: PED_COLOURS[rand(PED_COLOURS.length)], off: (Math.random() - 0.5) * 1.6 });
+              st.people.push({ x: from, dir: from > 0 ? -1 : 1, v: Math.max(1.6, (roadHalfAt(z.s) - leftEdgeAt(z.s)) / 8) + Math.random() * 0.5, colour: PED_COLOURS[rand(PED_COLOURS.length)], off: (Math.random() - 0.5) * 1.6 });
             }
           }
           for (var q = st.people.length - 1; q >= 0; q--) {
@@ -698,6 +698,7 @@
         // "early" is what cruise watches: anyone on the crossing who has still to cross your side, however far off.
         // Once they have walked past the car's own path it is clear to go, even while they are still on the road.
         if (side === "early") return who.dir > 0 ? (who.x < x + 1.7 && who.x > x - 9) : (who.x > x - 1.7 && who.x < x + 9);
+        if (side === "theirs" && x !== undefined) return who.dir > 0 ? (who.x < x + 1.7 && who.x > x - 9) : (who.x > x - 1.7 && who.x < x + 9);
         return who.x < CENTRE + 1 + (who.dir < 0 ? 2.5 : 0) && who.x > -21 - (who.dir > 0 ? 2 : 0);
       }
       // How far from a car's front to where it must stop for the nearest occupied crossing ahead
