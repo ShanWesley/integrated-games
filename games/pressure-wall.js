@@ -67,7 +67,14 @@ var WALL_NEXT = null;                                    // set by the level pag
     function redoWait() { return Math.max(0, shop.redoAt + REDO_WAIT - Date.now()); }
     function redoUsed() { return redoWait() > 0; }
     function waitWords() { var h = Math.ceil(redoWait() / 3600000); return h > 1 ? h + " hours" : "1 hour"; }
-    function accOf(l) { return shop.acc[l] !== undefined ? shop.acc[l] : PASS; }      // a level passed before scores were kept counts as the pass mark
+    function limitOf(l) { return Math.round(Math.min(8, 4 + l) * Math.min(7, 3 + l) / 3.4 * Math.max(2.6, 5 - 0.3 * l) + 12); }
+    // A level passed before scores were kept: if its best time beat the clock, the whole wall
+    // must have been broken, so it is 100%; otherwise all that is known is the pass mark.
+    function accOf(l) {
+      if (shop.acc[l] !== undefined) return shop.acc[l];
+      var t = api.best ? api.best(l) : undefined;
+      return typeof t === "number" && t < limitOf(l) - 1 ? 100 : PASS;
+    }
     function passed(l) { return shop.acc[l] !== undefined || l < api.top; }
     function startLevel(l, mode) {
       if (mode === "sum") { shop.redoAt = Date.now(); keep(); }     // the counted redo is used when it starts
@@ -170,7 +177,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     g.blocks = g.cols * g.rows;
     // The time limit: several times what a perfect run needs on the early levels, so there
     // is room to think twice, and tighter as the levels go up.
-    g.limit = Math.round(g.blocks / DAMAGE * Math.max(2.6, 5 - 0.3 * api.level) + 12);
+    g.limit = limitOf(api.level);
     g.left = g.limit;
     // Every brick has its own bright colour, picked so that neighbours rarely match.
     var PALETTE = ["#e8463a", "#f08a24", "#f2c230", "#3fae5a", "#2f8fe0", "#7a5ae0", "#e05aa8", "#22b8b0"], tint = [];

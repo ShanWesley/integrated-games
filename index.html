@@ -464,6 +464,7 @@ h2 {
     var api = {
       level: level,                                     // 0 for level 1, with no top level
       top: p.top,                                       // the highest level unlocked so far
+      best: function (l) { return p.best[l]; },         // the fastest time on a level, if it has been passed
       goto: function (l) { startRound(game, l); },      // a game with its own level page calls this to play a level
       col: col,
       reduceMotion: reduceMotion,
