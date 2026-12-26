@@ -55,6 +55,7 @@
       var DIST = H * 1.5;                                  // nearer means stronger perspective
       var camera = new THREE.PerspectiveCamera(2 * Math.atan(H / 2 / DIST) * 180 / Math.PI, W / H, 10, DIST * 4);
       camera.position.set(0, 0, DIST);
+      var topFov = camera.fov, camHome = new THREE.Vector3(0, 0, DIST), camLook = null, viewKey = "";
       var ambient = new THREE.AmbientLight(0xffffff, 0.6), sun = new THREE.DirectionalLight(0xffffff, 0.85);
       sun.position.set(-W * 0.45, H * 0.75, 420);
       sun.castShadow = true;
@@ -132,6 +133,28 @@
         // shadows showing, so a picture already painted underneath shows through.
         backdrop: function (css) { back.material = css ? mat(css) : (shadowOnly || (shadowOnly = new THREE.ShadowMaterial({ opacity: 0.32 }))); },
         toss: toss,
+        // Where you look from. null: straight down from above. Otherwise { pos: [x, y, z],
+        // look: [x, y, z], fov }, measured from the middle of the game with z as height.
+        view: function (v) {
+          var key = v ? v.pos.join() + "|" + v.look.join() + "|" + v.fov : "";
+          if (key === viewKey) return;
+          viewKey = key;
+          if (v) { camHome.set(v.pos[0], v.pos[1], v.pos[2]); camLook = new THREE.Vector3(v.look[0], v.look[1], v.look[2]); camera.up.set(0, 0, 1); camera.fov = v.fov; }
+          else { camHome.set(0, 0, DIST); camLook = null; camera.up.set(0, 1, 0); camera.rotation.set(0, 0, 0); camera.fov = topFov; }
+          camera.position.copy(camHome); if (camLook) camera.lookAt(camLook);
+          camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+        },
+        // The spot on the table (height 0) under a point of the screen, in game units.
+        toTable: function (p) {
+          var v = new THREE.Vector3(p.x / W * 2 - 1, 1 - p.y / H * 2, 0.5).unproject(camera), from = camera.position;
+          var dz = v.z - from.z, t = dz ? -from.z / dz : 0;
+          return { x: from.x + (v.x - from.x) * t + W / 2, y: H / 2 - (from.y + (v.y - from.y) * t) };
+        },
+        // Where a point of the game (z: its height) shows on the screen.
+        toScreen: function (x, y, z) {
+          var v = new THREE.Vector3(x - W / 2, H / 2 - y, z || 0).project(camera);
+          return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H };
+        },
         // A burst of small chunks thrown outwards from one spot.
         burst: function (x, y, z, p) {
           for (var i = 0; i < (p.n || 6); i++) {
@@ -153,8 +176,10 @@
             stepLoose(dt);
             ambient.intensity = dark ? 0.42 : 0.6; sun.intensity = dark ? 0.7 : 0.85;
             shake = still ? 0 : Math.max(0, shake - 14 * dt);
-            camera.position.x = shake ? (Math.random() - 0.5) * shake : 0;
-            camera.position.y = shake ? (Math.random() - 0.5) * shake : 0;
+            camera.position.copy(camHome);
+            if (shake) { camera.position.x += (Math.random() - 0.5) * shake; camera.position[camLook ? "z" : "y"] += (Math.random() - 0.5) * shake; }
+            if (camLook) camera.lookAt(camLook);
+            camera.updateMatrixWorld();
             gl.render(scene, camera);
             ctx.drawImage(gl.domElement, 0, 0, W, H);
             return true;

@@ -1,18 +1,13 @@
 // Game 3: Slime lab.
-// Recipe mode: tap the pots until each amount matches the recipe, then stir in circles.
-// DIY mode: put in whatever you like, then stir.
-// Either way, the finished slime is soft: you can poke it and pull it, and it wobbles back.
+// Each level asks for a colour and shows its recipe as a ratio of paints, such as 2 red to 1 blue.
+// You mix freely: any amounts in that ratio, with some glue and activator, make the level's slime.
+// Whatever you make, the finished slime is soft: poke it, fold it, squeeze it and bounce it.
 (function () {
-  var MODE_KEY = "relaxing-slime-mode-v1";              // the tab you last used is remembered in this browser
-  var savedMode = "recipe";
-  try { if ((window.Store ? window.Store.get(MODE_KEY) : localStorage.getItem(MODE_KEY)) === "diy") savedMode = "diy"; } catch (e) {}
-  if (window.Store) window.Store.onChange(function (key) { if (key === MODE_KEY) savedMode = window.Store.get(MODE_KEY) === "diy" ? "diy" : "recipe"; });
-
   (window.WALL_GAMES = window.WALL_GAMES || []).push({
     id: "slime-lab",
     name: "Slime lab",
-    tagline: "Mix slime from a recipe or your own way, then poke, bounce and fold it.",
-    how: "Recipe: tap the pots at the bottom until each number at the top matches. If you add too much, tap Empty bowl. Then drag round and round in the bowl to stir. DIY: tap the DIY tab, add anything you like, tap Stir it, and stir. When the slime is ready, press it and pull it with your finger. More glue makes it bigger and more activator makes it firmer. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs. Tap Place to change where you are: at home, on a balcony or in a bedroom, in summer or winter. With the finished slime: B makes it bounce, and holding the up and down arrows together squeezes it.",
+    tagline: "Mix paints in the right ratio to make each level's colour, then poke, bounce, squeeze and fold the slime.",
+    how: "The recipe at the top shows the level's colour and the ratio of paints that makes it, such as 2 red to 1 blue. Tap the pots to add paint in that ratio (4 red and 2 blue works as well), add at least one glue and one activator, and anything else you like. Tap Stir it and drag round and round in the bowl. Your mix shows the ratio you have so far. If it matches, the level is done; if not, play with the slime anyway and tap Make another. Finished slime: poke it, drag an edge to fold it, press B to throw it up, and hold the up and down arrows together to squeeze it. The gear opens Settings, where you choose the place. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
     width: 320,
     height: 370,
     playAfterWin: true,
@@ -24,26 +19,28 @@
 
     create: function (api) {
       var W = 320;
-      var TABS = [{ mode: "recipe", label: "Recipe", x: 8 }, { mode: "diy", label: "DIY", x: 88 }];
-      var TAB_Y = 6, TAB_W = 76, TAB_H = 24;
+      var GEAR = { x: 286, y: 4, w: 28, h: 28 };          // opens Settings
       var CX = 160, CY = 182, BOWL = 84;                  // the bowl
-      var TILE_Y = 294, TILE_W = 48, TILE_H = 68, TILE_GAP = 4, TILE_X = 6;   // the pots
-      var EMPTY = { x: 224, y: 72, w: 88, h: 24 };        // "Empty bowl"
-      var STIR = { x: 8, y: 72, w: 88, h: 24 };           // "Stir it" (DIY only)
+      var TILE_Y = 282, TILE_W = 40, TILE_H = 68, TILE_GAP = 2, TILE_X = 35;   // the pots
+      var EMPTY = { x: 224, y: 62, w: 88, h: 24 };        // "Empty bowl"
+      var STIR = { x: 8, y: 62, w: 88, h: 24 };           // "Stir it" (DIY only)
       var AGAIN = { x: 95, y: 334, w: 130, h: 28 };       // "Make another" (DIY only)
-      var UNFOLD = { x: 232, y: 40, w: 80, h: 24 };       // "Unfold", while the finished slime is folded
+      var UNFOLD = { x: 232, y: 62, w: 80, h: 24 };       // "Unfold", while the finished slime is folded
       var MAX_DROPS = 16;                                 // how much a DIY bowl holds
       // The place you are making slime in (see slime-scenes.js). Tap the Place button to change it.
-      var SCENE_KEY = "relaxing-slime-scene-v1", PLACE = { x: 170, y: 6, w: 142, h: 24 };
+      var SCENE_KEY = "relaxing-slime-scene-v1";
       var scenes = window.SlimeScenes || null, sceneId = "home";
       try { var savedScene = window.Store ? window.Store.get(SCENE_KEY) : localStorage.getItem(SCENE_KEY); if (savedScene && scenes && (scenes.has(savedScene) || savedScene === "plain")) sceneId = savedScene; } catch (e) {}
       function placed() { return !!(scenes && scenes.has(sceneId)); }
-      function nextPlace() {
-        if (!scenes) return;
-        sceneId = scenes.next(sceneId);
+      function choosePlace(id) {
+        sceneId = id;
         try { if (window.Store) window.Store.set(SCENE_KEY, sceneId); else localStorage.setItem(SCENE_KEY, sceneId); } catch (e) {}
         sfx("tap");
       }
+      // From your seat at the table (in the 3D rooms): where the eye is and what it looks at,
+      // measured in game units from the middle of the game, with z as height above the table.
+      // It is the same eye the room was photographed from, so everything lines up.
+      var SEAT = { pos: [0, -202, 240], look: [0, 22, 0], fov: 70 }, seated = null;
       function strip(ctx, x, y, w, h) {                   // a soft panel behind words, so they stay readable over a picture
         ctx.globalAlpha = 0.8; ctx.fillStyle = api.col.card; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1;
       }
@@ -55,80 +52,82 @@
         { key: "glitter",   label: "Glitter",   colour: "#c9a0ff" },
         { key: "activator", label: "Activator", colour: "#9fd8e8" }
       ];
-      // The recipe grows with the level, with no top level: more of everything, a second
-      // colour from level 3, glitter from level 4, and one more turn of stirring each level.
+      // Every level has a colour to make. Its recipe is a ratio of paints, which gets harder
+      // as the levels go up, with no top level.
       var n = api.level;                                  // 0 for level 1
-      var paints = ["red", "yellow", "blue"];
-      var c1 = paints.splice(api.rand(3), 1)[0], c2 = paints[api.rand(2)];
-      var R = {
-        glue: 1 + Math.floor((n + 1) / 2),
-        a: 1 + Math.floor(n / 3),
-        b: n >= 2 ? 1 + Math.floor((n - 2) / 4) : 0,
-        glitter: n >= 3 ? 1 + Math.floor((n - 3) / 3) : 0,
-        activator: 1 + Math.floor(n / 3),
-        turns: 3 + n
-      };
-      var recipe = { glue: R.glue, red: 0, yellow: 0, blue: 0, glitter: R.glitter, activator: R.activator };
-      recipe[c1] = R.a; recipe[c2] = R.b;
+      var PAINTS = ["red", "yellow", "blue"];
+      var PATTERNS = [[1], [1, 1], [2, 1], [3, 1], [1, 1, 1], [3, 2], [2, 1, 1], [4, 1], [2, 2, 1], [5, 2], [3, 2, 1], [4, 3], [3, 1, 1], [5, 1], [3, 3, 1], [5, 3]];
+      function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+      function pattern() {
+        if (n < PATTERNS.length) return PATTERNS[n];
+        for (var tries = 0; tries < 40; tries++) {        // past the list: any ratio that cannot be made simpler
+          var most = 4 + Math.min(3, Math.floor(n / 12)), pat = [1 + api.rand(most), 1 + api.rand(most)];
+          if (api.rand(2)) pat.push(1 + api.rand(3));
+          var d = pat.reduce(gcd), sum = pat.reduce(function (a, b) { return a + b; });
+          if (d === 1 && sum <= 11 && sum >= 4) return pat;
+        }
+        return [3, 2];
+      }
+      var order = PAINTS.slice(), target = { red: 0, yellow: 0, blue: 0 };
+      for (var sh = order.length - 1; sh > 0; sh--) { var pick = api.rand(sh + 1), keep = order[sh]; order[sh] = order[pick]; order[pick] = keep; }
+      pattern().forEach(function (amount, k) { target[order[k]] = amount; });
+      // A ratio in its simplest form, as [{ key, n }]: 4 red and 2 blue is 2 to 1.
+      function ratioOf(o) {
+        var d = 0; PAINTS.forEach(function (k) { if (o[k]) d = gcd(d, o[k]); });
+        return PAINTS.filter(function (k) { return o[k] > 0; }).map(function (k) { return { key: k, n: o[k] / d }; });
+      }
+      function words(r) { return r.map(function (q) { return q.n + " " + q.key; }).join(" : "); }
+      function matches() { return words(ratioOf(g.have)) === words(ratioOf(target)) && g.have.glue >= 1 && g.have.activator >= 1; }
 
       var g = {
-        mode: savedMode,           // "recipe" or "diy"
-        need: recipe, have: {},
+        mode: "diy",               // you always mix freely
+        need: target, have: {}, won: false, matched: false, menu: false,
         drops: [],                 // what is in the bowl, in the order it went in
         phase: "add",              // "add", then "stir", then "done"
-        turns: R.turns, angle: 0,  // angle: how far you have stirred, in radians
+        turns: 3, angle: 0,  // angle: how far you have stirred, in radians
         spin: 0, lastA: null, stirring: false, keyStir: false,
         started: false, t: 0, note: "", noteT: 0,
         blob: null                 // the finished slime
       };
-      function reset(mode) {
-        g.mode = mode; savedMode = mode;
-        try { if (window.Store) window.Store.set(MODE_KEY, mode); else localStorage.setItem(MODE_KEY, mode); } catch (e) {}
+      function reset() {
         g.have = { glue: 0, red: 0, yellow: 0, blue: 0, glitter: 0, activator: 0 };
         g.drops = []; g.phase = "add"; g.angle = 0; g.spin = 0; g.lastA = null;
-        g.stirring = false; g.keyStir = false; g.note = ""; g.noteT = 0; g.blob = null;
-        g.turns = mode === "diy" ? 3 : R.turns;
+        g.stirring = false; g.keyStir = false; g.note = ""; g.noteT = 0; g.blob = null; g.matched = false;
       }
-      reset(savedMode);
+      reset();
 
       function byKey(key) { for (var i = 0; i < ING.length; i++) if (ING[i].key === key) return ING[i]; return null; }
       function total(o) { var s = 0; for (var k in o) s += o[k]; return s; }
-      function tooMuch() {                                // recipe mode: the first thing you added too much of
-        if (g.mode !== "recipe") return null;
-        for (var i = 0; i < ING.length; i++) if (g.have[ING[i].key] > g.need[ING[i].key]) return ING[i];
-        return null;
-      }
-      function exact() {
-        for (var i = 0; i < ING.length; i++) if (g.have[ING[i].key] !== g.need[ING[i].key]) return false;
-        return true;
-      }
-      function begin() { if (!g.started && g.mode === "recipe") { g.started = true; api.start(); } }
+      function tooMuch() { return null; }
+      function begin() { if (!g.started) { g.started = true; api.start(); } }
       function startStir() { g.phase = "stir"; g.note = "Now stir in circles"; g.noteT = 2.5; }
       function add(key) {
         if (g.phase !== "add" || !byKey(key)) return;
         if (g.mode === "diy" && g.drops.length >= MAX_DROPS) { g.note = "The bowl is full. Tap Stir it"; g.noteT = 2; return; }
         begin();
         g.have[key]++; g.drops.push(key); sfx(key === "glitter" ? "sparkle" : "splash");
-        if (g.mode === "recipe" && exact()) startStir();
       }
       function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
-      function empty() { if (g.phase === "add") { reset(g.mode); sfx("whoosh"); } }
+      function empty() { if (g.phase === "add") { reset(); sfx("whoosh"); } }
       function inside(pos, box) { return pos.x >= box.x && pos.x <= box.x + box.w && pos.y >= box.y - 5 && pos.y <= box.y + box.h + 5; }
 
       // ---- Colour: the paints mixed together, lightened by the glue.
       function hex(c) { return [parseInt(c.substr(1, 2), 16), parseInt(c.substr(3, 2), 16), parseInt(c.substr(5, 2), 16)]; }
       function mix(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
       function rgb(c, alpha) { return "rgba(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + "," + (alpha === undefined ? 1 : alpha) + ")"; }
-      function slimeColour() {
+      function colourOf(o) {                              // o: how much of each thing is in the mix
         var sum = [0, 0, 0], count = 0;
-        ["red", "yellow", "blue"].forEach(function (k) {
+        PAINTS.forEach(function (k) {
           var c = hex(byKey(k).colour);
-          for (var i = 0; i < g.have[k]; i++) { sum[0] += c[0]; sum[1] += c[1]; sum[2] += c[2]; count++; }
+          for (var i = 0; i < (o[k] || 0); i++) { sum[0] += c[0]; sum[1] += c[1]; sum[2] += c[2]; count++; }
         });
         if (!count) return [240, 239, 234];               // no paint: the white of the glue
         var pure = [sum[0] / count, sum[1] / count, sum[2] / count];
-        return mix(pure, [255, 255, 255], api.clamp(0.12 + 0.07 * g.have.glue - 0.03 * count, 0.08, 0.45));
+        return mix(pure, [255, 255, 255], api.clamp(0.12 + 0.07 * (o.glue || 0) - 0.03 * count, 0.08, 0.45));
       }
+      function slimeColour() { return colourOf(g.have); }
+      var r0 = ratioOf(target), wanted = { glue: 1 }; r0.forEach(function (q) { wanted[q.key] = q.n; });
+      var targetColour = colourOf(wanted);
 
       // ---- The finished slime: a ring of points joined by springs, so it squashes and wobbles.
       function makeBlob() {
@@ -246,6 +245,8 @@
         }
         return surf;
       }
+      function onTable(pos) { return st && !v3.failed ? st.toTable(pos) : pos; }            // the spot on the table under a point of the screen
+      function onScreen(x, y, z) { return st && !v3.failed ? st.toScreen(x, y, z) : { x: x, y: y }; }
       function slimeR() { return api.clamp(g.blob.R * 1.45, 70, 116); }       // more glue, bigger slime
       function drawSurface(ctx) {
         var s = surface();
@@ -255,8 +256,9 @@
           var up = s.lift(), R = slimeR() * (1 - Math.min(0.3, up / 260)), sx = g.blob.cx + 5, sy = g.blob.cy + 9;   // higher up, the shadow is smaller and fainter
           var shade = ctx.createRadialGradient(sx, sy, R * 0.75, sx, sy, R * 1.14);
           shade.addColorStop(0, "rgba(0,0,0," + (0.34 - Math.min(0.16, up / 400)).toFixed(2) + ")"); shade.addColorStop(1, "rgba(0,0,0,0)");
-          var cr = s.crease();
+          var cr = s.crease(), c0 = onScreen(sx, sy, 0), c1 = onScreen(sx + R, sy, 0), c2 = onScreen(sx, sy + R, 0);
           ctx.save();
+          ctx.translate(c0.x, c0.y); ctx.scale((c1.x - c0.x) / R, (c2.y - c0.y) / R); ctx.translate(-sx, -sy);   // lay the shadow down on the table as you see it
           if (cr && up < 1) {                                // folded: no shadow where the slime has been lifted away
             var far = 600, ax = cr.x + 5 - cr.ny * far, ay = cr.y + 9 + cr.nx * far, bx2 = cr.x + 5 + cr.ny * far, by2 = cr.y + 9 - cr.nx * far;
             ctx.beginPath(); ctx.moveTo(ax + cr.nx * 6, ay + cr.ny * 6); ctx.lineTo(bx2 + cr.nx * 6, by2 + cr.ny * 6); ctx.lineTo(bx2 - cr.nx * far, by2 - cr.ny * far); ctx.lineTo(ax - cr.nx * far, ay - cr.ny * far); ctx.closePath(); ctx.clip();
@@ -264,6 +266,7 @@
           ctx.fillStyle = shade; ctx.fillRect(sx - R * 1.2, sy - R * 1.2, R * 2.4, R * 2.4);
           ctx.restore();
           var scale = ctx.getTransform ? ctx.getTransform().a : 1;
+          s.view(seated);
           var picture = s.render(Math.round(W * scale), Math.round(H * scale), window.Stage3D ? window.Stage3D.dark() : false);
           ctx.drawImage(picture, 0, 0, W, H);
           return true;
@@ -274,8 +277,10 @@
         makeBlob();
         var s = surface();
         if (s) { s.fresh(); s.round(g.blob.cx, g.blob.cy, slimeR()); s.look(slimeColour(), (g.have.glitter || 0) / 3); }
-        g.note = "Slime ready. Poke it, or drag an edge to fold it"; g.noteT = 5;
-        if (g.mode === "recipe") api.win();
+        g.matched = matches();
+        if (g.matched) { g.note = "That is the colour. Level done"; g.noteT = 4; if (!g.won) { g.won = true; api.win(); } }
+        else if (g.won) { g.note = "Slime ready"; g.noteT = 3; }
+        else { g.note = !g.have.glue || !g.have.activator ? "It needs glue and activator too" : "Not the level's colour yet"; g.noteT = 5; }
       }
       function stirBy(d) {                                 // d: how far the stir moved, in radians
         var half = Math.floor(g.angle / Math.PI);
@@ -298,22 +303,103 @@
         ctx.textBaseline = "alphabetic";
       }
 
+      // ---- The words at the top: the level's recipe as a ratio, and the ratio of your own mix.
+      function chips(ctx, r, x, y) {                       // "2 : 1" with a dot of each paint
+        r.forEach(function (q, k) {
+          if (k) { ctx.fillStyle = api.col.muted; ctx.font = "700 12px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.fillText(":", x, y + 4); x += 8; }
+          ctx.fillStyle = byKey(q.key).colour; ctx.strokeStyle = api.col.ink; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(x + 6, y, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = api.col.ink; ctx.font = "700 13px 'Atkinson Hyperlegible', Arial, sans-serif";
+          ctx.fillText(String(q.n), x + 14, y + 4.5); x += 14 + ctx.measureText(String(q.n)).width + 6;
+        });
+        return x;
+      }
+      function drawTop(ctx) {
+        var col = api.col, small = "400 10.5px 'Atkinson Hyperlegible', Arial, sans-serif";
+        ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+        strip(ctx, 4, 4, 278, 28);
+        ctx.fillStyle = rgb(targetColour); ctx.strokeStyle = col.ink; ctx.lineWidth = 1.5;         // the colour to make
+        ctx.beginPath(); ctx.arc(19, 18, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = col.muted; ctx.font = small; ctx.fillText("Recipe", 34, 22);
+        var x = chips(ctx, r0, 72, 18);
+        ctx.fillStyle = col.muted; ctx.font = small; ctx.fillText("+ glue, activator", x + 2, 22);
+        strip(ctx, 4, 35, 278, 22);
+        ctx.fillStyle = col.muted; ctx.font = small;
+        if (g.phase === "done" && surf && !surfFailed && (g.matched || g.won)) ctx.fillText("B = throw up     \u2191 and \u2193 together = squeeze", 10, 50);
+        else {
+          ctx.fillText("Your mix", 10, 50);
+          var mine = ratioOf(g.have);
+          if (!mine.length) ctx.fillText(g.drops.length ? "no paint yet" : "nothing yet", 60, 50);
+          else x = chips(ctx, mine, 60, 46);
+          var ok = matches();
+          ctx.font = small; ctx.fillStyle = ok ? col.go : col.muted;
+          if (mine.length) ctx.fillText(ok ? "matches" : (g.have.glue && g.have.activator ? "" : "needs " + (!g.have.glue ? "glue" : "activator")), x + 4, 50);
+        }
+        gear(ctx);
+      }
+      function gear(ctx) {                                 // the Settings button: a grey tile with a cog on it
+        var b = GEAR, cx = b.x + b.w / 2, cy = b.y + b.h / 2, i;
+        var face = ctx.createLinearGradient(0, b.y, 0, b.y + b.h); face.addColorStop(0, "#a9adb4"); face.addColorStop(1, "#63666d");
+        ctx.fillStyle = face; ctx.beginPath();
+        var r = 7; ctx.moveTo(b.x + r, b.y); ctx.arcTo(b.x + b.w, b.y, b.x + b.w, b.y + b.h, r); ctx.arcTo(b.x + b.w, b.y + b.h, b.x, b.y + b.h, r); ctx.arcTo(b.x, b.y + b.h, b.x, b.y, r); ctx.arcTo(b.x, b.y, b.x + b.w, b.y, r); ctx.closePath(); ctx.fill();
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.fillStyle = "#2b2d31"; ctx.beginPath(); ctx.arc(0, 0, 11.2, 0, Math.PI * 2); ctx.fill();          // the dark dial behind the cog
+        ctx.fillStyle = "#d9dce1";
+        for (i = 0; i < 24; i++) { ctx.save(); ctx.rotate(i / 24 * Math.PI * 2); ctx.fillRect(-0.8, -10.6, 1.6, 2.6); ctx.restore(); }   // fine teeth round the edge
+        ctx.beginPath(); ctx.arc(0, 0, 8.6, 0, Math.PI * 2); ctx.arc(0, 0, 6.6, 0, Math.PI * 2, true); ctx.fill();        // the ring
+        ctx.strokeStyle = "#d9dce1"; ctx.lineWidth = 1.5;
+        for (i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(i * 2.094 - 1.571) * 7, Math.sin(i * 2.094 - 1.571) * 7); ctx.stroke(); }   // three spokes
+        ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      // ---- Settings: choose the place, from a picture of each.
+      var CARD = { x: 8, y: 38, w: 304, h: 326 }, DONE = { x: 110, y: 334, w: 100, h: 24 };
+      function cell(k) { return { x: 20 + (k % 3) * 96, y: 70 + Math.floor(k / 3) * 130, w: 88, h: 102 }; }
+      function drawMenu(ctx) {
+        var col = api.col, list = scenes ? scenes.list : [];
+        ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(0, 0, W, 370);
+        ctx.fillStyle = col.card; ctx.fillRect(CARD.x, CARD.y, CARD.w, CARD.h); ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.strokeRect(CARD.x, CARD.y, CARD.w, CARD.h);
+        ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = col.ink;
+        ctx.font = "700 14px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.fillText("Settings: place", 20, 60);
+        list.forEach(function (place, k) {
+          var b = cell(k), picture = scenes.thumb(place.id), on = place.id === sceneId;
+          if (picture) ctx.drawImage(picture, b.x, b.y, b.w, b.h);
+          else {
+            ctx.fillStyle = place.id === "plain" ? col.paper : col.line; ctx.fillRect(b.x, b.y, b.w, b.h);
+            if (place.id !== "plain") { ctx.fillStyle = col.muted; ctx.textAlign = "center"; ctx.font = "400 10px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.fillText("Loading", b.x + b.w / 2, b.y + b.h / 2); }
+          }
+          ctx.strokeStyle = on ? col.go : col.line; ctx.lineWidth = on ? 3.5 : 1; ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.fillStyle = col.ink; ctx.textAlign = "center"; ctx.font = (on ? "700" : "400") + " 10.5px 'Atkinson Hyperlegible', Arial, sans-serif";
+          ctx.fillText(place.name, b.x + b.w / 2, b.y + b.h + 14, 94);
+        });
+        button(ctx, DONE, "Done", "go");
+      }
+      function menuTap(pos) {
+        var list = scenes ? scenes.list : [];
+        for (var k = 0; k < list.length; k++) { var b = cell(k); if (pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h + 18) { choosePlace(list[k].id); return; } }
+        if (inside(pos, DONE) || pos.x < CARD.x || pos.x > CARD.x + CARD.w || pos.y < CARD.y || pos.y > CARD.y + CARD.h) { g.menu = false; sfx("tap"); }
+      }
+
       // ---- The 3D picture (see stage-3d.js): a table seen from above. Each thing you add is thrown
       // from its pot, arcs into the bowl and lands with a splash. The finished slime is a real
       // glossy dome built from the same springy outline, so it bulges, dents and stretches.
       var st = null, v3 = { failed: false, drops: [], pots: [], first: true };
-      var RINGS = 8, PTS = 30;
+      var RINGS = 8, PTS = 30, RIM = 30;                  // RIM: how tall the bowl is
       function potAt(i) { return { x: TILE_X + i * (TILE_W + TILE_GAP) + TILE_W / 2, y: TILE_Y + 26 }; }
       function build3d() {
         st = window.Stage3D ? window.Stage3D.make({ W: W, H: 370, backZ: 0, down: "z", gravity: 900 }) : null;
         if (!st) { if (window.THREE) v3.failed = true; return; }
         var T = st.THREE;
-        v3.inner = st.put(st.mesh(new T.CircleGeometry(BOWL, 48), st.mat("#888"), false), CX, CY, 0.6);
-        v3.rim = st.put(st.mesh(new T.TorusGeometry(BOWL, 6, 12, 56), st.mat("#888")), CX, CY, 6);
+        // A real bowl standing on the table: a flat floor, sloping sides and a rolled rim.
+        var side = [[0, 1.5], [60, 1.5], [BOWL - 3, RIM], [BOWL + 2, RIM], [66, 0], [0, 0]].map(function (q) { return new T.Vector2(q[0], q[1]); });
+        var bowlGeo = new T.LatheGeometry(side, 64); bowlGeo.rotateX(Math.PI / 2);
+        v3.bowlMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.02, side: T.DoubleSide });
+        v3.inner = st.put(st.mesh(bowlGeo, v3.bowlMat), CX, CY, 0);
+        v3.rim = st.put(st.mesh(new T.TorusGeometry(BOWL, 3.4, 12, 64), st.mat("#888")), CX, CY, RIM);
         ING.forEach(function (ing, i) {
-          var at = potAt(i), pot = st.mesh(new T.CylinderGeometry(17, 15, 16, 24), st.mat("#888"));
+          var at = potAt(i), pot = st.mesh(new T.CylinderGeometry(15, 13, 16, 24), st.mat("#888"));
           pot.rotation.x = Math.PI / 2; st.put(pot, at.x, at.y, 8);
-          var top = st.put(st.mesh(new T.CircleGeometry(14, 24), st.mat(ing.colour, "shiny"), false), at.x, at.y, 16.4);
+          var top = st.put(st.mesh(new T.CircleGeometry(12, 24), st.mat(ing.colour, "shiny"), false), at.x, at.y, 16.4);
           v3.pots.push({ pot: pot, top: top });
         });
         v3.goo = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.14, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
@@ -345,8 +431,9 @@
         var col = api.col, dark = window.Stage3D.dark(), dt = st.dt, done = g.phase === "done";
         var f = g.phase === "add" ? 0 : Math.min(1, g.angle / (g.turns * Math.PI * 2));
         st.backdrop(placed() ? null : col.card);
+        st.view(seated);
         v3.inner.visible = v3.rim.visible = !done;
-        v3.inner.material = st.mat(col.paper, "shiny"); v3.rim.material = st.mat(col.ink, "shiny");
+        v3.bowlMat.color.set(placed() ? "#f4f2ec" : col.paper); v3.rim.material = st.mat(placed() ? "#2f6f62" : col.ink, "shiny");
         v3.pots.forEach(function (p) { p.pot.visible = p.top.visible = !done; p.pot.material = st.mat(col.muted, "shiny"); });
         var sc = slimeColour(); v3.goo.color.setRGB(sc[0] / 255, sc[1] / 255, sc[2] / 255);
         // what is in the bowl
@@ -355,7 +442,7 @@
           var key = g.drops[i], d = drop3d(i);
           if (!key || done) { d.ball.visible = false; d.bits.forEach(function (b) { b.visible = false; }); d.key = null; continue; }
           if (d.key !== key) { d.key = key; d.t = v3.first ? 1 : 0; }       // newly added: it is thrown from its pot
-          var ing = byKey(key), a = i * 2.399 + g.spin, rad = 13 * Math.sqrt(i + 0.5) * (1 - 0.7 * f);
+          var ing = byKey(key), a = i * 2.399 + g.spin, rad = 11.5 * Math.sqrt(i + 0.5) * (1 - 0.7 * f);
           var tx = CX + Math.cos(a) * rad, ty = CY + Math.sin(a) * rad, x = tx, y = ty, z = 4;
           if (d.t < 1) {
             var was = d.t; d.t = Math.min(1, d.t + dt / 0.42);
@@ -381,7 +468,7 @@
         // while you stir, the puddles turn into one glossy blob
         v3.mix.visible = !done && f > 0;
         var wob = api.reduceMotion ? 0 : Math.sin(g.t * 3) * 2;
-        v3.mix.scale.set((58 + wob) * (0.35 + 0.65 * f), (58 - wob) * (0.35 + 0.65 * f), 4 + 20 * f);
+        v3.mix.scale.set((52 + wob) * (0.35 + 0.65 * f), (52 - wob) * (0.35 + 0.65 * f), 4 + 18 * f);
         st.put(v3.mix, CX, CY, 3); v3.mix.rotation.z = -g.spin;
         // the finished slime
         v3.slime.visible = done && !!g.blob && !surface();   // the older slime, only where the glossy one cannot run
@@ -427,9 +514,10 @@
         state: g,
         view: function () { return { three: !!st && !v3.failed }; },
         destroy: function () { if (st) { st.dispose(); st = null; } if (surf) { surf.dispose(); surf = null; } },
+        target: target, matches: matches, toScreen: function (x, y, z) { return onScreen(x, y, z); },
         slime: function () { return surf && !surfFailed ? surf.info() : null; },
         layout: { CX: CX, CY: CY, BOWL: BOWL, TILE_X: TILE_X, TILE_Y: TILE_Y, TILE_W: TILE_W, TILE_H: TILE_H, TILE_GAP: TILE_GAP,
-                  EMPTY: EMPTY, STIR: STIR, AGAIN: AGAIN, TABS: TABS, TAB_Y: TAB_Y, TAB_W: TAB_W, TAB_H: TAB_H,
+                  EMPTY: EMPTY, STIR: STIR, AGAIN: AGAIN, GEAR: GEAR, UNFOLD: UNFOLD,
                   keys: ING.map(function (i) { return i.key; }) },
 
         step: function (dt) {
@@ -444,60 +532,24 @@
           var col = api.col, f = g.phase === "add" ? 0 : Math.min(1, g.angle / (g.turns * Math.PI * 2));
           var isDark = !!(window.Stage3D && window.Stage3D.dark());
           var inPlace = placed() && scenes.draw(ctx, sceneId, W, 370, g.t, isDark, api.reduceMotion);    // the room or the view, and the table
+          seated = inPlace && scenes.real() ? SEAT : null;  // in a 3D room you look from your seat; otherwise straight down
           var in3d = draw3d(ctx);                          // the bowl and pots in 3D; the words and buttons go on top
-          if (inPlace) { if (g.phase === "done") { if (surf && !surfFailed) strip(ctx, 4, 36, 172, 30); } else { strip(ctx, 4, 38, 312, 26); strip(ctx, 4, 341, 312, 24); } }
-          if (scenes) button(ctx, PLACE, "Place: " + scenes.name(sceneId));
           if (g.phase === "done" && drawSurface(ctx)) in3d = true;   // the finished slime, glossy and round, on the table
-
-          // Tabs: Recipe or DIY
-          TABS.forEach(function (tab) {
-            var on = tab.mode === g.mode;
-            ctx.fillStyle = on ? col.ink : col.card;
-            ctx.fillRect(tab.x, TAB_Y, TAB_W, TAB_H);
-            ctx.strokeStyle = on ? col.ink : col.line; ctx.lineWidth = 1.5; ctx.strokeRect(tab.x, TAB_Y, TAB_W, TAB_H);
-            ctx.fillStyle = on ? col.paper : col.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ctx.font = (on ? "700" : "400") + " 13px 'Atkinson Hyperlegible', Arial, sans-serif";
-            ctx.fillText(tab.label, tab.x + TAB_W / 2, TAB_Y + TAB_H / 2 + 1);
-          });
           ctx.textBaseline = "alphabetic";
+          drawTop(ctx);
 
           if (g.phase === "done") {                        // just the slime on the table
             if (!in3d) blobDraw(ctx);
-            if (g.mode === "diy") button(ctx, AGAIN, "Make another");
+            button(ctx, AGAIN, g.matched || g.won ? "Make another" : "Try again", g.matched || g.won ? "line" : "go");
             if (surf && !surfFailed && surf.folded()) button(ctx, UNFOLD, "Unfold");
-            if (surf && !surfFailed) {                         // the keys, listed on screen
-              ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = col.muted;
-              ctx.font = "400 10.5px 'Atkinson Hyperlegible', Arial, sans-serif";
-              ctx.fillText("Keys:  B = bounce", 10, 48);
-              ctx.fillText("\u2191 and \u2193 together = squeeze", 10, 61);
-            }
-            if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 86, "go");
+            if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 104, g.matched ? "go" : "ink");
+            if (g.menu) drawMenu(ctx);
             return;
           }
 
-          // Top line: the recipe to follow, or a reminder that DIY is free.
-          ctx.textAlign = "left"; ctx.textBaseline = "middle";
-          ctx.font = "400 12px 'Atkinson Hyperlegible', Arial, sans-serif";
-          ctx.fillStyle = col.muted;
-          if (g.mode === "diy") {
-            ctx.fillText("Add anything you like, then tap Stir it.", 8, 52);
-          } else {
-            ctx.fillText("Recipe", 8, 52);
-            var wanted = ING.filter(function (i) { return g.need[i.key] > 0 || g.have[i.key] > 0; });
-            var chipW = (W - 62) / Math.max(1, wanted.length);
-            wanted.forEach(function (ing, k) {
-              var x = 56 + k * chipW, have = g.have[ing.key], want = g.need[ing.key];
-              ctx.fillStyle = ing.colour; ctx.strokeStyle = col.ink; ctx.lineWidth = 1;
-              ctx.beginPath(); ctx.arc(x + 8, 52, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-              ctx.font = "700 13px 'Atkinson Hyperlegible', Arial, sans-serif";
-              ctx.fillStyle = have > want ? col.signal : (have === want ? col.go : col.ink);
-              ctx.fillText(have + "/" + want, x + 19, 53);
-            });
-          }
-          ctx.textBaseline = "alphabetic";
           if (g.phase === "add" && g.drops.length) {
             button(ctx, EMPTY, "Empty bowl");
-            if (g.mode === "diy") button(ctx, STIR, "Stir it", "go");
+            button(ctx, STIR, "Stir it", "go");
           }
 
           // Bowl
@@ -530,7 +582,9 @@
           ctx.globalAlpha = 1;
           if (g.phase === "stir") {                        // progress ring round the bowl
             ctx.strokeStyle = col.go; ctx.lineWidth = 5; ctx.lineCap = "round";
-            ctx.beginPath(); ctx.arc(CX, CY, BOWL + 7, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke();
+            ctx.beginPath();
+            for (var ra = 0; ra <= 64 * f; ra++) { var rp = onScreen(CX + Math.sin(ra / 64 * Math.PI * 2) * (BOWL + 8), CY - Math.cos(ra / 64 * Math.PI * 2) * (BOWL + 8), in3d ? RIM : 0); if (ra) ctx.lineTo(rp.x, rp.y); else ctx.moveTo(rp.x, rp.y); }
+            ctx.stroke();
             ctx.lineCap = "butt";
           }
 
@@ -544,38 +598,37 @@
             ctx.fillStyle = ing.colour; ctx.strokeStyle = col.ink; ctx.lineWidth = 1;
             ctx.beginPath(); ctx.arc(x + TILE_W / 2, TILE_Y + 26, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
             }
-            ctx.fillStyle = col.ink; ctx.textAlign = "center";
-            ctx.font = "400 10px 'Atkinson Hyperlegible', Arial, sans-serif";
-            ctx.fillText(ing.label, x + TILE_W / 2, TILE_Y + 58, TILE_W - 4);
+            ctx.textAlign = "center"; ctx.font = "400 10px 'Atkinson Hyperlegible', Arial, sans-serif";
+            var lp = in3d ? onScreen(x + TILE_W / 2, TILE_Y + 26, 30) : { x: x + TILE_W / 2, y: TILE_Y + 70 };   // the name floats just above its pot
+            var lw = ctx.measureText(ing.label).width + 8;
+            if (in3d) { ctx.fillStyle = col.card; ctx.fillRect(lp.x - lw / 2, lp.y - 20, lw, 14); }
+            ctx.fillStyle = col.ink; ctx.fillText(ing.label, lp.x, lp.y - 9.5);
           });
           ctx.globalAlpha = 1;
 
-          var over = tooMuch();
-          if (g.phase === "add" && over) api.plate(ctx, "Too much " + over.label.toLowerCase() + ". Tap Empty bowl", W / 2, CY + BOWL + 2, "signal");
-          else if (g.noteT > 0) api.plate(ctx, g.note, W / 2, CY + BOWL + 2, "go");
-          else if (g.phase === "add" && !g.drops.length) api.plate(ctx, g.mode === "diy" ? "Tap the pots to add what you like" : "Tap the pots to follow the recipe", W / 2, CY, "ink");
+          var mid = onScreen(CX, CY, in3d ? RIM : 0), low = onScreen(CX, CY + BOWL + 6, 0);
+          if (g.noteT > 0) api.plate(ctx, g.note, W / 2, Math.min(low.y, 250), "go");
+          else if (g.phase === "add" && !g.drops.length) api.plate(ctx, "Tap the pots to mix the recipe", W / 2, mid.y, "ink");
+          if (g.menu) drawMenu(ctx);
         },
 
         down: function (pos) {
-          if (scenes && inside(pos, PLACE)) { nextPlace(); return; }
-          for (var i = 0; i < TABS.length; i++) {
-            if (pos.x >= TABS[i].x && pos.x <= TABS[i].x + TAB_W && pos.y >= TAB_Y - 4 && pos.y <= TAB_Y + TAB_H + 6) {
-              if (TABS[i].mode !== g.mode) reset(TABS[i].mode);
-              return;
-            }
-          }
+          if (g.menu) { menuTap(pos); return; }
+          if (inside(pos, GEAR)) { g.menu = true; sfx("tap"); return; }
+          var at = onTable(pos);                           // buttons are on the screen; the bowl, pots and slime are on the table
           if (g.phase === "add") {
-            var tile = tileAt(pos.x, pos.y);
-            if (tile) add(tile.key);
-            else if (g.drops.length && inside(pos, EMPTY)) empty();
-            else if (g.drops.length && g.mode === "diy" && inside(pos, STIR)) startStir();
+            if (g.drops.length && inside(pos, EMPTY)) empty();
+            else if (g.drops.length && inside(pos, STIR)) startStir();
+            else { var tile = tileAt(at.x, at.y); if (tile) add(tile.key); }
           } else if (g.phase === "stir") {
-            g.stirring = true; g.lastA = pointerAngle(pos);
-          } else if (g.mode === "diy" && inside(pos, AGAIN)) reset("diy");
+            g.stirring = true; g.lastA = pointerAngle(at);
+          } else if (inside(pos, AGAIN)) reset();
           else if (surf && !surfFailed && surf.folded() && inside(pos, UNFOLD)) { surf.unfold(); sfx("swish"); }
-          else { blobTouch(pos); if (surf && !surfFailed && surf.press(pos.x, pos.y) === "fold") sfx("swish"); }
+          else { blobTouch(at); if (surf && !surfFailed && surf.press(at.x, at.y) === "fold") sfx("swish"); }
         },
         move: function (pos) {
+          if (g.menu) return;
+          pos = onTable(pos);
           if (g.phase === "done") { blobDrag(pos); if (surf) surf.drag(pos.x, pos.y); return; }
           if (g.phase !== "stir" || !g.stirring) return;
           var dx = pos.x - CX, dy = pos.y - CY;
@@ -592,6 +645,7 @@
         up: function () { g.stirring = false; g.lastA = null; blobRelease(); if (surf) surf.release(); },
         cancel: function () { g.stirring = false; g.lastA = null; g.keyStir = false; blobRelease(); arrows.up = arrows.down = arrows.both = false; if (surf) { surf.release(); surf.squeeze(false); } },
         key: function (key, isDown) {
+          if (g.menu) { if (isDown && (key === "Escape" || key === "Enter")) g.menu = false; return true; }
           // The finished slime: B makes it bounce, and holding the up and down arrows together squeezes it.
           if (key === "ArrowUp" || key === "ArrowDown") {
             if (g.phase !== "done") return false;
@@ -606,14 +660,14 @@
           if (!isDown) return false;
           if (key >= "1" && key <= "6") { add(ING[Number(key) - 1].key); return true; }
           if (key === "e" || key === "E") { empty(); return true; }
-          if ((key === "s" || key === "S") && g.mode === "diy" && g.phase === "add" && g.drops.length) { startStir(); return true; }
+          if ((key === "s" || key === "S") && g.phase === "add" && g.drops.length) { startStir(); return true; }
           return false;
         },
         status: function () {
-          if (g.phase === "done") return ["Slime ready", "Poke it. Drag an edge to fold it over"];
+          var level = "Level " + (n + 1) + ": " + words(r0);
+          if (g.phase === "done") return [g.matched ? "Level colour made" : "Slime ready", g.matched || g.won ? "Poke, fold, squeeze or bounce it" : "Not " + words(r0) + " yet. Tap Try again"];
           if (g.phase === "stir") return ["Stirred " + Math.floor(g.angle / (Math.PI * 2)) + " of " + g.turns + " turns", "Stir in circles"];
-          if (g.mode === "diy") return [g.drops.length + " of " + MAX_DROPS + " scoops in the bowl", "DIY: mix what you like"];
-          return [total(g.have) + " of " + total(g.need) + " ingredients in", tooMuch() ? "Too much: empty the bowl" : "Follow the recipe"];
+          return [g.drops.length + " of " + MAX_DROPS + " scoops in the bowl", level];
         }
       };
     }

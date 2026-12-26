@@ -255,7 +255,7 @@
     }
   };
 
-  var still = { key: "", canvas: null, info: null };
+  var still = { key: "", canvas: null, info: null }, thumbs = {}, thumbAt = 0;
   function shade(hex, k) {                                // a colour made lighter or darker
     var n = parseInt(hex.slice(1), 16), f = function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); };
     return "rgb(" + f(n >> 16) + "," + f((n >> 8) & 255) + "," + f(n & 255) + ")";
@@ -266,9 +266,21 @@
     name: function (id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].name; return LIST[0].name; },
     next: function (id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[(i + 1) % LIST.length].id; return LIST[0].id; },
     has: function (id) { return !!PAINT[id]; },
+    real: function () { return !!(still.info && still.info.real); },      // is the place on screen a 3D room (seen from your seat)?
+    // A small picture of a place, for choosing between them. Made one at a time, so the
+    // first look at the list fills in over a moment; null until a picture is ready.
+    thumb: function (id) {
+      if (thumbs[id]) return thumbs[id];
+      if (!PAINT[id]) return null;
+      var now = Date.now(); if (now - thumbAt < 150) return null;
+      var cv = document.createElement("canvas"); cv.width = 276; cv.height = 319;
+      var rooms = window.SlimeRooms, shot = rooms && rooms.ready() && rooms.has(id) ? rooms.shoot(cv, id, cv.width, cv.height, 320, 370) : null;
+      if (!shot) { var c = cv.getContext("2d"); c.setTransform(cv.width / 320, 0, 0, cv.width / 320, 0, 0); PAINT[id](c, 320, 370); }
+      thumbAt = Date.now(); thumbs[id] = cv; return cv;
+    },
     // Paints the place onto ctx. t: seconds, for the moving parts. quiet: leave the moving parts still.
     draw: function (ctx, id, W, H, t, dark, quiet) {
-      if (!PAINT[id]) return false;
+      if (!PAINT[id]) { still.info = null; return false; }
       var scale = ctx.getTransform ? ctx.getTransform().a : 1, key = id + "|" + scale.toFixed(3) + "|" + (dark ? 1 : 0);
       if (still.key !== key) {
         var cv = still.canvas || (still.canvas = document.createElement("canvas"));
