@@ -187,7 +187,7 @@ var WALL_NEXT = null;                                    // set by the level pag
           if (rec().was[l] !== undefined) { ctx.font = "700 10" + font; ctx.fillText(rec().was[l] + "%\u2192" + accOf(l) + "%", c.x + c.w / 2, c.y + ty, c.w - 14); }     // redone: before and after
           else ctx.fillText(accOf(l) + "%", c.x + c.w / 2, c.y + ty);
           if (two) {
-            var gs = shop.h.gate[l], gt = regateDue(l) ? "gate: redo" : (!gs ? "gate: play" : "gate " + (gs === true ? PASS : gs) + "%");
+            var gs = shop.h.gate[l], gt = regateDue(l) ? "gate: redo" : (!gs ? "gate: play" : "gate " + (gs === true ? PASS + "%+" : gs + "%"));
             ctx.font = "700 10" + font; ctx.fillStyle = regateDue(l) || !gs ? col.signal : col.ink; ctx.fillText(gt, c.x + c.w / 2, c.y + 61, c.w - 14);
           }
         }
@@ -314,7 +314,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     }
     function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
     g.standing = g.blocks;
-    function press() { if (g.over || g.cleared || g.offer) return; g.holding = true; g.started = true; api.start(); }
+    function press() { if (g.over || g.cleared || g.offer) return; if (g.mode === "train" && !g.holding) g.fbPress = (g.fbPress || 0) + 1; g.holding = true; g.started = true; api.start(); }
     function hit(pos, b) { return pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y - 3 && pos.y <= b.y + b.h + 3; }
     function say(text) { g.note = text; g.noteT = 1.8; }
     function useBreak() {
@@ -555,13 +555,17 @@ var WALL_NEXT = null;                                    // set by the level pag
     function trainStep(dt) {
       var s = g.tStep || 0;
       if (!g.started) return;
+      // What the feedback at the end is made from: where the bar was, all through the four steps.
+      var fb = g.fb || (g.fb = { t: 0, inZ: 0, tail: 0, above: 0, below: 0, redo: 0 });
+      fb.t += dt;
+      if (g.inZone) { fb.inZ += dt; if (g.inTail) fb.tail += dt; } else if (g.p > zoneCentre()) fb.above += dt; else fb.below += dt;
       if (s === 0) { g.tHold = g.inZone ? (g.tHold || 0) + dt : 0; if (g.tHold >= T_HOLD) trainNext(); }
       else if (s === 1) { g.tHold = g.inZone && !g.inTail ? (g.tHold || 0) + dt : 0; if (g.tHold >= T_HOLD) trainNext(); }
       else if (s === 2) {
         g.tAll = (g.tAll || 0) + dt; if (g.inZone) g.tIn = (g.tIn || 0) + dt;
         if (100 - g.strength >= T_PART) {
           g.tAcc = Math.round(g.tIn / g.tAll * 100);
-          if (g.tAcc >= T_ACC) trainNext(); else { say("Accuracy " + g.tAcc + "%: " + T_ACC + "% needed. Again"); trainReset(); }
+          if (g.tAcc >= T_ACC) trainNext(); else { say("Accuracy " + g.tAcc + "%: " + T_ACC + "% needed. Again"); g.fb.redo++; trainReset(); }
         }
       } else {
         g.tTime = (g.tTime || 0) + dt;
@@ -572,6 +576,40 @@ var WALL_NEXT = null;                                    // set by the level pag
         return;
       }
       if (g.strength < 12) { g.strength = 100; g.standing = g.blocks; }      // the wall is only practice here: it stands back up
+    }
+    // The feedback: a few lines made from how this training actually went.
+    function feedback() {
+      var fb = g.fb || { t: 1, inZ: 0, tail: 0, above: 0, below: 0, redo: 0 }, out = [];
+      var rate = (g.fbPress || 0) / Math.max(1, fb.t), zone = Math.round(fb.inZ / Math.max(0.1, fb.t) * 100), tail = Math.round(fb.tail / Math.max(0.1, fb.inZ) * 100);
+      if (rate >= 1.5) out.push(["go", "Tapping: " + rate.toFixed(1) + " taps a second. Rapid tapping keeps the heavy bar steady, which is how you stayed in the zone " + zone + "% of the time."]);
+      else out.push(["signal", "Tapping: only " + rate.toFixed(1) + " presses a second. Long holds make the bar swing past the zone. Rapid short taps hold it steady and raise your accuracy."]);
+      if (zone >= 75) out.push(["go", "Focus: " + zone + "% of the time in the zone. Keep your eyes on the zone, not the timer, and this holds when the clock is running."]);
+      else out.push(["signal", "Focus: " + zone + "% of the time in the zone. Watch the green zone, not the timer: every second outside rebuilds the wall and costs you twice."]);
+      if (tail > 35) out.push(["signal", "Centre: " + tail + "% of your zone time was on the yellow ends, which break at half speed. Aiming for the middle can make you much faster."]);
+      else out.push(["go", "Centre: only " + tail + "% of your zone time was on the yellow ends. Staying in the middle is what gives you speed."]);
+      if (g.slips > 0) out.push(["signal", "Red top: you hit it " + g.slips + (g.slips === 1 ? " time" : " times") + ". Each hit rebuilds 10% of the wall. Let go sooner when the zone is high."]);
+      else if (fb.above > fb.below * 1.5 && fb.above > 1) out.push(["signal", "Misses: mostly too high. Let go a little earlier; the bar keeps rising after you release."]);
+      else if (fb.below > fb.above * 1.5 && fb.below > 1) out.push(["signal", "Misses: mostly too low. Press a little sooner; the bar is heavy and starts slowly."]);
+      if (fb.redo > 0) out.push(["signal", "Accuracy step: repeated " + fb.redo + (fb.redo === 1 ? " time" : " times") + ". Follow the zone first and let the bricks take care of themselves."]);
+      var spare = g.limit - g.tTime;
+      out.push(spare >= 0 ? ["go", "Speed: " + g.tTime.toFixed(1) + "s against a clock of " + g.limit + "s, so " + spare.toFixed(1) + "s to spare."] : ["signal", "Speed: " + g.tTime.toFixed(1) + "s, but the clock allows " + g.limit + "s. More time in the middle of the zone is what closes that gap."]);
+      return out.slice(0, 5);
+    }
+    function drawFeedback(ctx) {
+      var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif", x = 8, y = 40, w = 304, yy;
+      if (!g.fbLines) g.fbLines = feedback();
+      ctx.font = "700 11" + font;                          // measured in bold, the wider of the two
+      var rows = [];                                        // wrap each line to the card's width
+      g.fbLines.forEach(function (item) {
+        var words = item[1].split(" "), line = "", first = true;
+        words.forEach(function (wd) { if (ctx.measureText(line + wd).width > w - 20 && line) { rows.push([item[0], line, first]); first = false; line = ""; } line += wd + " "; });
+        rows.push([item[0], line, first]);
+      });
+      var h = 26 + rows.length * 12.5 + g.fbLines.length * 3 + 6;
+      ctx.globalAlpha = 0.96; ctx.fillStyle = col.card; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.strokeStyle = col.go; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+      ctx.textAlign = "left"; ctx.fillStyle = col.go; ctx.font = "700 14" + font; ctx.fillText("Training done: your feedback", x + 10, y + 18);
+      yy = y + 22;
+      rows.forEach(function (r) { if (r[2]) yy += 3; yy += 12.5; ctx.font = (r[2] ? "700 11" : "11") + font; ctx.fillStyle = r[2] ? col[r[0]] : col.ink; ctx.fillText(r[1], x + 10, yy); });
     }
     function trainWords(ctx, cx) {
       var s = g.tStep || 0, hold = (g.tHold || 0).toFixed(1), top = WY + 16;
@@ -649,9 +687,8 @@ var WALL_NEXT = null;                                    // set by the level pag
       }
       if (g.mode === "train" && !g.cleared) trainWords(ctx, cx);
       if (g.cleared && g.mode === "train") {
-        api.big(ctx, "Training done", cx, cy - 44);
-        api.plate(ctx, "Speed: " + g.tTime.toFixed(1) + "s. The clock allows " + g.limit + "s" + (g.tTime > g.limit ? ": too slow yet" : ""), cx, cy - 12, g.tTime > g.limit ? "signal" : "go");
-        api.plate(ctx, applied(api.level) && applyTrained() ? "Your official run opens in " + hoursOf(Math.max(1, applyEnds() - Date.now())) : "Accuracy in step 3: " + g.tAcc + "%", cx, cy + 22, "ink");
+        drawFeedback(ctx);
+        if (applied(api.level) && applyTrained()) api.plate(ctx, "Your official run opens in " + hoursOf(Math.max(1, applyEnds() - Date.now())), 160, 283, "ink");
         endButtons(ctx);
       }
       else if (g.cleared && g.mode === "gate") { api.big(ctx, "Gate passed: " + g.score + "%", cx, cy); api.plate(ctx, "Level " + (api.level + 2) + " is open", cx, cy + 34, "go"); endButtons(ctx); }
