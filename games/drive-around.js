@@ -414,8 +414,10 @@
             for (al = 0; al < nb; al++) if (permits(j.arr[al], 0)) through = true;
             if (!through) { if (j.arr[0] === -1) j.arr[0] = -2; else j.arr[nb - 1] = 2; }   // some lane has to carry straight on
           }
-          var plain = nb === 3 && Math.abs(j.arr[0]) < 2 && Math.abs(j.arr[2]) < 2;
-          j.lights = plain && r4 >= 0.45 ? "arrows" : "shared";   // a light for each lane only where every lane goes one way
+          // A light for each lane only where every lane goes one way, at about half of those junctions.
+          var plain = nb >= 2 && (j.left || j.right);
+          for (al = 0; al < nb; al++) if (Math.abs(j.arr[al]) > 1) plain = false;
+          j.lights = plain && r4 >= 0.4 ? "arrows" : "shared";   // a light for each lane only where every lane goes one way
         } else { j.arr = [0, 0, 0]; j.half = j.cross === "two" ? (r2 < 0.4 ? 9 : 7) : 5.5; j.back = j.half + 1; }
         j.zebra = hash(k * 2.3 + n * 3.7 + 4) < 0.4;
         if (j.zebra) j.back += 5;                             // the stop line sits before the crossing
@@ -586,6 +588,7 @@
           var s = g.s + from + Math.random() * (to - from), lane = rand(lanesAt(s));
           if (laneFree(lane, s, 28, car) && !inJunction(s)) {
             car.lane = lane; car.goLane = lane; car.x = LANES[lane]; car.s = s;
+            car.turning = 0; car.yaw = 0; car.plan = null;
             car.base = (58 + Math.random() * 38) / KMH; car.v = car.base;
             car.colour = CAR_COLOURS[rand(CAR_COLOURS.length)];
             car.mood = Math.random() * 20;                  // used for cars that slow down and speed up
@@ -682,6 +685,23 @@
             c.v -= clamp(closing / (2 * Math.max(1, room - 3)) + (c.v > frontV ? 1 : 0), 0.5, 9) * dt;   // brake just hard enough
           } else c.v += clamp(want - c.v, -3 * dt, 1.6 * dt);
           c.v = Math.max(0, c.v);
+          // A turn-only lane means what it says for other drivers too. Well before the junction a car in a
+          // left-only lane moves over if it can. A car still in a turn-only lane at the junction turns off.
+          if (light.major && !c.turning) {
+            var code = laneCode(light.k, c.lane);
+            if (code === -1 && c.goLane === c.lane && toLine > 95 && toLine < 260 && c.lane + 1 < lanesAt(c.s) && permits(laneCode(light.k, c.lane + 1), 0) && laneFree(c.lane + 1, c.s, 16, c) && (Math.abs(g.s - c.s) > 16 || Math.abs(g.x - LANES[c.lane + 1]) > 2.6)) c.goLane = c.lane + 1;
+            var endCode = laneCode(light.k, c.goLane);          // the lane it will be in at the line
+            if (Math.abs(endCode) === 1 && toLine < 6) c.plan = { at: junctionAt(light.k) - (endCode > 0 ? 9 : 4), dir: endCode };
+            else if (toLine < 6) c.plan = null;
+          }
+          if (c.plan && !c.turning && c.s >= c.plan.at) { c.turning = c.plan.dir; c.plan = null; }
+          if (c.turning) {                                     // swinging round into the side road, then gone
+            c.v = clamp(c.v, 3.5, 6);
+            c.yaw = Math.min(Math.PI / 2, (c.yaw || 0) + c.v / 7 * dt);
+            c.s += c.v * Math.cos(c.yaw) * dt; c.x += c.turning * c.v * Math.sin(c.yaw) * dt;
+            if (Math.abs(c.x - LANES[c.lane]) > 34) placeCar(c, 300, 430);
+            return;
+          }
           c.s += c.v * dt;
           // From level 4, a car stuck behind a slower one may move over when the next lane is clear.
           // Other drivers keep the rules too: they never change lane where the lines are solid.
@@ -1490,10 +1510,9 @@
                   block(mine - 1.7, mine + 1.7, -back - 0.2, -back + 0.8, g.lineShow === "go" ? col.go : "#e2352b");
                 }
               });
-              var states = [lightState(k, 0), lightState(k, 1), lightState(k, 2)];
+              var states = [lightState(k, 0), lightState(k, 1), lightState(k, 2), lightState(k, 3)];
               var dirs = [0, 1, 2, 3].map(function (l) { return l < nB ? laneCode(k, l) : null; });
-              things.push({ at: inFrame(0, -back - 11), arrows: true, dirs: dirs, th: f.th });
-              things.push({ at: inFrame(0, -back - 38), arrows: true, dirs: dirs, th: f.th });      // and once more further back, so there is time to pick a lane
+              things.push({ at: inFrame(0, -back - 9), arrows: true, dirs: dirs, th: f.th });
               if (jd.lights === "arrows") things.push({ at: inFrame(0, zmax + 2), gantry: states, dirs: dirs, th: f.th });
               else {
                 things.push({ at: inFrame(oneB ? leftA - 1 : CENTRE - 0.07, G.w2 + (oneB ? 6 : 2)), light: states[1], th: f.th });
@@ -1567,15 +1586,15 @@
                 block(mine - 1.7, mine + 1.7, -back - 0.2, -back + 0.8, g.lineShow === "go" ? col.go : "#e2352b");
               }
             });
-            var states = [lightState(k, 0), lightState(k, 1), lightState(k, 2)];
+            var states = [lightState(k, 0), lightState(k, 1), lightState(k, 2), lightState(k, 3)];
             var dirs = [turnOf(k, 0), 0, turnOf(k, 2)];
-            if (major) { things.push({ at: inFrame(0, -back - 11), arrows: true, dirs: dirs, th: f.th }); things.push({ at: inFrame(0, -back - 38), arrows: true, dirs: dirs, th: f.th }); }
+            if (major) things.push({ at: inFrame(0, -back - 9), arrows: true, dirs: dirs, th: f.th });
             else {                                             // a small junction is straight on only: say so with an arrow in each lane
               var ahead = [], nHere = lanesAt(J - back - 9);
               for (var ai = 0; ai < 4; ai++) ahead.push(ai < nHere ? 0 : null);
               things.push({ at: inFrame(0, -back - 9), arrows: true, dirs: ahead, th: f.th });
             }
-            if (major && jd.lights === "arrows") things.push({ at: inFrame(0, half + 2), gantry: states, dirs: dirs, th: f.th });
+            if (major && jd.lights === "arrows") things.push({ at: inFrame(0, half + 2), gantry: states, dirs: [0, 1, 2, 3].map(function (l) { return l < lanesAt(J - back - 9) ? laneCode(k, l) : null; }), th: f.th });
             else {
               things.push({ at: inFrame(CENTRE - 0.07, half + 2), light: states[1], th: f.th });
               things.push({ at: inFrame(rhK + 1.2, half + 2), light: states[1], th: f.th });
@@ -1683,7 +1702,7 @@
         var signs = [12];
         for (var sk = k0; sk < k0 + 4; sk++) signs.push(junctionAt(sk) + halfOf(sk) + 16);
         signs.forEach(function (s) { if (s > s0 + 2 && s < sEnd - 2) things.push({ at: onRoad(s, roadHalfAt(s) + 1.7), limit: limitShown(s), na: set.region === "na", unit: set.unit, th: poseAt(s).th }); });
-        g.cars.forEach(function (c) { if (c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, c.x), car: c, th: poseAt(c.s).th, braking: c.v < c.base * 0.6, locked: c === g.lead && g.acc }); });
+        g.cars.forEach(function (c) { if (c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, c.x), car: c, th: poseAt(c.s).th - (c.turning || 0) * (c.yaw || 0), braking: c.v < c.base * 0.6, locked: c === g.lead && g.acc }); });
         g.onc.forEach(function (c) { if (!c.gone && c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, OPP_LANES[c.lane]), car: c, front: true, th: poseAt(c.s).th + Math.PI }); });
         if (sink) {
           // The 3D view takes it from here: it places every thing in the scene and draws your car.
@@ -1741,7 +1760,7 @@
             ctx.fillRect(p.x + (CENTRE - 0.18) * sc, p.y - 6.9 * sc, (ROAD_HALF - CENTRE + 1.1) * sc, 0.25 * sc);
             // Each head has three lamps: red at the top, amber in the middle, green at the bottom.
             // The turn lanes' lamps are arrow-shaped.
-            th.gantry.forEach(function (state, lane) { drawHead(ctx, p.x + LANES[lane] * sc, p.y - 6.0 * sc, sc * 1.6, state, th.dirs[lane]); });
+            th.gantry.forEach(function (state, lane) { if (th.dirs[lane] == null) return; drawHead(ctx, p.x + LANES[lane] * sc, p.y - 6.0 * sc, sc * 1.6, state, th.dirs[lane]); });
           } else if (th.arrows) {
             if (p.z < 14) return;
             // Lane arrows painted flat on the road: turn left, straight on, turn right.

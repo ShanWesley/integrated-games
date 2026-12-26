@@ -320,11 +320,16 @@
       }
       function buildGantry() {                              // the major junction's lights: a beam with a head over each lane
         var g = new THREE.Group(), from = cfg.centre - 0.07, to = cfg.roadHalf + 0.8;
-        [from, to].forEach(function (x) { var post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 6.9, 6), steel); post.position.set(x, 3.45, 0); g.add(post); });
-        g.add(box(to - from, 0.25, 0.25, steel, (from + to) / 2, 6.9, 0));
+        var posts = [from, to].map(function (x) { var post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 6.9, 6), steel); post.position.set(x, 3.45, 0); g.add(post); return post; });
+        var beam = box(1, 0.25, 0.25, steel, 0, 6.9, 0); g.add(beam);
+        g.userData.span = function (lanes) {                 // the beam reaches over as many lanes as the road has here
+          var right = 3.5 * lanes - 4.9 + 0.8;
+          posts[1].position.x = right; beam.scale.x = right - from; beam.position.x = (from + right) / 2;
+        };
+        g.userData.span(3);
         // Over each lane hang three heads, one of each kind (left arrow, round, right arrow). Only the
         // one that matches what that lane does at this junction is shown.
-        g.userData.heads = cfg.lanes.map(function (lx) {
+        g.userData.heads = (cfg.arrowLanes || cfg.lanes).map(function (lx) {
           return [-1, 0, 1].map(function (d) { var head = buildHead(d); head.position.set(lx, 5.6, 0); head.scale.setScalar(1.45); g.add(head); return head; });
         });
         return g;
@@ -373,7 +378,7 @@
           if (d === 0) { s.moveTo(-0.14, 0); s.lineTo(0.14, 0); s.lineTo(0.14, 2.3); s.lineTo(0.6, 2.3); s.lineTo(0, 3.4); s.lineTo(-0.6, 2.3); s.lineTo(-0.14, 2.3); }
           else { s.moveTo(-0.14, 0); s.lineTo(0.14, 0); s.lineTo(0.14, 2.24); s.lineTo(d * 0.7, 2.24); s.lineTo(d * 0.7, 2.8); s.lineTo(d * 1.5, 2.1); s.lineTo(d * 0.7, 1.4); s.lineTo(d * 0.7, 1.96); s.lineTo(-0.14 * d * d, 1.96); s.lineTo(-0.14, 1.96); }
           s.closePath();
-          var m = new THREE.Mesh(new THREE.ShapeGeometry(s), paint); m.rotation.x = -Math.PI / 2; m.position.set(lx, 0, 0); m.scale.set(1.15, 1.9, 1); m.renderOrder = 2; g.add(m);     // drawn large, and long along the road, so they read from a distance
+          var m = new THREE.Mesh(new THREE.ShapeGeometry(s), paint); m.rotation.x = -Math.PI / 2; m.position.set(lx, 0, 0); m.renderOrder = 2; g.add(m);
           g.userData.marks.push({ mesh: m, lane: lane, d: d });
         }); });
         return g;
@@ -473,6 +478,7 @@
             else if (th.light) { var l = poleLights.take(); place(l, th.at, th.th); lightHead(l.userData.head, th.light); }
             else if (th.gantry) {
               var gt = gantries.take(); place(gt, th.at, th.th);
+              gt.userData.span(th.dirs.filter(function (d) { return d != null; }).length);
               gt.userData.heads.forEach(function (set3, i) { set3.forEach(function (h, d) { h.visible = d - 1 === th.dirs[i]; if (h.visible) lightHead(h, th.gantry[i]); }); });
             }
             else if (th.person) {
