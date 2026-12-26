@@ -9,7 +9,7 @@ var WALL_NEXT = null;                                    // set by the level pag
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 35 coins at most; coins earned over that are lost. Coins: 5 for 80%, 10 for 85%, 15 for 90%, 20 for 95% and 25 for the whole wall; a score in between pays as the lower one. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 35 coins at most; coins earned over that are lost. Coins: 5 for 80%, 10 for 85%, 15 for 90%, 20 for 95% and 25 for the whole wall; a score in between pays as the lower one. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   height: 296,
   ownLevels: true,                                     // levels are chosen on the game's own level page
@@ -178,12 +178,13 @@ var WALL_NEXT = null;                                    // set by the level pag
     var B_COINS = { x: 6, y: 5, w: 70, h: 26 }, B_INFO_HOME = { x: 218, y: 5, w: 26, h: 26 }, B_SHOP = { x: 250, y: 5, w: 64, h: 26 }, PLAY = { x: 160, y: 158, r: 38 };
     var RULES = [
       "Press and hold to raise the bar on the right. Let go to lower it. Holding Space works too.",
-      "Keep the bar inside the green zone to break bricks. Outside it the wall slowly rebuilds, and hitting the red top rebuilds 10% of it.",
+      "Keep the bar inside the green zone to break bricks. Its two yellow ends break them at half the rate. Outside it the wall slowly rebuilds, and hitting the red top rebuilds 10% of it.",
       "When the time runs out you pass if at least 80% of the bricks are broken. Breaking them all ends the level at once.",
       "You can hold 35 coins at most, so spend them as you go. Coins: 80% gives 5, 85% gives 10, 90% gives 15, 95% gives 20 and 100% gives 25. A score in between counts as the lower one: 87% pays as 85%.",
       "A locked level can be opened in any order for 25 coins. Playing a passed level again: Summative counts (once every 48 hours, up to 100%, the new score replaces the old, a lower score or under 80% costs 5 coins, closed once you have 100%). Formative is for fun (no coins, unlimited).",
       "Break (or B) smashes 3 bricks. Freeze (or F) stops the clock for 5 seconds. Buy more, and backdrops, in the Shop on the home page."
     ];
+    var TAIL = 0.4, YELLOW = "#f5b000";                  // each tail is a fifth of the zone's length (0.4 of its half)
     var DAMAGE = 3.4;                                    // bricks broken per second inside the zone
     var REPAIR = 0.45;                                   // bricks rebuilt per second outside it
     var THROWBACK = 10;                                  // percent of the wall rebuilt at the top
@@ -372,6 +373,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       v3.track = st.box(GWID, GHT, 6, st.mat("#888")); st.put(v3.track, GX + GWID / 2, GY + GHT / 2, -6);
       v3.cap = st.box(GWID, 5, 8, st.mat("#888")); st.put(v3.cap, GX + GWID / 2, GY + 2.5, -4);
       v3.zone = st.box(GWID, 1, 8, st.mat("#888"), false);
+      v3.tails = [st.box(GWID, 1, 9, st.mat("#888"), false), st.box(GWID, 1, 9, st.mat("#888"), false)];
       v3.bar = st.box(GWID + 10, 5, 16, st.mat("#888"));
     }
     function draw3d(ctx) {
@@ -407,7 +409,11 @@ var WALL_NEXT = null;                                    // set by the level pag
       var zc = zoneCentre(), zw = zoneHalf();
       v3.track.material = st.mat(col.line); v3.cap.material = st.mat(col.signal, "glow");
       v3.zone.material = st.mat(col.go, "glow", g.inZone ? 0.95 : 0.6);
-      v3.zone.scale.y = GHT * 2 * zw; st.put(v3.zone, GX + GWID / 2, GY + GHT * (1 - zc), -1);
+      v3.zone.scale.y = GHT * 2 * zw * (1 - TAIL); st.put(v3.zone, GX + GWID / 2, GY + GHT * (1 - zc), -1);
+      v3.tails.forEach(function (tail, ti) {
+        tail.material = st.mat(YELLOW, "glow", g.inZone ? 0.95 : 0.6); tail.scale.y = GHT * zw * TAIL;
+        st.put(tail, GX + GWID / 2, GY + GHT * (1 - (zc + (ti ? 1 : -1) * zw * (1 - TAIL / 2))), -1);
+      });
       v3.bar.material = st.mat(col.ink, "shiny"); st.put(v3.bar, GX + GWID / 2, GY + GHT * (1 - g.p), 8);
       if (!st.render(ctx, dark, api.reduceMotion)) { v3.failed = true; return false; }
       return true;
@@ -461,7 +467,9 @@ var WALL_NEXT = null;                                    // set by the level pag
           g.note = "Too hard. The wall threw you back"; g.noteT = 1.8; sfx("whoosh");
         }
         g.inZone = Math.abs(g.p - zoneCentre()) <= zoneHalf();
-        if (g.inZone) g.strength -= DAMAGE / g.blocks * 100 * dt;
+        // The two ends of the zone are yellow tails: still inside, but bricks break at half the rate there.
+        g.inTail = g.inZone && Math.abs(g.p - zoneCentre()) > zoneHalf() * (1 - TAIL);
+        if (g.inZone) g.strength -= DAMAGE * (g.inTail ? 0.5 : 1) / g.blocks * 100 * dt;
         else g.strength = Math.min(100, g.strength + REPAIR / g.blocks * 100 * dt);
         // A brick breaking off cracks; one coming back makes a soft knock.
         var standing = Math.ceil(g.strength / 100 * g.blocks - 1e-9);
@@ -501,6 +509,8 @@ var WALL_NEXT = null;                                    // set by the level pag
         ctx.globalAlpha = g.inZone ? 0.95 : 0.5;
         ctx.fillStyle = col.go;
         ctx.fillRect(GX, GY + GHT * (1 - (zc + zw)), GWID, GHT * 2 * zw);
+        ctx.fillStyle = YELLOW;                                // the half-rate tails at both ends
+        ctx.fillRect(GX, GY + GHT * (1 - (zc + zw)), GWID, GHT * zw * TAIL); ctx.fillRect(GX, GY + GHT * (1 - (zc - zw * (1 - TAIL))), GWID, GHT * zw * TAIL);
         ctx.globalAlpha = 1;
         ctx.fillStyle = col.ink;
         ctx.fillRect(GX - 5, GY + GHT * (1 - g.p) - 2.5, GWID + 10, 5);
