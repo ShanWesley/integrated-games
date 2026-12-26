@@ -6,8 +6,8 @@
   (window.WALL_GAMES = window.WALL_GAMES || []).push({
     id: "slime-lab",
     name: "Slime lab",
-    tagline: "Mix paints in the right ratio to make each level's colour, then poke, bounce, squeeze and fold the slime.",
-    how: "The recipe at the top shows the level's colour and the ratio of paints that makes it, such as 2 red to 1 blue. Tap the pots to add paint in that ratio (4 red and 2 blue works as well), add at least one glue and one activator, and anything else you like. Tap Stir it and drag round and round in the bowl. Your mix shows the ratio you have so far. If it matches, the level is done; if not, play with the slime anyway and tap Make another. Finished slime: poke it, drag an edge to fold it, use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
+    tagline: "Mix your own slime, with a recipe idea each level if you want one, then poke, bounce, squeeze, stretch and fold it.",
+    how: "The recipe at the top shows the level's colour and the ratio of paints that makes it, such as 2 red to 1 blue. To follow it, tap the pots to add paint in that ratio (4 red and 2 blue works as well) with some glue and activator, or ignore it and add whatever you like. Tap Stir it and drag round and round in the bowl. Your mix shows the ratio you have so far. The recipe is only a guide: mix anything you like and the level is still done when the slime is stirred. Finished slime: poke it, drag an edge to fold it, use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
     width: 320,
     height: 370,
     playAfterWin: true,
@@ -294,9 +294,9 @@
         var s = surface();
         if (s) { s.fresh(); s.round(g.blob.cx, g.blob.cy, slimeR()); s.look(slimeColour(), (g.have.glitter || 0) / 3); }
         g.matched = matches();
-        if (g.matched) { g.note = "That is the colour. Level done"; g.noteT = 4; if (!g.won) { g.won = true; api.win(); } }
-        else if (g.won) { g.note = "Slime ready"; g.noteT = 3; }
-        else { g.note = !g.have.glue || !g.have.activator ? "It needs glue and activator too" : "Not the level's colour yet"; g.noteT = 5; }
+        // The recipe is only a guide: any slime you make finishes the level.
+        g.note = g.matched ? "That is the recipe's colour. Slime ready" : "Your own mix. Slime ready"; g.noteT = 4;
+        if (!g.won) { g.won = true; api.win(); }
       }
       function stirBy(d) {                                 // d: how far the stir moved, in radians
         var half = Math.floor(g.angle / Math.PI);
@@ -336,9 +336,9 @@
         strip(ctx, 4, 4, 278, 28);
         ctx.fillStyle = rgb(targetColour); ctx.strokeStyle = col.ink; ctx.lineWidth = 1.5;         // the colour to make
         ctx.beginPath(); ctx.arc(19, 18, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = col.muted; ctx.font = small; ctx.fillText("Recipe", 34, 22);
-        var x = chips(ctx, r0, 72, 18);
-        ctx.fillStyle = col.muted; ctx.font = small; ctx.fillText("+ glue, activator", x + 2, 22);
+        ctx.fillStyle = col.muted; ctx.font = small; ctx.fillText("Idea", 34, 22);
+        var x = chips(ctx, r0, 62, 18);
+        ctx.fillStyle = col.muted; ctx.font = small; ctx.fillText("+ glue, activator (or DIY)", x + 2, 22);
         strip(ctx, 4, 35, 278, 22);
         ctx.fillStyle = col.muted; ctx.font = small;
         if (g.phase === "done" && surf && !surfFailed && (g.matched || g.won)) ctx.fillText("Keys: B bounce \u00b7 \u2191\u2193 squeeze \u00b7 S stretch \u00b7 \u2190\u2192 merge", 10, 50);
@@ -349,7 +349,7 @@
           else x = chips(ctx, mine, 60, 46);
           var ok = matches();
           ctx.font = small; ctx.fillStyle = ok ? col.go : col.muted;
-          if (mine.length) ctx.fillText(ok ? "matches" : (g.have.glue && g.have.activator ? "" : "needs " + (!g.have.glue ? "glue" : "activator")), x + 4, 50);
+          if (mine.length) ctx.fillText(ok ? "matches the idea" : "", x + 4, 50);
         }
         gear(ctx);
       }
@@ -564,7 +564,7 @@
               ctx.globalAlpha = b.id === "merge" && !surf.inTwo() ? 0.45 : 1;       // nothing to merge until it has snapped
               button(ctx, { x: b.x, y: PLAY_Y, w: PLAY_W, h: PLAY_H }, b.label, on ? "go" : "line"); ctx.globalAlpha = 1;
             });
-            if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 104, g.matched ? "go" : "ink");
+            if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 104, "go");
             if (g.menu) drawMenu(ctx);
             return;
           }
@@ -630,7 +630,7 @@
 
           var mid = onScreen(CX, CY, in3d ? RIM : 0), low = onScreen(CX, CY + BOWL + 6, 0);
           if (g.noteT > 0) api.plate(ctx, g.note, W / 2, Math.min(low.y, 250), "go");
-          else if (g.phase === "add" && !g.drops.length) api.plate(ctx, "Tap the pots to mix the recipe", W / 2, mid.y, "ink");
+          else if (g.phase === "add" && !g.drops.length) api.plate(ctx, "Tap the pots: follow the recipe or mix your own", W / 2, mid.y, "ink");
           if (g.menu) drawMenu(ctx);
         },
 
@@ -683,7 +683,7 @@
         },
         status: function () {
           var level = "Level " + (n + 1) + ": " + words(r0);
-          if (g.phase === "done") return [g.matched ? "Level colour made" : "Slime ready", g.matched || g.won ? "Poke, fold, squeeze or bounce it" : "Not " + words(r0) + " yet. Tap Try again"];
+          if (g.phase === "done") return [g.matched ? "Recipe colour made" : "Your own slime is ready", "Poke, fold, squeeze, stretch or bounce it"];
           if (g.phase === "stir") return ["Stirred " + Math.floor(g.angle / (Math.PI * 2)) + " of " + g.turns + " turns", "Stir in circles"];
           return [g.drops.length + " of " + MAX_DROPS + " scoops in the bowl", level];
         }
