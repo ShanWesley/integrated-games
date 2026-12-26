@@ -9,7 +9,7 @@ var WALL_NEXT = null;                                    // set by the level pag
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. Coins: 5 for 80%, 8 for 85%, 13 for 90%, 21 for 95% and 34 for the whole wall; a score in between pays as the lower one. After the play button you choose a level; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 90% or more) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. Coins: 5 for 80%, 8 for 85%, 13 for 90%, 21 for 95% and 34 for the whole wall; a score in between pays as the lower one. After the play button you choose a level; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   height: 296,
   ownLevels: true,                                     // levels are chosen on the game's own level page
@@ -61,7 +61,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       else { g.earned = prize(g.counted); shop.coins += g.earned; }
       shop.acc[api.level] = g.counted; keep(); api.win();           // the newest counted score always replaces the old one
     }
-    var REDO_CAP = 90;
+    var REDO_CAP = 100;                                   // a level already at 100% has nothing left to gain, so its counted redo is closed
     function today() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
     var REDO_WAIT = 48 * 3600 * 1000;                     // one counted redo every 48 hours
     function redoWait() { return Math.max(0, shop.redoAt + REDO_WAIT - Date.now()); }
@@ -117,7 +117,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 0, 320, H);
       ctx.fillStyle = col.card; ctx.fillRect(C_CARD.x, C_CARD.y, C_CARD.w, C_CARD.h); ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.strokeRect(C_CARD.x, C_CARD.y, C_CARD.w, C_CARD.h);
       ctx.textAlign = "left"; ctx.fillStyle = col.ink; ctx.font = "700 14" + font; ctx.fillText("Play level " + (g.choice + 1) + " again", 32, 58);
-      [[C_SUM, "Summative: it counts", high ? "Not open: you already have " + REDO_CAP + "% or more." : (wait ? "Used. The next one opens in " + waitWords() + "." : "The new score replaces the old one, up to 100%."), used ? "" : "Warning: 1 every 48 hours. Lower or under 80%: \u22125 coins.", used], [C_FORM, "Formative: for fun", "No coins and nothing is recorded.", "As many as you like.", false]].forEach(function (o) {
+      [[C_SUM, "Summative: it counts", high ? "Not open: you already have 100%." : (wait ? "Used. The next one opens in " + waitWords() + "." : "The new score replaces the old one, up to 100%."), used ? "" : "Warning: 1 every 48 hours. Lower or under 80%: \u22125 coins.", used], [C_FORM, "Formative: for fun", "No coins and nothing is recorded.", "As many as you like.", false]].forEach(function (o) {
         var b = o[0];
         ctx.globalAlpha = o[4] ? 0.5 : 1; ctx.fillStyle = col.paper; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = o[4] ? col.line : col.go; ctx.lineWidth = 2; ctx.strokeRect(b.x, b.y, b.w, b.h);
         ctx.fillStyle = col.ink; ctx.font = "700 13" + font; ctx.fillText(o[1], b.x + 10, b.y + 19);
@@ -127,7 +127,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     }
     function mapTap(pos) {
       if (g.choice >= 0) {
-        if (hit(pos, C_SUM)) { if (accOf(g.choice) >= REDO_CAP) say("Already " + REDO_CAP + "% or more"); else if (redoUsed()) say("Opens in " + waitWords()); else startLevel(g.choice, "sum"); }
+        if (hit(pos, C_SUM)) { if (accOf(g.choice) >= REDO_CAP) say("Already 100%"); else if (redoUsed()) say("Opens in " + waitWords()); else startLevel(g.choice, "sum"); }
         else if (hit(pos, C_FORM)) startLevel(g.choice, "form");
         else if (hit(pos, C_NO) || pos.x < C_CARD.x || pos.x > C_CARD.x + C_CARD.w || pos.y < C_CARD.y || pos.y > C_CARD.y + C_CARD.h) { g.choice = -1; sfx("tap"); }
         return;
@@ -156,7 +156,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       "Keep the bar inside the green zone to break bricks. Outside it the wall slowly rebuilds, and hitting the red top rebuilds 10% of it.",
       "When the time runs out you pass if at least 80% of the bricks are broken. Breaking them all ends the level at once.",
       "Coins: 80% gives 5, 85% gives 8, 90% gives 13, 95% gives 21 and 100% gives 34. A score in between counts as the lower one: 87% pays as 85%.",
-      "Playing a passed level again: Summative counts (once every 48 hours, up to 100%, the new score replaces the old, a lower score or under 80% costs 5 coins, closed once you have 90%). Formative is for fun (no coins, unlimited).",
+      "Playing a passed level again: Summative counts (once every 48 hours, up to 100%, the new score replaces the old, a lower score or under 80% costs 5 coins, closed once you have 100%). Formative is for fun (no coins, unlimited).",
       "Break (or B) smashes 3 bricks. Freeze (or F) stops the clock for 5 seconds. Buy more, and backdrops, in the Shop on the home page."
     ];
     var DAMAGE = 3.4;                                    // bricks broken per second inside the zone
