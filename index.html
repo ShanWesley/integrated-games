@@ -422,7 +422,7 @@ h2 {
       if (code === out.textContent) { note.textContent = "That is this device's own code. Type the code shown on the other device."; return; }
       note.textContent = "Looking\u2026";
       S.restore(code).then(function (r) {
-        note.textContent = r === "ok" ? "Restored. Your levels, coins and settings are loaded." : (r === "none" ? "No progress is saved under " + code + "." : "Could not reach the saved progress. Try again in a moment.");
+        note.textContent = r === "ok" ? "Restored. Your levels, coins and settings are loaded." : (r === "none" ? "No progress is saved under " + code + ". Check the digits on the other device." : (r === "signedout" ? "This device is not connected to the saved progress. Sign in to Claude here, reload and try again." : "Could not reach the saved progress. Try again in a moment."));
         if (r === "ok") { box.value = ""; S.myCode().then(function (c) { if (c) out.textContent = c; }); }
       });
     });
