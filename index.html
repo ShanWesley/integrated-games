@@ -452,7 +452,7 @@ h2 {
     var p = prog(cur.game.id);
     document.getElementById("levelLabel").textContent = "Level " + (cur.level + 1);
     // A game of free play has no levels and no clock to show.
-    document.querySelector(".stepper").hidden = !!cur.game.open; document.getElementById("statTime").hidden = !!cur.game.open;
+    document.querySelector(".stepper").hidden = !!(cur.game.open || cur.game.ownLevels); document.getElementById("statTime").hidden = !!cur.game.open;
     levelDown.disabled = cur.level <= 0;
     levelUp.disabled = cur.level >= p.top;              // you can only go up to a level you have unlocked
   }
@@ -463,6 +463,8 @@ h2 {
     var round = { game: game, level: level, started: false, won: false, elapsed: 0, inst: null, shown: "" };
     var api = {
       level: level,                                     // 0 for level 1, with no top level
+      top: p.top,                                       // the highest level unlocked so far
+      goto: function (l) { startRound(game, l); },      // a game with its own level page calls this to play a level
       col: col,
       reduceMotion: reduceMotion,
       clamp: function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); },
