@@ -9,7 +9,7 @@ var WALL_NEXT = null;                                    // set by the level pag
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 35 coins at most; coins earned over that are lost. Coins: 5 for 80%, 10 for 85%, 15 for 90%, 20 for 95% and 25 for the whole wall; a score in between pays as the lower one. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium has 40% less time and a smaller green zone. Hard has 80% less time, needs 95% of the bricks broken, and gives four fifths of its time: when that runs out, the last fifth costs 3 coins. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 35 coins at most; coins earned over that are lost. Coins: 5 for 80%, 10 for 85%, 15 for 90%, 20 for 95% and 25 for the whole wall; a score in between pays as the lower one. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   height: 296,
   ownLevels: true,                                     // levels are chosen on the game's own level page
@@ -28,7 +28,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     var GX = 274, GY = 20 + TOP, GWID = 30, GHT = 220;   // pressure gauge
     // ---- Coins, power-ups and backdrops, remembered between visits.
     var SHOP_KEY = "relaxing-wall-shop-v1";
-    var shop = { coins: 0, breaks: 1, freezes: 1, owned: ["plain"], bg: "plain", acc: {}, was: {}, open: {}, redoAt: 0 };     // open: locked levels bought with coins   // acc: the accuracy each level was passed with     // you start with one of each power-up to try
+    var shop = { coins: 0, breaks: 1, freezes: 1, owned: ["plain"], bg: "plain", acc: {}, was: {}, open: {}, redoAt: 0, diff: "easy", m: { acc: {}, was: {}, open: {} }, h: { acc: {}, was: {}, open: {} } };     // open: locked levels bought with coins   // acc: the accuracy each level was passed with     // you start with one of each power-up to try
     (function () {
       try {
         var saved = JSON.parse((window.Store ? window.Store.get(SHOP_KEY) : localStorage.getItem(SHOP_KEY)) || "null");
@@ -42,10 +42,25 @@ var WALL_NEXT = null;                                    // set by the level pag
           if (saved.acc && typeof saved.acc === "object") for (var lv in saved.acc) if (saved.acc[lv] >= 0) shop.acc[lv] = Math.min(100, Math.floor(saved.acc[lv]));
           if (saved.redoAt > 0) shop.redoAt = saved.redoAt;
           if (saved.open && typeof saved.open === "object") for (var lo in saved.open) if (saved.open[lo]) shop.open[lo] = true;
+          if (saved.diff === "medium" || saved.diff === "hard") shop.diff = saved.diff;
+          ["m", "h"].forEach(function (key) {                 // medium and hard keep their own levels
+            var from = saved[key]; if (!from || typeof from !== "object") return;
+            ["acc", "was"].forEach(function (part) { if (from[part] && typeof from[part] === "object") for (var lx in from[part]) if (from[part][lx] >= 0) shop[key][part][lx] = Math.min(100, Math.floor(from[part][lx])); });
+            if (from.open && typeof from.open === "object") for (var ly in from.open) if (from.open[ly]) shop[key].open[ly] = true;
+          });
           if (saved.was && typeof saved.was === "object") for (var lw in saved.was) if (saved.was[lw] >= 0) shop.was[lw] = Math.min(100, Math.floor(saved.was[lw]));     // the score before the last counted redo
         }
       } catch (e) {}
     })();
+    // ---- Easy, medium and hard. Each keeps its own levels and scores; coins and the Shop are shared.
+    //   Easy:   the full clock and the full green zone. 80% of the bricks passes.
+    //   Medium: 40% less time and a green zone a fifth shorter. 80% passes.
+    //   Hard:   80% less time (but never less than a perfect run needs), the same zone as easy, and
+    //           95% passes. Only four fifths of that time is given; the last fifth costs 3 coins.
+    var MODES = [["easy", "Easy", "Full time. 80% passes."], ["medium", "Medium", "40% less time, smaller green zone. 80% passes."], ["hard", "Hard", "80% less time. 95% passes. Last fifth of the time: 3 coins."]];
+    var EXTRA_COST = 3;
+    function rec() { return shop.diff === "medium" ? shop.m : (shop.diff === "hard" ? shop.h : shop); }
+    function passMark() { return shop.diff === "hard" ? 95 : PASS; }
     function keep() { try { var text = JSON.stringify(shop); if (window.Store) window.Store.set(SHOP_KEY, text); else localStorage.setItem(SHOP_KEY, text); } catch (e) {} }
     // Coins for how much of the wall is down when the level ends. Under 80% does not pass.
     var PASS = 80, PRIZES = [[100, 25], [95, 20], [90, 15], [85, 10], [80, 5]];
@@ -58,10 +73,10 @@ var WALL_NEXT = null;                                    // set by the level pag
       g.cleared = true; g.holding = false; g.score = broken();
       if (g.mode === "form") { g.earned = 0; return; }       // for fun: nothing is counted
       g.counted = g.score;
-      if (g.mode === "sum") shop.was[api.level] = accOf(api.level);
+      if (g.mode === "sum") rec().was[api.level] = accOf(api.level);
       if (g.mode === "sum" && g.counted < accOf(api.level)) { g.earned = 0; fine(); }      // a lower score on a counted redo costs coins
       else { g.earned = Math.min(prize(g.counted), WALLET - shop.coins); g.full = shop.coins + g.earned >= WALLET; shop.coins += g.earned; }      // coins over the wallet's limit are lost
-      shop.acc[api.level] = g.counted; keep(); api.win();           // the newest counted score always replaces the old one
+      rec().acc[api.level] = g.counted; keep(); if (shop.diff === "easy") api.win(); else sfx("win");           // the newest counted score always replaces the old one
     }
     var REDO_CAP = 100;                                   // a level already at 100% has nothing left to gain, so its counted redo is closed
     function today() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
@@ -74,17 +89,17 @@ var WALL_NEXT = null;                                    // set by the level pag
     // A level passed before scores were kept: if its best time beat the clock, the whole wall
     // must have been broken, so it is 100%; otherwise all that is known is the pass mark.
     function accOf(l) {
-      if (shop.acc[l] !== undefined) return shop.acc[l];
-      var t = api.best ? api.best(l) : undefined;
+      if (rec().acc[l] !== undefined) return rec().acc[l];
+      var t = api.best && shop.diff === "easy" ? api.best(l) : undefined;
       return typeof t === "number" && t < limitOf(l) - 1 ? 100 : PASS;
     }
-    function passed(l) { return shop.acc[l] !== undefined || typeof api.best(l) === "number"; }
+    function passed(l) { return rec().acc[l] !== undefined || (shop.diff === "easy" && typeof api.best(l) === "number"); }
     var UNLOCK_COST = 25;                                 // coins to open any locked level, in any order
-    function isOpen(l) { return l === 0 || passed(l) || passed(l - 1) || !!shop.open[l]; }
-    function highest() { var h = api.top, k; for (k in shop.open) h = Math.max(h, Number(k)); for (k in shop.acc) h = Math.max(h, Number(k) + 1); return h; }
+    function isOpen(l) { return l === 0 || passed(l) || passed(l - 1) || !!rec().open[l]; }
+    function highest() { var h = shop.diff === "easy" ? api.top : 0, k; for (k in rec().open) h = Math.max(h, Number(k)); for (k in rec().acc) h = Math.max(h, Number(k) + 1); return h; }
     function unlock(l) {
       if (shop.coins < UNLOCK_COST) { say(UNLOCK_COST + " coins needed. You have " + shop.coins); return; }
-      shop.coins -= UNLOCK_COST; shop.open[l] = true; keep(); g.buy = -1; sfx("confirm"); say("Level " + (l + 1) + " unlocked");
+      shop.coins -= UNLOCK_COST; rec().open[l] = true; keep(); g.buy = -1; sfx("confirm"); say("Level " + (l + 1) + " unlocked");
     }
     function startLevel(l, mode) {
       if (mode === "sum") { shop.redoAt = Date.now(); keep(); }     // the counted redo is used when it starts
@@ -104,7 +119,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif";
       ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 0, 320, H);
       tile(ctx, M_BACK, "Back", "line"); if (g.page > 0) tile(ctx, M_PREV, "\u2190 " + span(g.page - 1), "line"); if (g.page < pages() - 1) tile(ctx, M_NEXT, span(g.page + 1) + " \u2192", "line");
-      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.font = "700 15" + font; ctx.fillText(pages() > 1 ? span(g.page) : "Levels", pages() > 1 ? 189 : 160, 24);
+      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.font = "700 15" + font; ctx.fillText(MODES.filter(function (m) { return m[0] === shop.diff; })[0][1] + ": " + (pages() > 1 ? span(g.page) : "levels"), pages() > 1 ? 189 : 160, 24);
       for (var k = 0; k < 12; k++) {
         var l = g.page * 12 + k, c = cellAt(k), q = wonky(l, c), open = isOpen(l), done = passed(l);
         ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (var n = 1; n < 4; n++) ctx.lineTo(q[n][0], q[n][1]); ctx.closePath();
@@ -115,7 +130,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         ctx.font = (done ? "700 13" : "400 11") + font;
         if (done) {
           ctx.fillStyle = col.go;
-          if (shop.was[l] !== undefined) { ctx.font = "700 10" + font; ctx.fillText(shop.was[l] + "%\u2192" + accOf(l) + "%", c.x + c.w / 2, c.y + 54, c.w - 14); }     // redone: before and after
+          if (rec().was[l] !== undefined) { ctx.font = "700 10" + font; ctx.fillText(rec().was[l] + "%\u2192" + accOf(l) + "%", c.x + c.w / 2, c.y + 54, c.w - 14); }     // redone: before and after
           else ctx.fillText(accOf(l) + "%", c.x + c.w / 2, c.y + 54);
         }
         else ctx.fillText(open ? "play" : "unlock: " + UNLOCK_COST, c.x + c.w / 2, c.y + 54);
@@ -157,7 +172,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         return;
       }
       if (g.buy >= 0) { if (hit(pos, U_YES)) unlock(g.buy); else { g.buy = -1; sfx("tap"); } return; }
-      if (hit(pos, M_BACK)) { g.screen = "home"; sfx("tap"); return; }
+      if (hit(pos, M_BACK)) { g.screen = "modes"; sfx("tap"); return; }
       if (g.page > 0 && hit(pos, M_PREV)) { g.page--; sfx("tap"); return; }
       if (g.page < pages() - 1 && hit(pos, M_NEXT)) { g.page++; sfx("tap"); return; }
       for (var k = 0; k < 12; k++) {
@@ -184,7 +199,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       "A locked level can be opened in any order for 25 coins. Playing a passed level again: Summative counts (once every 48 hours, up to 100%, the new score replaces the old, a lower score or under 80% costs 5 coins, closed once you have 100%). Formative is for fun (no coins, unlimited).",
       "Break (or B) smashes 3 bricks. Freeze (or F) stops the clock for 5 seconds. Buy more, and backdrops, in the Shop on the home page."
     ];
-    var TAIL = 0.4, YELLOW = "#f5b000";                  // each tail is a fifth of the zone's length (0.4 of its half)
+    var TAIL = 0.6, YELLOW = "#f5b000";                  // each tail is three tenths of the zone's length (0.6 of its half)
     var DAMAGE = 3.4;                                    // bricks broken per second inside the zone
     var REPAIR = 0.45;                                   // bricks rebuilt per second outside it
     var THROWBACK = 10;                                  // percent of the wall rebuilt at the top
@@ -203,7 +218,13 @@ var WALL_NEXT = null;                                    // set by the level pag
     g.blocks = g.cols * g.rows;
     // The time limit: several times what a perfect run needs on the early levels, so there
     // is room to think twice, and tighter as the levels go up.
-    g.limit = limitOf(api.level);
+    g.extra = 0; g.bought = false; g.offer = false;
+    if (shop.diff === "medium") g.limit = Math.round(limitOf(api.level) * 0.6);
+    else if (shop.diff === "hard") {
+      // 80% less than easy, but a level must stay possible: at least one and a half times a perfect 95% run.
+      var whole = Math.max(limitOf(api.level) * 0.2, g.blocks * 0.95 / 3.4 * 1.5);
+      g.limit = Math.max(2, Math.round(whole * 0.8)); g.extra = Math.max(1, Math.round(whole * 0.2));
+    } else g.limit = limitOf(api.level);
     g.left = g.limit;
     // Every brick has its own bright colour, picked so that neighbours rarely match.
     var PALETTE = ["#e8463a", "#f08a24", "#f2c230", "#3fae5a", "#2f8fe0", "#7a5ae0", "#e05aa8", "#22b8b0"], tint = [];
@@ -220,7 +241,7 @@ var WALL_NEXT = null;                                    // set by the level pag
 
     // The zone gets narrower as the wall weakens, so the last stretch is the hardest.
     // It is also 2% shorter with each level (never less than 40% of its first size, so it stays hittable).
-    function zoneHalf() { return (0.07 + 0.06 * g.strength / 100) * Math.max(0.4, Math.pow(0.98, api.level)); }
+    function zoneHalf() { return (0.07 + 0.06 * g.strength / 100) * Math.max(0.4, Math.pow(0.98, api.level)) * (shop.diff === "medium" ? 0.8 : 1); }
     function zoneCentre() {
       var w = zoneHalf();
       var c = 0.5 + 0.28 * Math.sin(g.ph1) + 0.05 * Math.sin(g.ph2 + 1.7);
@@ -228,7 +249,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     }
     function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
     g.standing = g.blocks;
-    function press() { if (g.over || g.cleared) return; g.holding = true; g.started = true; api.start(); }
+    function press() { if (g.over || g.cleared || g.offer) return; g.holding = true; g.started = true; api.start(); }
     function hit(pos, b) { return pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y - 3 && pos.y <= b.y + b.h + 3; }
     function say(text) { g.note = text; g.noteT = 1.8; }
     function useBreak() {
@@ -305,6 +326,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     }
     function topBar(ctx) {
       if (g.screen === "home") { home(ctx); return; }
+      if (g.screen === "modes") { drawModes(ctx); return; }
       if (g.screen === "map") { drawMap(ctx); if (g.noteT > 0) api.plate(ctx, g.note, 160, 280, "signal"); return; }
       var secs = Math.ceil(g.left), low = secs <= 10 && !g.cleared;
       tile(ctx, B_TIME, g.frozen > 0 ? "\u2744 " + secs : secs + "s", g.frozen > 0 ? "brick" : (low ? "signal" : "line"), true);
@@ -445,13 +467,52 @@ var WALL_NEXT = null;                                    // set by the level pag
       });
       if (g.noteT > 0) api.plate(ctx, g.note, WX + WW / 2, E_Y + 40, "signal");
     }
+    // Hard, when the given time runs out: buy the last fifth, or stop there.
+    var O_BUY = { x: WX + WW / 2 - 104, y: WY + WH / 2 + 8, w: 120, h: 30 }, O_STOP = { x: WX + WW / 2 + 24, y: WY + WH / 2 + 8, w: 80, h: 30 };
+    function offerTap(pos) {
+      if (hit(pos, O_BUY)) { shop.coins -= EXTRA_COST; keep(); g.bought = true; g.offer = false; g.left = g.extra; g.limit += g.extra; sfx("confirm"); }
+      else if (hit(pos, O_STOP)) {
+        g.offer = false; g.over = true; sfx("whoosh");
+        if (g.mode === "sum") { fine(); rec().was[api.level] = accOf(api.level); rec().acc[api.level] = broken(); keep(); }
+      }
+    }
+    // The page between the play button and the levels: pick easy, medium or hard.
+    var D_BACK = { x: 8, y: 6, w: 54, h: 24 }, D_ROWS = MODES.map(function (m, i) { return { x: 24, y: 64 + i * 72, w: 272, h: 60, id: m[0] }; });
+    function drawModes(ctx) {
+      var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif";
+      ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 0, 320, H);
+      tile(ctx, D_BACK, "Back", "line");
+      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.font = "700 15" + font; ctx.fillText("Choose how hard", 175, 24);
+      ctx.font = "12" + font; ctx.fillText("Each one keeps its own levels.", 160, 50);
+      D_ROWS.forEach(function (b, i) {
+        var was = shop.diff; shop.diff = b.id; var at = highest(); shop.diff = was;
+        ctx.globalAlpha = 0.94; ctx.fillStyle = col.card; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.globalAlpha = 1;
+        ctx.strokeStyle = shop.diff === b.id ? col.go : col.line; ctx.lineWidth = shop.diff === b.id ? 3 : 1.5; ctx.strokeRect(b.x, b.y, b.w, b.h);
+        ctx.fillStyle = col.ink; ctx.textAlign = "left"; ctx.font = "700 17" + font; ctx.fillText(MODES[i][1], b.x + 12, b.y + 24);
+        ctx.textAlign = "right"; ctx.font = "700 12" + font; ctx.fillStyle = col.go; ctx.fillText("Level " + (at + 1), b.x + b.w - 12, b.y + 23);
+        ctx.textAlign = "left"; ctx.font = "11.5" + font; ctx.fillStyle = col.ink; ctx.fillText(MODES[i][2], b.x + 12, b.y + 45, b.w - 24);
+      });
+      ctx.textAlign = "left";
+    }
+    function modesTap(pos) {
+      if (hit(pos, D_BACK)) { g.screen = "home"; sfx("tap"); return; }
+      for (var i = 0; i < D_ROWS.length; i++) if (hit(pos, D_ROWS[i])) {
+        if (shop.diff !== D_ROWS[i].id) { shop.diff = D_ROWS[i].id; keep(); }
+        g.screen = "map"; g.page = Math.min(pages() - 1, Math.floor(highest() / 12)); sfx("confirm"); return;
+      }
+    }
     function words(ctx) {
       var cx = WX + WW / 2, cy = WY + WH / 2;
+      if (g.offer) {
+        api.plate(ctx, "Time is up: " + broken() + "% broken, " + passMark() + "% needed", cx, cy - 24, "signal");
+        tile(ctx, O_BUY, "+" + g.extra + "s for " + EXTRA_COST + " coins", "go", true); tile(ctx, O_STOP, "Stop", "line");
+        return;
+      }
       if (g.cleared) { api.big(ctx, g.score >= 100 ? "Wall broken" : g.score + "% broken", cx, cy);
         if (g.fined !== undefined) api.plate(ctx, "Lower than before: \u2212" + g.fined + " coins", cx, cy + 34, "signal");
         else api.plate(ctx, g.mode === "form" ? "For fun: no coins" : "+" + g.earned + " coins" + (g.full ? " (wallet full: " + WALLET + ")" : ""), cx, cy + 34, "go"); endButtons(ctx); }
       else if (false) { }
-      else if (g.over) { api.plate(ctx, "Time is up: " + broken() + "% broken, " + PASS + "% needed", cx, cy - 16, "signal"); if (g.mode === "sum") api.plate(ctx, "\u2212" + g.fined + " coins", cx, cy + 18, "signal"); endButtons(ctx); }
+      else if (g.over) { api.plate(ctx, "Time is up: " + broken() + "% broken, " + passMark() + "% needed", cx, cy - 16, "signal"); if (g.mode === "sum") api.plate(ctx, "\u2212" + g.fined + " coins", cx, cy + 18, "signal"); endButtons(ctx); }
       else if (g.noteT > 0) api.plate(ctx, g.note, cx, cy, "signal");
       else if (!g.started && g.screen === "play" && !g.infoOpen) api.plate(ctx, "Press and hold to push", cx, cy, "ink");
     }
@@ -466,15 +527,16 @@ var WALL_NEXT = null;                                    // set by the level pag
       step: function (dt) {
         if (g.shopNoteT > 0) g.shopNoteT -= dt;
         if ((g.screen === "map" || g.cleared || g.over) && g.noteT > 0) g.noteT -= dt;
-        if (g.cleared || g.over || g.shopOpen || g.infoOpen || g.screen !== "play") return;     // the home page, the Shop and the rules pause the game
+        if (g.cleared || g.over || g.offer || g.shopOpen || g.infoOpen || g.screen !== "play") return;     // the home page, the Shop and the rules pause the game
         if (g.started) {                                   // the clock, unless it is frozen
           if (g.frozen > 0) g.frozen -= dt; else g.left -= dt;
           if (g.left <= 0) {                               // time is up: 80% or more of the bricks broken passes the level
             g.left = 0;
-            if (broken() >= PASS) finish();
+            if (broken() >= passMark()) finish();
+            else if (g.extra > 0 && !g.bought && shop.coins >= EXTRA_COST) { g.offer = true; g.holding = false; sfx("tap"); }     // hard: the last fifth of the time can be bought
             else {
               g.over = true; g.holding = false; sfx("whoosh");
-              if (g.mode === "sum") { fine(); shop.was[api.level] = accOf(api.level); shop.acc[api.level] = broken(); keep(); }     // a failed counted redo: the new score stays and it costs coins
+              if (g.mode === "sum") { fine(); rec().was[api.level] = accOf(api.level); rec().acc[api.level] = broken(); keep(); }     // a failed counted redo: the new score stays and it costs coins
             }
             return;
           }
@@ -551,10 +613,12 @@ var WALL_NEXT = null;                                    // set by the level pag
         if (g.screen === "home") {
           if (hit(pos, B_SHOP)) { g.shopOpen = true; sfx("tap"); }
           else if (hit(pos, B_INFO_HOME)) { g.infoOpen = true; g.infoY = 0; sfx("tap"); }
-          else if (Math.pow(pos.x - PLAY.x, 2) + Math.pow(pos.y - PLAY.y, 2) < Math.pow(PLAY.r + 8, 2)) { g.screen = "map"; g.page = Math.floor(api.level / 12); sfx("confirm"); }
+          else if (Math.pow(pos.x - PLAY.x, 2) + Math.pow(pos.y - PLAY.y, 2) < Math.pow(PLAY.r + 8, 2)) { g.screen = "modes"; sfx("confirm"); }
           return;
         }
+        if (g.screen === "modes") { modesTap(pos); return; }
         if (g.screen === "map") { mapTap(pos); return; }
+        if (g.offer) { offerTap(pos); return; }
         if (g.cleared || g.over) { endTap(pos); return; }    // the round is over: only the three round buttons do anything
         if (hit(pos, B_INFO)) { g.infoOpen = true; g.infoY = 0; g.holding = false; sfx("tap"); return; }
         if (hit(pos, B_BREAK)) { useBreak(); return; }
@@ -573,8 +637,9 @@ var WALL_NEXT = null;                                    // set by the level pag
           return true;
         }
         if (isDown && (key === "i" || key === "I")) { g.infoOpen = true; g.infoY = 0; g.holding = false; return true; }
-        if (g.screen === "home") { if (isDown && (key === " " || key === "Enter") && (!e || !e.repeat)) { g.screen = "map"; sfx("confirm"); } return key === " " || key === "Enter"; }
-        if (g.screen === "map") { if (isDown && key === "Escape") { if (g.buy >= 0) g.buy = -1; else if (g.choice >= 0) g.choice = -1; else g.screen = "home"; } return true; }
+        if (g.screen === "home") { if (isDown && (key === " " || key === "Enter") && (!e || !e.repeat)) { g.screen = "modes"; sfx("confirm"); } return key === " " || key === "Enter"; }
+        if (g.screen === "map") { if (isDown && key === "Escape") { if (g.buy >= 0) g.buy = -1; else if (g.choice >= 0) g.choice = -1; else g.screen = "modes"; } return true; }
+        if (g.screen === "modes") { if (isDown && key === "Escape") g.screen = "home"; return true; }
         if (isDown && (key === "b" || key === "B")) { if (!e || !e.repeat) useBreak(); return true; }
         if (isDown && (key === "f" || key === "F")) { if (!e || !e.repeat) useFreeze(); return true; }
         if (g.over) { if (isDown && (!e || !e.repeat)) { if (g.mode !== "sum") WALL_NEXT = { mode: g.mode }; api.restart(); } return true; }
@@ -587,7 +652,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         if (g.over) return ["Time is up", "Home, play again or next level"];
         if (g.screen === "home") return ["Tap play to start", shop.coins + " coins"];
         if (g.screen === "map") return ["Choose a level", "Passed levels show your accuracy"];
-        return [broken() + "% of the bricks broken (" + PASS + "% passes)", Math.ceil(g.left) + "s left of " + g.limit + "s"];
+        return [broken() + "% of the bricks broken (" + passMark() + "% passes)", Math.ceil(g.left) + "s left of " + g.limit + "s"];
       }
     };
   }

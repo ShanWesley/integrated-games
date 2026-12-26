@@ -175,6 +175,34 @@
       DRIVE_NEXT = null;
       if (g.free) g.goal = 1e12;                              // a free ride has no end
       function oneWayAt(s) { return s >= g.street.from ? g.street.one : g.street.before; }
+      // ---- When a drive ends: round buttons for home, driving it again, and (in Career) the next level.
+      var END_Y = 200, END = [{ what: "home", sign: "\ud83c\udfe0", x: 160 - 62 }, { what: "again", sign: "\u21ba", x: 160 }, { what: "next", sign: "\u27a1\ufe0f", x: 160 + 62 }];
+      function nextOpen() { return !g.free && (g.done || api.level + 1 <= api.top); }
+      function endTap(pos) {                                 // pos is measured in the road picture
+        if (g.over && Date.now() - g.overAt < 700) return;   // a short pause, so a held finger does nothing by accident
+        for (var i = 0; i < END.length; i++) {
+          var b = END[i];
+          if (b.what === "next" && g.free) continue;
+          if (Math.pow(pos.x - b.x, 2) + Math.pow(pos.y - END_Y, 2) > 26 * 26) continue;
+          if (b.what === "home") { DRIVE_NEXT = null; api.restart(); }
+          else if (b.what === "again") { DRIVE_NEXT = { free: g.free }; api.restart(); }
+          else if (!nextOpen()) say("Level " + (api.level + 2) + " is locked: finish this one first", 2.5);
+          else { DRIVE_NEXT = { free: false }; api.goto(api.level + 1); }
+          return;
+        }
+      }
+      function endButtons(ctx) {
+        END.forEach(function (b) {
+          if (b.what === "next" && g.free) return;
+          ctx.globalAlpha = b.what === "next" && !nextOpen() ? 0.45 : 1;
+          ctx.fillStyle = api.col.card; ctx.beginPath(); ctx.arc(b.x, END_Y, 22, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = api.col.go; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = api.col.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.font = (b.what === "again" ? "700 26px" : "20px") + " 'Atkinson Hyperlegible', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', Arial, sans-serif";
+          ctx.fillText(b.sign, b.x, END_Y + 1);
+          ctx.globalAlpha = 1; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+        });
+      }
       function again() { if (!g.free) DRIVE_NEXT = { free: false }; api.restart(); }      // a failed level starts again at once; a free ride goes back to the menu
       // Coins for a finished level: 50, less a discount for the driver aids you used, less 10 for each minor.
       // A level pays 50 coins, or 75 in the second half of each page of twelve levels (levels 7 to 12, 19 to 24, ...).
@@ -2319,6 +2347,7 @@
             api.big(ctx, "You have arrived", DW / 2, 92);
             if (g.pay) api.plate(ctx, (g.pay.won >= 0 ? "+" : "\u2212") + Math.abs(g.pay.won) + " coins" + (g.pay.bonus ? " \u00b7 weather +" + g.pay.bonus : "") + (g.pay.aid ? " \u00b7 " + g.pay.aid + " \u2212" + g.pay.cut * 100 + "%" : "") + (g.minors ? " \u00b7 minors \u2212" + g.minors * MINOR_COST : ""), DW / 2, 128, g.pay.won > 0 ? "go" : "signal");
             if (g.minors) api.plate(ctx, "Minors: " + minorList(), DW / 2, 158, "ink");
+            endButtons(ctx);
           }
           else if (g.noteT > 0) api.plate(ctx, g.note, DW / 2, g.waiting && !selfDriving() ? 104 : 74, /Bump|Off the road|red light|Zebra|give way|pedestrian|Lane departure|Emergency|violation|Wrong way|Solid line|Head-on|Cannot proceed|is red|No lane lines|Turn-only|now to take|Minor/.test(g.note) ? "signal" : "ink");
           else if (!g.started && g.screen === "drive") api.plate(ctx, selfDriving() ? "Tap Self-driving and let the car drive" : "Tap ACC and let the car drive", DW / 2, 74, "ink");
@@ -2357,8 +2386,9 @@
             ctx.globalAlpha = 0.6; ctx.fillStyle = "#000000"; ctx.fillRect(-MID.x, 0, VW, VIEW_H); ctx.globalAlpha = 1;
             api.big(ctx, "Game over", DW / 2, 118, "signal");
             api.plate(ctx, g.over, DW / 2, 150, "ink");
-            if (g.minors && !g.free) api.plate(ctx, "Minors: " + minorList(), DW / 2, 226, "ink");
-            api.plate(ctx, g.free ? "Tap here to go back to the menu" : "Tap here to try the level again", DW / 2, 192, "ink");
+            if (g.minors && !g.free) api.plate(ctx, "Minors: " + minorList(), DW / 2, 244, "ink");
+            endButtons(ctx);
+            if (g.noteT > 0 && /locked/.test(g.note)) api.plate(ctx, g.note, DW / 2, 244, "signal");
           }
           ctx.restore();
           if (g.menu) { ctx.save(); ctx.translate(PANEL_X, 0); ctx.scale(PANEL_K, PANEL_K); drawPanel(ctx); ctx.restore(); }
@@ -2371,7 +2401,7 @@
           if (g.screen !== "drive") { menuTap({ x: pos.x - MX, y: pos.y - MY }); return; }
           if (g.menu) { tapPanel({ x: (pos.x - PANEL_X) / PANEL_K, y: pos.y / PANEL_K }); return; }
           pos = { x: pos.x - DASH.x, y: pos.y - DASH.y };    // measured from the corner of the dashboard
-          if (g.over) { if (Date.now() - g.overAt > 700) again(); return; }   // a short pause, so a held finger does not restart by accident
+          if (g.over || g.done) { endTap({ x: raw.x - MID.x, y: raw.y - MID.y }); return; }   // the drive is over: only the round buttons do anything
           var id = e && e.pointerId !== undefined ? e.pointerId : 0, name = hit(pos);
           if (name === "acc") toggleAcc();
           else if (name === "centring") { if (selfDriving()) selfButton(); else toggleCentring(); }
