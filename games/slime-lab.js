@@ -7,7 +7,7 @@
     id: "slime-lab",
     name: "Slime lab",
     tagline: "Mix paints in the right ratio to make each level's colour, then poke, bounce, squeeze and fold the slime.",
-    how: "The recipe at the top shows the level's colour and the ratio of paints that makes it, such as 2 red to 1 blue. Tap the pots to add paint in that ratio (4 red and 2 blue works as well), add at least one glue and one activator, and anything else you like. Tap Stir it and drag round and round in the bowl. Your mix shows the ratio you have so far. If it matches, the level is done; if not, play with the slime anyway and tap Make another. Finished slime: poke it, drag an edge to fold it, press B to throw it up, and hold the up and down arrows together to squeeze it. The gear opens Settings, where you choose the place. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
+    how: "The recipe at the top shows the level's colour and the ratio of paints that makes it, such as 2 red to 1 blue. Tap the pots to add paint in that ratio (4 red and 2 blue works as well), add at least one glue and one activator, and anything else you like. Tap Stir it and drag round and round in the bowl. Your mix shows the ratio you have so far. If it matches, the level is done; if not, play with the slime anyway and tap Make another. Finished slime: poke it, drag an edge to fold it, use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
     width: 320,
     height: 370,
     playAfterWin: true,
@@ -235,7 +235,20 @@
 
       // ---- The finished slime fills the whole screen (see slime-3d.js). If that cannot run
       // on this device, the older, smaller slime below is used instead.
-      var arrows = { up: false, down: false, both: false };
+      var arrows = { up: false, down: false, left: false, right: false, s: false, both: false };
+      // Buttons for the finished slime, so a phone can do what the keys do. Bounce is a tap;
+      // the other three work for as long as you hold them.
+      var PLAY = [{ id: "bounce", label: "Bounce", x: 4 }, { id: "squeeze", label: "Squeeze", x: 83 }, { id: "stretch", label: "Stretch", x: 162 }, { id: "merge", label: "Merge", x: 241 }];
+      var PLAY_Y = 302, PLAY_W = 75, PLAY_H = 26, held = "";
+      function playAt(pos) { for (var k = 0; k < PLAY.length; k++) if (pos.x >= PLAY[k].x && pos.x <= PLAY[k].x + PLAY_W && pos.y >= PLAY_Y - 3 && pos.y <= PLAY_Y + PLAY_H + 3) return PLAY[k].id; return ""; }
+      function hands() {                                   // tell the slime what the keys and buttons are asking for
+        if (!surf || surfFailed) return;
+        var squeeze = (arrows.up && arrows.down) || held === "squeeze";
+        if (squeeze && !arrows.both) sfx("squish");
+        arrows.both = squeeze;
+        surf.squeeze(squeeze); surf.stretch(arrows.s || held === "stretch"); surf.merge((arrows.left && arrows.right) || held === "merge");
+      }
+      function letGoAll() { arrows.up = arrows.down = arrows.left = arrows.right = arrows.s = false; held = ""; hands(); }
       var H = 370, surf = null, surfFailed = false, lastSurfT = 0;
       function surface() {
         if (surfFailed || !window.Slime3D) return null;
@@ -253,18 +266,21 @@
         if (!s || !g.blob) return false;
         try {
           // a soft shadow on the table under the slime
-          var up = s.lift(), R = slimeR() * (1 - Math.min(0.3, up / 260)), sx = g.blob.cx + 5, sy = g.blob.cy + 9;   // higher up, the shadow is smaller and fainter
-          var shade = ctx.createRadialGradient(sx, sy, R * 0.75, sx, sy, R * 1.14);
-          shade.addColorStop(0, "rgba(0,0,0," + (0.34 - Math.min(0.16, up / 400)).toFixed(2) + ")"); shade.addColorStop(1, "rgba(0,0,0,0)");
-          var cr = s.crease(), c0 = onScreen(sx, sy, 0), c1 = onScreen(sx + R, sy, 0), c2 = onScreen(sx, sy + R, 0);
-          ctx.save();
-          ctx.translate(c0.x, c0.y); ctx.scale((c1.x - c0.x) / R, (c2.y - c0.y) / R); ctx.translate(-sx, -sy);   // lay the shadow down on the table as you see it
-          if (cr && up < 1) {                                // folded: no shadow where the slime has been lifted away
-            var far = 600, ax = cr.x + 5 - cr.ny * far, ay = cr.y + 9 + cr.nx * far, bx2 = cr.x + 5 + cr.ny * far, by2 = cr.y + 9 - cr.nx * far;
-            ctx.beginPath(); ctx.moveTo(ax + cr.nx * 6, ay + cr.ny * 6); ctx.lineTo(bx2 + cr.nx * 6, by2 + cr.ny * 6); ctx.lineTo(bx2 - cr.nx * far, by2 - cr.ny * far); ctx.lineTo(ax - cr.nx * far, ay - cr.ny * far); ctx.closePath(); ctx.clip();
-          }
-          ctx.fillStyle = shade; ctx.fillRect(sx - R * 1.2, sy - R * 1.2, R * 2.4, R * 2.4);
-          ctx.restore();
+          var up = s.lift(), cr = s.crease(), lumps = s.parts();
+          lumps.forEach(function (lump) {
+            var R = lump.R * (1 - Math.min(0.3, up / 260)), sx = lump.x + 5, sy = lump.y + 9;   // higher up, the shadow is smaller and fainter
+            var shade = ctx.createRadialGradient(sx, sy, R * 0.75, sx, sy, R * 1.14);
+            shade.addColorStop(0, "rgba(0,0,0," + (0.34 - Math.min(0.16, up / 400)).toFixed(2) + ")"); shade.addColorStop(1, "rgba(0,0,0,0)");
+            var c0 = onScreen(sx, sy, 0), c1 = onScreen(sx + R, sy, 0), c2 = onScreen(sx, sy + R, 0);
+            ctx.save();
+            ctx.translate(c0.x, c0.y); ctx.scale((c1.x - c0.x) / R, (c2.y - c0.y) / R); ctx.translate(-sx, -sy);   // lay the shadow down on the table as you see it
+            if (cr && up < 1 && lumps.length === 1) {          // folded: no shadow where the slime has been lifted away
+              var far = 600, ax = cr.x + 5 - cr.ny * far, ay = cr.y + 9 + cr.nx * far, bx2 = cr.x + 5 + cr.ny * far, by2 = cr.y + 9 - cr.nx * far;
+              ctx.beginPath(); ctx.moveTo(ax + cr.nx * 6, ay + cr.ny * 6); ctx.lineTo(bx2 + cr.nx * 6, by2 + cr.ny * 6); ctx.lineTo(bx2 - cr.nx * far, by2 - cr.ny * far); ctx.lineTo(ax - cr.nx * far, ay - cr.ny * far); ctx.closePath(); ctx.clip();
+            }
+            ctx.fillStyle = shade; ctx.fillRect(sx - R * 1.2, sy - R * 1.2, R * 2.4, R * 2.4);
+            ctx.restore();
+          });
           var scale = ctx.getTransform ? ctx.getTransform().a : 1;
           s.view(seated);
           var picture = s.render(Math.round(W * scale), Math.round(H * scale), placed() && window.Stage3D ? window.Stage3D.dark() : false);
@@ -325,7 +341,7 @@
         ctx.fillStyle = col.muted; ctx.font = small; ctx.fillText("+ glue, activator", x + 2, 22);
         strip(ctx, 4, 35, 278, 22);
         ctx.fillStyle = col.muted; ctx.font = small;
-        if (g.phase === "done" && surf && !surfFailed && (g.matched || g.won)) ctx.fillText("B = throw up     \u2191 and \u2193 together = squeeze", 10, 50);
+        if (g.phase === "done" && surf && !surfFailed && (g.matched || g.won)) ctx.fillText("Keys: B bounce \u00b7 \u2191\u2193 squeeze \u00b7 S stretch \u00b7 \u2190\u2192 merge", 10, 50);
         else {
           ctx.fillText("Your mix", 10, 50);
           var mine = ratioOf(g.have);
@@ -526,7 +542,7 @@
           if (g.noteT > 0) g.noteT -= dt;
           if (g.phase === "stir" && g.keyStir) stirBy(dt * Math.PI * 2 * 0.6);
           if (g.phase === "done" && g.blob) blobStep(dt);
-          if (g.phase === "done" && surf && !surfFailed) surf.step(dt);
+          if (g.phase === "done" && surf && !surfFailed) { surf.step(dt); if (surf.snapped()) { sfx("crack"); g.note = "It snapped. Hold Merge to join it again"; g.noteT = 3; } }
         },
 
         draw: function (ctx) {
@@ -543,6 +559,11 @@
             if (!in3d) blobDraw(ctx);
             button(ctx, AGAIN, g.matched || g.won ? "Make another" : "Try again", g.matched || g.won ? "line" : "go");
             if (surf && !surfFailed && surf.folded()) button(ctx, UNFOLD, "Unfold");
+            if (surf && !surfFailed) PLAY.forEach(function (b) {
+              var on = held === b.id || (b.id === "squeeze" && arrows.both) || (b.id === "stretch" && arrows.s) || (b.id === "merge" && arrows.left && arrows.right);
+              ctx.globalAlpha = b.id === "merge" && !surf.inTwo() ? 0.45 : 1;       // nothing to merge until it has snapped
+              button(ctx, { x: b.x, y: PLAY_Y, w: PLAY_W, h: PLAY_H }, b.label, on ? "go" : "line"); ctx.globalAlpha = 1;
+            });
             if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 104, g.matched ? "go" : "ink");
             if (g.menu) drawMenu(ctx);
             return;
@@ -623,7 +644,8 @@
             else { var tile = tileAt(at.x, at.y); if (tile) add(tile.key); }
           } else if (g.phase === "stir") {
             g.stirring = true; g.lastA = pointerAngle(at);
-          } else if (inside(pos, AGAIN)) reset();
+          } else if (inside(pos, AGAIN)) { letGoAll(); reset(); }
+          else if (surf && !surfFailed && playAt(pos)) { var what = playAt(pos); if (what === "bounce") { if (surf.bounce()) sfx("bounce"); } else { held = what; hands(); } }
           else if (surf && !surfFailed && surf.folded() && inside(pos, UNFOLD)) { surf.unfold(); sfx("swish"); }
           else { blobTouch(at); if (surf && !surfFailed && surf.press(at.x, at.y) === "fold") sfx("swish"); }
         },
@@ -643,19 +665,14 @@
           }
           g.lastA = a;
         },
-        up: function () { g.stirring = false; g.lastA = null; blobRelease(); if (surf) surf.release(); },
-        cancel: function () { g.stirring = false; g.lastA = null; g.keyStir = false; blobRelease(); arrows.up = arrows.down = arrows.both = false; if (surf) { surf.release(); surf.squeeze(false); } },
+        up: function () { g.stirring = false; g.lastA = null; blobRelease(); if (surf) surf.release(); if (held) { held = ""; hands(); } },
+        cancel: function () { g.stirring = false; g.lastA = null; g.keyStir = false; blobRelease(); if (surf) surf.release(); letGoAll(); },
         key: function (key, isDown) {
           if (g.menu) { if (isDown && (key === "Escape" || key === "Enter")) g.menu = false; return true; }
           // The finished slime: B makes it bounce, and holding the up and down arrows together squeezes it.
-          if (key === "ArrowUp" || key === "ArrowDown") {
-            if (g.phase !== "done") return false;
-            if (key === "ArrowUp") arrows.up = isDown; else arrows.down = isDown;
-            var both = arrows.up && arrows.down;
-            if (surf && !surfFailed) { if (both && !arrows.both) sfx("squish"); surf.squeeze(both); }
-            arrows.both = both;
-            return true;
-          }
+          var arrow = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", s: "s", S: "s" }[key];
+          if (arrow && g.phase === "done") { arrows[arrow] = isDown; hands(); return true; }
+          if (arrow && arrow !== "s") return false;
           if ((key === "b" || key === "B") && g.phase === "done") { if (isDown && surf && !surfFailed && surf.bounce()) sfx("bounce"); return true; }
           if (key === " ") { g.keyStir = isDown; if (isDown) begin(); return true; }
           if (!isDown) return false;

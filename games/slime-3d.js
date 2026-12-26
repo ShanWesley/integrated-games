@@ -49,7 +49,7 @@
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
       geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage));
       geo.setIndex(index);
-      var uniforms = { uMid: { value: new THREE.Vector2(W / 2, H / 2) }, uR: { value: 90 }, uCol: { value: new THREE.Color(0xc0308a) }, uGlit: { value: 0.1 }, uT: { value: 0 }, uDim: { value: 1 },
+      var uniforms = { uMid: { value: new THREE.Vector2(W / 2, H / 2) }, uR: { value: 90 }, uCol: { value: new THREE.Color(0xc0308a) }, uGlit: { value: 0.1 }, uT: { value: 0 }, uSep: { value: 0 }, uK: { value: 1 }, uDim: { value: 1 },
         uFold: { value: new THREE.Vector4(0, 0, 1, 0) }, uFoldOn: { value: 0 }, uFlap: { value: 0 } };   // uFold: a point on the fold line, and which way the folded side lies
       // The slime is drawn twice when it is folded: once as it lies, with the folded part cut
       // away, and once more for the flap, which is that part flipped over the fold line.
@@ -73,7 +73,11 @@
           "precision highp float;",
           "varying vec3 vN; varying vec2 vP; varying float vH; varying float vSide;",
           "uniform vec4 uFold; uniform float uFoldOn; uniform float uFlap;",
-          "uniform vec3 uCol; uniform float uGlit; uniform float uT; uniform float uDim; uniform vec2 uMid; uniform float uR;",
+          "uniform vec3 uCol; uniform float uGlit; uniform float uT; uniform float uDim; uniform vec2 uMid; uniform float uR; uniform float uSep; uniform float uK;",
+          // The outline is two round lumps blended together. Sitting on the same spot they make one
+          // circle; pulled apart they make a neck between them, and with no blending, two blobs.
+          "float reach(vec2 p) { float a = length(p - uMid - vec2(uSep, 0.0)), b = length(p - uMid + vec2(uSep, 0.0)), k = max(uK, 0.001);",
+          "  float t = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, t) - k * t * (1.0 - t); }",
           "float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
           "float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
           "  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }",
@@ -110,7 +114,7 @@
           "  if (uFlap > 0.5) col *= 0.82 + 0.18 * smoothstep(0.0, 7.0, vSide);",
           "  else if (uFoldOn > 0.5) { vec2 r = vP - 2.0 * vSide * uFold.zw; col *= 1.0 - 0.38 * smoothstep(uR + 8.0, uR - 3.0, length(r - uMid)) * smoothstep(0.0, -2.0, vSide); }",
           // only the round blob is drawn: the edge fades out over a pixel or two so it is smooth
-          "  float edge = smoothstep(uR, uR - 1.2, length(vP - uMid));",
+          "  float edge = smoothstep(uR, uR - 1.2, reach(vP));",
           "  if (edge <= 0.0) discard;",
           "  gl_FragColor = vec4(col * uDim * edge, edge);",
           "}"
@@ -189,12 +193,36 @@
         uniforms.uFoldOn.value = showing ? 1 : 0; flap.visible = showing;
         if (showing) uniforms.uFold.value.set((fold.from.x + fold.at.x) / 2, (fold.from.y + fold.at.y) / 2, dx / d, dy / d);
       }
+      // ---- Stretching: the slime is two lumps, sep apart from the middle. Normally they sit on
+      // the same spot. Hold stretch and they move apart with a neck between them; past a point
+      // the neck snaps and there are two blobs. Hold merge and they creep back and join again.
+      var sep = 0, joinK = 1, lobe = 60, apart = false, pulling = false, merging = false, snaps = 0, joins = 0, snapped = false;
+      function blend(a, b, k) { k = Math.max(k, 0.001); var t = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / k)); return b + (a - b) * t - k * t * (1 - t); }
+      function reach(x, y) {
+        var dy = y - blob.y, ax = x - blob.x - sep, bx = x - blob.x + sep;
+        return blend(Math.sqrt(ax * ax + dy * dy), Math.sqrt(bx * bx + dy * dy), joinK);
+      }
+      function stretchStep(dt) {
+        var full = blob.R;                                   // the radius of the slime as one blob
+        if (!apart) {
+          if (pulling && !fold.on) sep += 30 * dt; else sep = Math.max(0, sep - (sep * 5 + 4) * dt);     // let go early and it springs back
+          if (sep > full * 0.95) { apart = true; snaps++; snapped = true; squashV += 2; }                  // stretched too far: it snaps
+        } else {
+          if (merging) sep -= 13 * dt; else sep += (full * 1.02 - sep) * Math.min(1, 6 * dt);          // apart they settle side by side
+          if (sep < full * 0.9) { apart = false; joins++; squashV += 1.5; }                             // close enough: they stick together again
+        }
+        var want = apart ? 0 : 1.1 * full;                    // how strongly the two lumps blend into each other
+        joinK += (want - joinK) * Math.min(1, (apart ? 22 : 5) * dt);
+        lobe = full * 0.725;
+        uniforms.uSep.value = sep; uniforms.uK.value = joinK; uniforms.uR.value = lobe;
+      }
       function shape() {                                   // heights and the slope of the surface at every point
         var i, j, k;
+        var deepest = lobe - blend(0, 2 * sep, joinK);      // how far inside the outline the middle of a lump is
         for (j = 0; j < GH; j++) for (i = 0; i < GW; i++) {    // a dome, with the folds and your dents on top of it
           k = j * GW + i;
-          var bx = i * CELL - blob.x, by = j * CELL - blob.y, s2 = (bx * bx + by * by) / (blob.R * blob.R);
-          pos[k * 3 + 2] = s2 >= 1 ? 0 : size * 0.3 * Math.max(0.25, 1 - 0.42 * squash) * (1 + 1.1 * pinch) * Math.sqrt(1 - s2) + (rest[k] + h[k]) * (1 - s2 * s2);
+          var away = Math.max(0, 1 - (lobe - reach(i * CELL, j * CELL)) / deepest), s2 = away * away;
+          pos[k * 3 + 2] = s2 >= 1 ? 0 : size * 0.3 * (deepest / Math.max(1, blob.R)) * Math.max(0.25, 1 - 0.42 * squash) * (1 + 1.1 * pinch) * Math.sqrt(1 - s2) + (rest[k] + h[k]) * (1 - s2 * s2);
         }
         for (j = 0; j < GH; j++) for (i = 0; i < GW; i++) {
           k = j * GW + i;
@@ -219,12 +247,16 @@
         },
         fresh: function () { settle(1 + Math.random() * 50); finger = null; fold.on = false; fold.held = false; squash = 0; squashV = 2.5; },
         // Where the round slime sits and how big it is, in game units.
-        round: function (x, y, R) { home.x = x; home.y = y; lift = 0; liftV = 0; blob.x = x; blob.y = y; blob.R = R; size = R; uniforms.uMid.value.set(x, y); uniforms.uR.value = R; },
-        inside: function (x, y) { var dx = x - blob.x, dy = y - blob.y; return dx * dx + dy * dy < size * size; },
+        round: function (x, y, R) { home.x = x; home.y = y; lift = 0; liftV = 0; blob.x = x; blob.y = y; blob.R = R; size = R; uniforms.uMid.value.set(x, y); sep = 0; apart = false; pulling = merging = false; joinK = 1.1 * R; stretchStep(0); },
+        inside: function (x, y) { return reach(x, y) < lobe; },
         // Says what the press did: "fold" (took hold of an edge or the flap), "poke", or "" (missed).
         press: function (x, y) {
           var dx = x - blob.x, dy = y - blob.y, d = Math.sqrt(dx * dx + dy * dy);
           var ax = x - fold.at.x, ay = y - fold.at.y;
+          if (sep > 2) {                                        // stretched or in two: it can be poked but not folded
+            if (reach(x, y) < lobe) { finger = { x: x, y: y, vx: 0, vy: 0, tx: x, ty: y }; pokes++; squashV += 2.4; return "poke"; }
+            return "";
+          }
           if (fold.on && ax * ax + ay * ay < 30 * 30) { fold.held = true; fold.to.x = x; fold.to.y = y; squashV += 1.2; return "fold"; }   // took the flap again
           if (d > size * 0.7 && d < size + 12) {                // took hold of the edge: a new fold starts here
             fold.on = true; fold.held = true; folds++;
@@ -254,6 +286,16 @@
         // Thrown up about two feet and caught by the table again.
         bounce: function () { if (lift < 2) { liftV = pov ? 400 : 280; lift = 0.01; squashV -= 2.5; hops++; return true; } return false; },
         squeeze: function (on) { squeezed = !!on; },
+        stretch: function (on) { pulling = !!on; if (pulling && fold.on) { fold.held = false; fold.to.x = fold.from.x; fold.to.y = fold.from.y; } },   // a folded slime opens out first
+        merge: function (on) { merging = !!on; },
+        inTwo: function () { return apart; },
+        snapped: function () { var was = snapped; snapped = false; return was; },     // true once, just after the slime snaps in two
+        // The round lumps the slime is made of right now, for its shadow: one, or two side by side.
+        parts: function () {
+          if (sep < 2) return [{ x: blob.x, y: blob.y, R: blob.R }];
+          var r = apart ? lobe : lobe + (blob.R - lobe) * Math.max(0, 1 - sep / (blob.R * 0.6));
+          return [{ x: blob.x - sep, y: blob.y, R: r }, { x: blob.x + sep, y: blob.y, R: r }];
+        },
         // Where you look from: null for straight down, or { pos, look, fov } as in stage-3d.js.
         view: function (v) {
           var key = v ? v.pos.join() + "|" + v.look.join() + "|" + v.fov : "";
@@ -286,7 +328,8 @@
           }
           blob.y = pov ? home.y : home.y - lift; uniforms.uMid.value.set(blob.x, blob.y);
           base.position.z = flap.position.z = pov ? lift : 0;      // from your seat it really leaves the table
-          blob.R = size * (1 + 0.08 * squash) * (1 - 0.32 * pinch); uniforms.uR.value = blob.R;
+          blob.R = size * (1 + 0.08 * squash) * (1 - 0.32 * pinch);
+          stretchStep(dt);
           foldStep(dt);
         },
         // Draws the slime and gives back the canvas holding the picture.
@@ -299,7 +342,7 @@
         },
         info: function () {                                // for looking inside while testing
           var low = 0, high = 0; for (var k = 0; k < N; k++) { if (h[k] < low) low = h[k]; if (h[k] > high) high = h[k]; }
-          return { points: N, deepest: low, highest: high, pokes: pokes, pressing: !!finger, folded: fold.on, folds: folds, squash: squash, lift: lift, hops: hops, squeezed: squeezed, pinch: pinch, R: blob.R, flapShown: flap.visible };
+          return { points: N, deepest: low, highest: high, pokes: pokes, pressing: !!finger, folded: fold.on, folds: folds, squash: squash, lift: lift, hops: hops, squeezed: squeezed, pinch: pinch, R: blob.R, sep: sep, apart: apart, snaps: snaps, joins: joins, flapShown: flap.visible };
         },
         dispose: function () { try { geo.dispose(); material.dispose(); flapMaterial.dispose(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); } catch (e) {} }
       };

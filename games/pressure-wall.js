@@ -2,13 +2,13 @@
 // Press and hold to raise the pressure, let go to lower it. Keep the bar inside the moving
 // zone to wear the wall down. The wall fights back: it rebuilds while you are outside the
 // zone, and rebuilds a chunk if you push the pressure to the top.
-// Every level has a time limit. Seconds left over at the end become coins, and coins buy
+// Every level has a time limit. Breaking 80% or more of the bricks by then passes and earns coins, and coins buy
 // power-ups (break bricks at once, freeze the clock) and backdrops in the Shop.
 (window.WALL_GAMES = window.WALL_GAMES || []).push({
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. Break the whole wall before the time at the top left runs out. You earn 3 coins for finishing and 1 more for every 2 seconds left. Tap Shop to spend coins on power-ups and backdrops. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. Coins: 5 for 80%, 8 for 85%, 13 for 90%, 21 for 95% and 34 for the whole wall. Tap Shop to spend coins on power-ups and backdrops. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   height: 296,
   icon: {
@@ -41,6 +41,14 @@
       } catch (e) {}
     })();
     function keep() { try { var text = JSON.stringify(shop); if (window.Store) window.Store.set(SHOP_KEY, text); else localStorage.setItem(SHOP_KEY, text); } catch (e) {} }
+    // Coins for how much of the wall is down when the level ends. Under 80% does not pass.
+    var PASS = 80, PRIZES = [[100, 34], [95, 21], [90, 13], [85, 8], [80, 5]];
+    function broken() { return Math.floor((g.blocks - Math.ceil(g.strength / 100 * g.blocks - 1e-9)) / g.blocks * 100 + 1e-9); }   // percent of the bricks broken
+    function prize(pct) { for (var k = 0; k < PRIZES.length; k++) if (pct >= PRIZES[k][0]) return PRIZES[k][1]; return 0; }
+    function finish() {
+      g.cleared = true; g.holding = false; g.score = broken();
+      g.earned = prize(g.score); shop.coins += g.earned; keep(); api.win();
+    }
     var BREAK_COST = 8, FREEZE_COST = 6, BREAK_BRICKS = 3, FREEZE_SECONDS = 5;
     var BACKDROPS = [["plain", "Plain", 0], ["home", "Home", 15], ["balcony-summer", "Balcony, summer", 25], ["balcony-winter", "Balcony, winter", 25], ["bedroom-summer", "Bedroom, summer", 35], ["bedroom-winter", "Bedroom, winter", 35]];
     var B_TIME = { x: 6, y: 5, w: 48, h: 26 }, B_COINS = { x: 58, y: 5, w: 50, h: 26 }, B_BREAK = { x: 112, y: 5, w: 64, h: 26 }, B_FREEZE = { x: 180, y: 5, w: 68, h: 26 }, B_SHOP = { x: 252, y: 5, w: 62, h: 26 };
@@ -77,7 +85,7 @@
     function zoneHalf() { return (0.07 + 0.06 * g.strength / 100) / (1 + 0.012 * EXTRA); }
     function zoneCentre() {
       var w = zoneHalf();
-      var c = 0.5 + 0.3 * Math.sin(g.ph1) + 0.12 * Math.sin(g.ph2 + 1.7);
+      var c = 0.5 + 0.28 * Math.sin(g.ph1) + 0.05 * Math.sin(g.ph2 + 1.7);
       return api.clamp(c, w + 0.04, 0.9 - w);
     }
     function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
@@ -216,8 +224,8 @@
     }
     function words(ctx) {
       var cx = WX + WW / 2, cy = WY + WH / 2;
-      if (g.cleared) { api.big(ctx, "Wall broken", cx, cy); api.plate(ctx, "+" + g.earned + " coins: " + Math.floor(g.left) + "s left", cx, cy + 34, "go"); }
-      else if (g.over) { api.plate(ctx, "Time is up", cx, cy - 16, "signal"); api.plate(ctx, "Tap to try again", cx, cy + 18, "ink"); }
+      if (g.cleared) { api.big(ctx, g.score >= 100 ? "Wall broken" : g.score + "% broken", cx, cy); api.plate(ctx, "+" + g.earned + " coins", cx, cy + 34, "go"); }
+      else if (g.over) { api.plate(ctx, "Time is up: " + broken() + "% broken, " + PASS + "% needed", cx, cy - 16, "signal"); api.plate(ctx, "Tap to try again", cx, cy + 18, "ink"); }
       else if (g.noteT > 0) api.plate(ctx, g.note, cx, cy, "signal");
       else if (!g.started) api.plate(ctx, "Press and hold to push", cx, cy, "ink");
     }
@@ -234,11 +242,15 @@
         if (g.cleared || g.over || g.shopOpen) return;     // the Shop pauses the game
         if (g.started) {                                   // the clock, unless it is frozen
           if (g.frozen > 0) g.frozen -= dt; else g.left -= dt;
-          if (g.left <= 0) { g.left = 0; g.over = true; g.holding = false; sfx("whoosh"); return; }
+          if (g.left <= 0) {                               // time is up: 80% or more of the bricks broken passes the level
+            g.left = 0;
+            if (broken() >= PASS) finish(); else { g.over = true; g.holding = false; sfx("whoosh"); }
+            return;
+          }
         }
         // The zone drifts up and down, faster as the wall weakens.
-        var drift = (0.7 + 0.9 * (1 - g.strength / 100)) * (1 + 0.02 * EXTRA);
-        g.ph1 += drift * dt; g.ph2 += 2.3 * drift * dt;
+        var drift = (0.38 + 0.34 * (1 - g.strength / 100)) * (1 + 0.02 * EXTRA);      // a calm glide, not a bounce
+        g.ph1 += drift * dt; g.ph2 += 1.6 * drift * dt;
         // The pressure bar is heavy: it speeds up and slows down gradually.
         g.v += (g.holding ? 1.6 : -1.8) * dt;
         g.v *= Math.max(0, 1 - 2.0 * dt);
@@ -258,11 +270,7 @@
         if (standing < g.standing) sfx(standing === 0 ? "crumble" : "crack"); else if (standing > g.standing) sfx("rebuild");
         g.standing = standing;
         if (g.noteT > 0) g.noteT -= dt;
-        if (g.strength <= 0) {
-          g.strength = 0; g.cleared = true; g.holding = false;
-          g.earned = 3 + Math.floor(g.left / 2); shop.coins += g.earned; keep();       // seconds left over become coins
-          api.win();
-        }
+        if (g.strength <= 0) { g.strength = 0; finish(); }
       },
 
       draw: function (ctx) {
@@ -325,7 +333,7 @@
       },
       status: function () {
         if (g.over) return ["Time is up", "Tap to try again"];
-        return ["Wall strength " + Math.ceil(g.strength) + "%", Math.ceil(g.left) + "s left of " + g.limit + "s. " + shop.coins + " coins"];
+        return [broken() + "% of the bricks broken (" + PASS + "% passes)", Math.ceil(g.left) + "s left of " + g.limit + "s. " + shop.coins + " coins"];
       }
     };
   }
