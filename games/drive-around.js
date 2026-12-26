@@ -104,10 +104,10 @@
       var tablet = window.innerWidth >= 700 && (navigator.maxTouchPoints || 0) > 0;
       if (tablet) { roomH = Math.max(roomH, window.innerHeight - 16); ratio = roomW / roomH; }   // a tablet gives the game its whole height
       // Side by side or stacked: whichever draws the buttons and words larger in this window.
-      var big = window.innerWidth >= 820, sideBySide = Math.min(roomW / 600, roomH / 290) > Math.min(roomW / 320, roomH / 470) * 1.05;
+      var big = window.innerWidth >= 820, sideBySide = Math.min(roomW / 650, roomH / 290) > Math.min(roomW / 320, roomH / 470) * 1.05;
       var DW = 320, VIEW_H = 290, DASH_H = 180;
       var H = sideBySide ? VIEW_H : VIEW_H + DASH_H;
-      var W = sideBySide ? api.clamp(Math.round(H * ratio), 600, 900) : (big && ratio > 0.9 ? api.clamp(Math.round(H * ratio), 320, 640) : 320);
+      var W = sideBySide ? api.clamp(Math.round(H * ratio), 650, 900)       /* at least 650, so the road picture is wide enough for its messages */ : (big && ratio > 0.9 ? api.clamp(Math.round(H * ratio), 320, 640) : 320);
       var VW = sideBySide ? W - DW : W, OX = (W - DW) / 2;
       var TOP = sideBySide ? { x: VW, y: 0 } : { x: OX, y: 0 }, MID = { x: (VW - DW) / 2, y: 0 }, DASH = sideBySide ? { x: VW, y: -DASH_H } : { x: OX, y: 0 };
       var PANEL_K = Math.min(1, H / 470), PANEL_X = (W - DW * PANEL_K) / 2;      // Settings is shrunk to fit a short picture
@@ -799,6 +799,7 @@
       }
       function toggleCentring() {
         if (selfDriving() && !g.overridden) { say("Self-driving always keeps lane centring on"); return; }
+        if (g.resFail) { say("Lane centring not available on this street"); return; }
         if (g.overridden) { g.overridden = false; g.centringWanted = g.centringWanted || !selfDriving(); }    // after steering by hand, one tap brings it back
         else g.centringWanted = !g.centringWanted;
         syncCentring();
@@ -1028,8 +1029,8 @@
         if (resNow !== g.resFail) {
           var hadCentring = g.centring;
           g.resFail = resNow; syncCentring();
-          if (resNow && hadCentring) { g.resAlarm = 3.5; say("No lane lines here: lane centring is off. Steer yourself", 4); }
-          else if (!resNow && g.centring) say("Lane lines are back: lane centring on", 2.5);
+          if (resNow && hadCentring) { g.resAlarm = 3.5; say("Lane centring not available: steer yourself", 4); }
+          else if (!resNow && g.centring) say("Lane centring available again: on", 2.5);
         }
         if (g.resAlarm > 0) { g.resAlarm -= dt; if (!g.over && !g.done) g.takeOver = true; }
         // Cruise is driving but traffic light control is off, so nothing will stop the car for this
@@ -2112,7 +2113,7 @@
         c.fillStyle = col.paper; c.fillRect(0, VIEW_H, DW, DASH_H);
         button(c, B.laneL, "\u25C0 Steer", held("laneL"));
         if (selfDriving()) button(c, B.centring, g.acc ? "Self-driving ON" : "Self-driving OFF", g.acc && g.centring, "go");
-        else button(c, B.centring, g.centring ? "Lane centring ON" : (g.overridden && g.acc ? "Centring OFF: tap to resume" : (g.centringWanted ? "Lane centring READY (needs ACC)" : "Lane centring OFF")), g.centring, "go");
+        else button(c, B.centring, g.resFail ? "Lane centring not available" : g.centring ? "Lane centring ON" : (g.overridden && g.acc ? "Centring OFF: tap to resume" : (g.centringWanted ? "Lane centring READY (needs ACC)" : "Lane centring OFF")), g.centring, "go");
         button(c, B.laneR, "Steer \u25B6", held("laneR"));
         if (!selfDriving()) button(c, B.acc, "ACC " + (g.acc ? "ON" : "OFF"), g.acc, "go");
         if (selfDriving()) {                                  // Self-driving chooses its own speed and gap, so these only show what it chose
@@ -2310,19 +2311,6 @@
           ctx.fillStyle = toMajor > 400 ? col.muted : (rightLane ? col.go : col.signal);
           ctx.font = "700 11.5px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "center";
           ctx.fillText(routeText, DW / 2, 45.5, 300); ctx.textAlign = "left"; ctx.fillStyle = col.ink;
-          // Traction, bottom left of the view: how much grip is left right now. With traction control
-          // off, a warning stays on the whole time.
-          var tr = Math.round(g.traction * 100), trY = VIEW_H - 24;
-          ctx.globalAlpha = 0.88; ctx.fillStyle = col.card; ctx.fillRect(6, trY, 112, 18); ctx.globalAlpha = 1;
-          ctx.fillStyle = night() ? "#3a4148" : "#cfd6d2"; ctx.fillRect(66, trY + 6, 46, 6);
-          ctx.fillStyle = g.slipping ? "#e2352b" : (tr < 35 ? col.signal : col.go); ctx.fillRect(66, trY + 6, 46 * g.traction, 6);
-          ctx.fillStyle = col.ink; ctx.font = "700 10px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "left";
-          ctx.fillText("Grip " + tr + "%", 11, trY + 13);
-          if (!set.tc || g.tcActive) {
-            ctx.fillStyle = set.tc ? col.go : "#e2352b"; ctx.fillRect(122, trY, set.tc ? 62 : 150, 18);
-            ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
-            ctx.fillText(set.tc ? "TC working" : "\u26a0 TRACTION CONTROL OFF", set.tc ? 153 : 197, trY + 13, 144); ctx.textAlign = "left";
-          }
           // Lane departure lamp, top right: lit when it is watching, dim when it is not.
           if (set.depart !== "off") {
             var watching = !g.centring && g.v > 50 / KMH;
@@ -2334,13 +2322,28 @@
             ctx.globalAlpha = 1; ctx.textAlign = "left";
           }
           ctx.restore(); ctx.save(); ctx.translate(MID.x, MID.y);   // messages, over the middle of the road picture
+          // Traction, bottom left of the view: how much grip is left right now. With traction control
+          // off, a warning stays on the whole time.
+          var tr = Math.round(g.traction * 100), trY = VIEW_H - 24;
+          ctx.save(); ctx.translate(-MID.x, 0);                 // from the left edge of the road picture, in either layout
+          ctx.globalAlpha = 0.88; ctx.fillStyle = col.card; ctx.fillRect(6, trY, 112, 18); ctx.globalAlpha = 1;
+          ctx.fillStyle = night() ? "#3a4148" : "#cfd6d2"; ctx.fillRect(66, trY + 6, 46, 6);
+          ctx.fillStyle = g.slipping ? "#e2352b" : (tr < 35 ? col.signal : col.go); ctx.fillRect(66, trY + 6, 46 * g.traction, 6);
+          ctx.fillStyle = col.ink; ctx.font = "700 10px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "left";
+          ctx.fillText("Grip " + tr + "%", 11, trY + 13);
+          if (!set.tc || g.tcActive) {
+            ctx.fillStyle = set.tc ? col.go : "#e2352b"; ctx.fillRect(122, trY, set.tc ? 62 : 150, 18);
+            ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
+            ctx.fillText(set.tc ? "TC working" : "\u26a0 TRACTION CONTROL OFF", set.tc ? 153 : 197, trY + 13, 144); ctx.textAlign = "left";
+          }
+          ctx.restore();
           if (g.takeOver && !g.over) {                         // a flashing red bar: the most urgent thing on the screen
             ctx.globalAlpha = Math.floor(g.t / 0.2) % 2 ? 1 : 0.78; ctx.fillStyle = "#d91e12"; ctx.fillRect(6, 56, DW - 12, 40);
             ctx.globalAlpha = 1; ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
             ctx.font = "700 17px 'Atkinson Hyperlegible', Arial, sans-serif";
             ctx.fillText("TAKE OVER IMMEDIATELY", DW / 2, 74);
             ctx.font = "700 11.5px 'Atkinson Hyperlegible', Arial, sans-serif";
-            ctx.fillText((g.resAlarm > 0 ? "No lane lines: steer yourself" : "Red light ahead: brake now"), DW / 2, 89);
+            ctx.fillText((g.resAlarm > 0 ? "Lane centring not available" : "Red light ahead: brake now"), DW / 2, 89);
             ctx.textAlign = "left";
           } else
           if (g.done) {
@@ -2349,7 +2352,7 @@
             if (g.minors) api.plate(ctx, "Minors: " + minorList(), DW / 2, 158, "ink");
             endButtons(ctx);
           }
-          else if (g.noteT > 0) api.plate(ctx, g.note, DW / 2, g.waiting && !selfDriving() ? 104 : 74, /Bump|Off the road|red light|Zebra|give way|pedestrian|Lane departure|Emergency|violation|Wrong way|Solid line|Head-on|Cannot proceed|is red|No lane lines|Turn-only|now to take|Minor/.test(g.note) ? "signal" : "ink");
+          else if (g.noteT > 0) api.plate(ctx, g.note, DW / 2, g.waiting && !selfDriving() ? 104 : 74, /Bump|Off the road|red light|Zebra|give way|pedestrian|Lane departure|Emergency|violation|Wrong way|Solid line|Head-on|Cannot proceed|is red|not available|Turn-only|now to take|Minor/.test(g.note) ? "signal" : "ink");
           else if (!g.started && g.screen === "drive") api.plate(ctx, selfDriving() ? "Tap Self-driving and let the car drive" : "Tap ACC and let the car drive", DW / 2, 74, "ink");
 
           // Traffic light control at work: a banner with a picture of the light, for as long as the
