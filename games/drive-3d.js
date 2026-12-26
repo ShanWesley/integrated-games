@@ -120,6 +120,40 @@
         u.head.color.set(dark ? 0xfff6c9 : 0xe9e6d2);
       }
       var bark = new THREE.MeshLambertMaterial({ color: 0x70543a }), leaf = new THREE.MeshLambertMaterial({ color: 0x3f8f55 }), leaf2 = new THREE.MeshLambertMaterial({ color: 0x4fa463 });
+      // A saguaro cactus for the desert: a trunk with two bent arms.
+      var cactusSkin = new THREE.MeshLambertMaterial({ color: 0x4f8a4a });
+      function buildCactus() {
+        var c = new THREE.Group();
+        function limb(r, h, x, y, z) { var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 10), cactusSkin); m.position.set(x, y, z || 0); c.add(m); var cap = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), cactusSkin); cap.position.set(x, y + h / 2, z || 0); c.add(cap); }
+        limb(0.42, 4.6, 0, 2.3); limb(0.26, 1.7, -1.05, 2.9); limb(0.26, 1.2, 1.0, 2.3);
+        var a1 = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1.05, 10), cactusSkin); a1.rotation.z = Math.PI / 2; a1.position.set(-0.55, 2.1, 0); c.add(a1);
+        var a2 = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1.0, 10), cactusSkin); a2.rotation.z = Math.PI / 2; a2.position.set(0.52, 1.75, 0); c.add(a2);
+        return c;
+      }
+      // A glass tower for the city: a box whose faces are a grid of windows. The picture is
+      // made once for day and once for night (lit windows), in a few glass colours.
+      var towerSkins = {};
+      function towerSkin(kind, night) {
+        var key = kind + (night ? "n" : "d");
+        if (towerSkins[key]) return towerSkins[key];
+        var cv = document.createElement("canvas"); cv.width = 128; cv.height = 256;
+        var x = cv.getContext("2d"), base = [["#5f8fa8", "#9cc7d6"], ["#6b7f92", "#b5c7d2"], ["#4f7f8c", "#8fc0c4"], ["#8a8f96", "#c9ced2"]][kind];
+        x.fillStyle = night ? "#121b27" : base[0]; x.fillRect(0, 0, 128, 256);
+        for (var r = 0; r < 26; r++) for (var q = 0; q < 12; q++) {
+          var v = Math.abs(Math.sin((r * 7 + q * 13 + kind * 5) * 12.9898) * 43758.5453) % 1;
+          x.fillStyle = night ? (v < 0.38 ? "#ffe29a" : "#1b2634") : (v < 0.5 ? base[1] : base[0]);
+          x.fillRect(3 + q * 10.3, 3 + r * 9.8, 8, 6);
+        }
+        var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding;
+        return (towerSkins[key] = t);
+      }
+      function buildTower() {
+        var g = new THREE.Group(), u = g.userData;
+        u.wall = new THREE.MeshLambertMaterial({ color: 0xffffff, map: towerSkin(0, false), emissive: 0x000000, emissiveMap: towerSkin(0, false) });
+        u.body = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), u.wall); u.body.position.y = 0.5; g.add(u.body);
+        u.base = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.1, 1.08), new THREE.MeshLambertMaterial({ color: 0x8c8f92 })); u.base.position.y = 0.05; g.add(u.base);
+        return g;
+      }
       function buildTree() {
         var tree = new THREE.Group();
         var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.32, 2.6, 12), bark); trunk.position.y = 1.3; tree.add(trunk);
@@ -245,7 +279,7 @@
         g.userData.board.position.set(0, 3.9, 0.05); g.add(g.userData.board);
         return g;
       }
-      var people = pool(buildPerson), oneWays = pool(buildOneWay);
+      var people = pool(buildPerson), oneWays = pool(buildOneWay), cacti = pool(buildCactus), towers = pool(buildTower);
       var cars = pool(buildCar), trees = pool(buildTree), poleLights = pool(buildPoleLight), gantries = pool(buildGantry), signs = pool(buildSign), arrows = pool(buildArrows);
       var me = casts(buildCar()); me.renderOrder = 6; scene.add(me);
 
@@ -276,19 +310,29 @@
           }
         },
         // Everything standing on the ground this frame, then draw. Returns the canvas holding the picture.
-        render: function (things, mine, pxW, pxH, dark, grassCss) {
+        render: function (things, mine, pxW, pxH, dark, grassCss, L) {
           if (pxW !== sizeW || pxH !== sizeH) { sizeW = pxW; sizeH = pxH; renderer.setSize(pxW, pxH, false); camera.aspect = pxW / pxH; camera.updateProjectionMatrix(); }
           geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true; geo.setDrawRange(0, count);
           grass.material.color.set(grassCss);
-          scene.fog.color.set(dark ? 0x04070c : 0xdcebe4); scene.fog.near = dark ? 16 : 140; scene.fog.far = dark ? 175 : 330;
-          ambient.intensity = dark ? 0.3 : 0.8; sun.intensity = dark ? 0.1 : 0.7;
+          // The place, time of day and weather set the haze and the light.
+          L = L || { fog: dark ? "#04070c" : "#dcebe4", fogNear: dark ? 16 : 140, fogFar: dark ? 175 : 330, amb: dark ? 0.3 : 0.8, sun: dark ? 0.1 : 0.7, sunCol: "#fff4e0", sunAt: [-45, 70, 30] };
+          scene.fog.color.set(L.fog); scene.fog.near = L.fogNear; scene.fog.far = L.fogFar;
+          ambient.intensity = L.amb; sun.intensity = L.sun; sun.color.set(L.sunCol); sun.position.set(L.sunAt[0], L.sunAt[1], L.sunAt[2]);
+          ambient.groundColor.set(grassCss); cactusSkin.color.set(dark ? 0x173020 : 0x4f8a4a);
           sun.castShadow = !dark; shade.visible = !dark;
           leaf2.color.set(dark ? 0x10301c : 0x4fa463);
           leaf.color.set(dark ? 0x0d2616 : 0x3f8f55); bark.color.set(dark ? 0x1a140e : 0x70543a);
           glow.visible = dark;
-          [cars, trees, poleLights, gantries, signs, arrows, people, oneWays].forEach(function (p) { p.start(); });
+          [cars, trees, poleLights, gantries, signs, arrows, people, oneWays, cacti, towers].forEach(function (p) { p.start(); });
           things.forEach(function (th) {
             if (th.tree) { var t = trees.take(); place(t, th.at, 0); t.scale.setScalar(th.tree); }
+            else if (th.cactus) { var ca = cacti.take(); place(ca, th.at, th.spin); ca.scale.setScalar(th.cactus); }
+            else if (th.tower) {
+              var tw = towers.take(), tu = tw.userData; place(tw, th.at, th.th);
+              tu.body.scale.set(th.w, th.tower, th.d); tu.body.position.y = th.tower / 2; tu.base.scale.set(th.w, 1, th.d);
+              var skin = towerSkin(th.kind, dark); if (tu.wall.map !== skin) { tu.wall.map = skin; tu.wall.emissiveMap = skin; }
+              tu.wall.emissive.set(dark ? 0x8a7a55 : 0x000000);       // lit windows glow after dark
+            }
             else if (th.limit) { var s = signs.take(); place(s, th.at, th.th); s.userData.face.visible = !th.na; s.userData.board.visible = !!th.na; if (th.na) s.userData.board.material.map = boardFace(th.limit, th.unit); else s.userData.face.material.map = signFace(th.limit); }
             else if (th.light) { var l = poleLights.take(); place(l, th.at, th.th); lightHead(l.userData.head, th.light); }
             else if (th.gantry) {
@@ -308,7 +352,7 @@
               dressCar(c, th.car.colour, th.braking, dark, dark ? 0.45 : 0); c.userData.frame.visible = !!th.locked;
             }
           });
-          [cars, trees, poleLights, gantries, signs, arrows, people, oneWays].forEach(function (p) { p.finish(); });
+          [cars, trees, poleLights, gantries, signs, arrows, people, oneWays, cacti, towers].forEach(function (p) { p.finish(); });
           // Your own car, at the middle of everything.
           me.position.set(0, mine.lift, 0); me.rotation.y = -mine.lean;
           dressCar(me, mine.colour, mine.braking, dark, 0);

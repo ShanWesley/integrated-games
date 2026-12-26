@@ -1,0 +1,159 @@
+// The places, times of day and weather for Drive around.
+// Drive around asks this file what the world should look like ("look"), has it paint the sky
+// and the far scenery ("sky"), and lets it lay fog or rain over the finished picture ("weather").
+//
+//   Places:   hills  - green hills and trees
+//             desert - sand, red rock mesas and cactus
+//             city   - a coastal city in the style of Vancouver: glass towers, with the
+//                      snow-capped North Shore mountains behind them
+//   Times:    day, dusk (sunrise or sunset), night
+//   Weather:  sunny, fog, rain
+(function () {
+  var PLACES = [{ id: "hills", name: "Green hills", cost: 0 }, { id: "desert", name: "Desert", cost: 500 }, { id: "city", name: "City", cost: 1000 }];
+  var TIMES = [{ id: "day", name: "Day", cost: 0 }, { id: "dusk", name: "Sunrise", cost: 300 }, { id: "night", name: "Night", cost: 200 }];
+  var WEATHER = [{ id: "sunny", name: "Sunny", cost: 0 }, { id: "fog", name: "Fog", cost: 150 }, { id: "rain", name: "Rain", cost: 125 }];
+
+  function parts(hex) { return [parseInt(hex.substr(1, 2), 16), parseInt(hex.substr(3, 2), 16), parseInt(hex.substr(5, 2), 16)]; }
+  function mix(a, b, t) {                                  // a colour part of the way from a to b
+    var p = parts(a), q = parts(b), out = "#";
+    for (var i = 0; i < 3; i++) { var v = Math.round(p[i] + (q[i] - p[i]) * t).toString(16); out += v.length < 2 ? "0" + v : v; }
+    return out;
+  }
+  function hash(a) { var v = Math.sin(a * 127.1 + 11.3) * 43758.5453; return v - Math.floor(v); }
+
+  var BASE = {
+    hills: { skyTop: "#8ec5ea", skyBot: "#e4f2f0", far: "#8fbf8a", far2: "#a9cfa6", grassA: "#79b56f", grassB: "#6fab66", side: "tree", walk: "#b9b6ad" },
+    desert: { skyTop: "#7fbbe6", skyBot: "#f4e4c6", far: "#c0744a", far2: "#d79a6a", grassA: "#dcb87a", grassB: "#d3ad6e", side: "cactus", walk: "#c9b99a" },
+    city: { skyTop: "#8fc0e4", skyBot: "#e3edf2", far: "#6f8296", far2: "#8fa3b5", grassA: "#aeb3b1", grassB: "#a5aaa8", side: "city", walk: "#c4c2bb" }
+  };
+
+  // Everything the game needs to know about how the world looks right now.
+  function look(place, time, weather) {
+    var b = BASE[place] || BASE.hills, L = { place: place, time: time, weather: weather, dark: time === "night", side: b.side };
+    var k;
+    for (k in b) if (!(k in L)) L[k] = b[k];
+    L.roadA = "#5a5f69"; L.roadB = "#555a64"; L.paint = "#f2f2ee";
+    L.fog = "#dcebe4"; L.fogNear = 140; L.fogFar = 330; L.amb = 0.8; L.sun = 0.7; L.sunCol = "#fff4e0"; L.sunAt = [-45, 70, 30];
+    if (place === "desert") { L.fog = "#f1e4cc"; L.sun = 0.85; }
+    if (place === "city") L.fog = "#dde6ec";
+    if (time === "dusk") {                                 // low orange sun
+      L.skyTop = "#3e4c80"; L.skyBot = "#f6a765";
+      ["far", "far2", "grassA", "grassB", "walk", "roadA", "roadB"].forEach(function (n) { L[n] = mix(mix(L[n], "#e08a4a", 0.22), "#1a1420", 0.28); });
+      L.paint = "#f0dcc4"; L.fog = "#e9b48a"; L.amb = 0.55; L.sun = 0.75; L.sunCol = "#ffb070"; L.sunAt = [-70, 22, -40];
+    }
+    if (time === "night") {
+      L.skyTop = "#050b14"; L.skyBot = "#16263a";
+      ["far", "far2", "grassA", "grassB", "walk"].forEach(function (n) { L[n] = mix(L[n], "#04090f", 0.8); });
+      L.roadA = "#2b2f37"; L.roadB = "#272b33"; L.paint = "#d9dde3";
+      L.fog = "#04070c"; L.fogNear = 16; L.fogFar = 175; L.amb = 0.3; L.sun = 0.1;
+    }
+    if (weather === "fog") {
+      var grey = L.dark ? "#1b2027" : (time === "dusk" ? "#c9a892" : "#cdd3d6");
+      L.skyTop = mix(L.skyTop, grey, 0.75); L.skyBot = mix(L.skyBot, grey, 0.9);
+      L.far = mix(L.far, grey, 0.75); L.far2 = mix(L.far2, grey, 0.85);
+      L.fog = grey; L.fogNear = L.dark ? 8 : 10; L.fogFar = L.dark ? 80 : 105; L.sun *= 0.4; L.amb *= 0.95;
+    }
+    if (weather === "rain") {
+      var cloud = L.dark ? "#0b1017" : (time === "dusk" ? "#6d5a5e" : "#7d8791");
+      L.skyTop = mix(L.skyTop, cloud, 0.8); L.skyBot = mix(L.skyBot, mix(cloud, "#ffffff", 0.25), 0.7);
+      L.far = mix(L.far, cloud, 0.45); L.far2 = mix(L.far2, cloud, 0.55);
+      ["grassA", "grassB", "walk"].forEach(function (n) { L[n] = mix(L[n], "#20262c", 0.18); });
+      L.roadA = mix(L.roadA, "#14181d", 0.4); L.roadB = mix(L.roadB, "#14181d", 0.4);      // a wet road is darker
+      if (!L.dark) { L.fog = mix(cloud, "#ffffff", 0.3); L.fogNear = 50; L.fogFar = 230; }
+      L.sun *= 0.35; L.amb *= 0.9;
+    }
+    return L;
+  }
+
+  // The sky and everything on the horizon. "slide" moves the scenery sideways as the road bends.
+  function sky(ctx, L, VW, HORIZON, slide, pan) {
+    var grad = ctx.createLinearGradient(0, 0, 0, HORIZON), x, i;
+    grad.addColorStop(0, L.skyTop); grad.addColorStop(1, L.skyBot);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, VW, HORIZON + 1);
+    function wrap(at, span) { return (((at - pan) % span) + span) % span - (span - VW) / 2; }
+    var clear = L.weather === "sunny";
+    if (L.dark && L.weather !== "fog") {                   // stars and a moon
+      ctx.fillStyle = "#dfe8f5";
+      if (clear) for (i = 0; i < 34; i++) { ctx.globalAlpha = 0.35 + 0.5 * hash(i + 80); ctx.fillRect(wrap(hash(i + 3) * 900, 900), hash(i + 40) * (HORIZON - 26), 1.3, 1.3); }
+      var moonX = wrap(640, 900);
+      ctx.globalAlpha = clear ? 0.14 : 0.06; ctx.beginPath(); ctx.arc(moonX, 34, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = clear ? 0.9 : 0.35; ctx.beginPath(); ctx.arc(moonX, 34, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (L.time === "dusk" && L.weather !== "fog") {        // the sun sitting on the horizon
+      var sunX = wrap(300, 900), glow = ctx.createRadialGradient(sunX, HORIZON - 12, 4, sunX, HORIZON - 12, 120);
+      glow.addColorStop(0, "rgba(255,226,170,0.95)"); glow.addColorStop(0.12, "rgba(255,190,110,0.6)"); glow.addColorStop(1, "rgba(255,160,90,0)");
+      ctx.globalAlpha = clear ? 1 : 0.4; ctx.fillStyle = glow; ctx.fillRect(0, 0, VW, HORIZON + 1); ctx.globalAlpha = 1;
+    }
+    if (!L.dark && L.time === "day" && clear) {            // a few clouds
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      for (i = 0; i < 5; i++) {
+        var cx = wrap(hash(i + 11) * 1400 + slide * 0.2, 1400), cy = 14 + hash(i + 21) * (HORIZON * 0.45), cw = 26 + hash(i + 31) * 30;
+        ctx.beginPath(); ctx.ellipse(cx, cy, cw, 6, 0, 0, Math.PI * 2); ctx.ellipse(cx + cw * 0.4, cy - 4, cw * 0.55, 6, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    function ridge(colour, base, tall, f1, f2, phase) {    // a line of hills right across the horizon
+      ctx.fillStyle = colour; ctx.beginPath(); ctx.moveTo(0, HORIZON + 1);
+      for (x = 0; x <= VW + 8; x += 8) ctx.lineTo(x, HORIZON - base - tall * (0.5 + 0.5 * Math.sin((x + slide) * f1 + phase)) - tall * 0.45 * Math.sin((x + slide) * f2 + phase * 2));
+      ctx.lineTo(VW, HORIZON + 1); ctx.closePath(); ctx.fill();
+    }
+    if (L.place === "desert") {
+      ridge(L.far2, 4, 7, 0.012, 0.031, 1);
+      // Mesas: flat-topped red rock with sloping sides.
+      for (i = 0; i < 7; i++) {
+        var mx = wrap(hash(i + 5) * 1300 + i * 190 + slide, 1500), mw = 40 + hash(i + 15) * 70, mh = 14 + hash(i + 25) * 22;
+        ctx.fillStyle = i % 2 ? L.far : mix(L.far, L.far2, 0.5);
+        ctx.beginPath(); ctx.moveTo(mx - mw * 0.62, HORIZON + 1); ctx.lineTo(mx - mw * 0.45, HORIZON - mh); ctx.lineTo(mx + mw * 0.42, HORIZON - mh); ctx.lineTo(mx + mw * 0.6, HORIZON + 1); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "rgba(0,0,0,0.12)"; ctx.fillRect(mx - mw * 0.45, HORIZON - mh * 0.62, mw * 0.87, 1.5);
+      }
+    } else if (L.place === "city") {
+      // The North Shore mountains: tall, blue, with snow on the peaks.
+      var snow = L.dark ? "#3a4656" : (L.time === "dusk" ? "#f3cdb2" : "#f4f7fa");
+      for (i = 0; i < 9; i++) {
+        var px = wrap(i * 150 + hash(i + 7) * 60 + slide * 0.6, 1350), pw = 90 + hash(i + 17) * 60, ph = 34 + hash(i + 27) * 30;
+        ctx.fillStyle = i % 2 ? L.far : L.far2;
+        ctx.beginPath(); ctx.moveTo(px - pw, HORIZON + 1); ctx.lineTo(px - pw * 0.12, HORIZON - ph); ctx.lineTo(px + pw * 0.1, HORIZON - ph * 0.93); ctx.lineTo(px + pw, HORIZON + 1); ctx.closePath(); ctx.fill();
+        if (L.weather !== "fog") {
+          ctx.fillStyle = snow;
+          ctx.beginPath(); ctx.moveTo(px - pw * 0.12, HORIZON - ph); ctx.lineTo(px + pw * 0.1, HORIZON - ph * 0.93); ctx.lineTo(px + pw * 0.3, HORIZON - ph * 0.7);
+          ctx.lineTo(px + pw * 0.12, HORIZON - ph * 0.76); ctx.lineTo(px - pw * 0.02, HORIZON - ph * 0.66); ctx.lineTo(px - pw * 0.16, HORIZON - ph * 0.78); ctx.lineTo(px - pw * 0.34, HORIZON - ph * 0.7); ctx.closePath(); ctx.fill();
+        }
+      }
+      // The downtown skyline: glass towers of different heights, lit windows after dark.
+      for (i = 0; i < 46; i++) {
+        var tx = wrap(i * 30 + hash(i + 2) * 12 + slide, 1380), tw = 11 + hash(i + 12) * 12, th = 12 + hash(i + 22) * 30 + (i % 7 === 0 ? 14 : 0);
+        var glass = mix(i % 3 ? "#7fa7bd" : "#9fc3cf", L.skyBot, 0.35);
+        if (L.dark) glass = mix("#101a26", "#1d2a3a", hash(i)); else if (L.time === "dusk") glass = mix(glass, "#3a2e3e", 0.5);
+        if (L.weather === "fog") glass = mix(glass, L.skyBot, 0.6);
+        ctx.fillStyle = glass; ctx.fillRect(tx, HORIZON - th, tw, th + 1);
+        ctx.fillStyle = L.dark || L.time === "dusk" ? "rgba(255,226,150,0.75)" : "rgba(255,255,255,0.28)";
+        for (var wy = HORIZON - th + 3; wy < HORIZON - 2; wy += 4) for (var wx = tx + 2; wx < tx + tw - 2; wx += 3.5) if (hash(i * 31 + wx * 7 + wy * 3) < (L.dark ? 0.45 : 0.6)) ctx.fillRect(wx, wy, 1.6, 1.8);
+      }
+      ctx.fillStyle = L.dark ? "#0a1622" : mix("#5f93ad", L.skyBot, 0.3); ctx.fillRect(0, HORIZON - 1.5, VW, 2.5);       // a strip of sea in front
+    } else {
+      ridge(L.far2, 16, 12, 0.009, 0.027, 2);
+      ridge(L.far, 8, 9, 0.021, 0.05, 0);
+    }
+  }
+
+  // Fog or rain, laid over the finished picture of the road.
+  function weather(ctx, L, VW, VIEW_H, HORIZON, t, speed) {
+    if (L.weather === "fog") {
+      var mist = ctx.createLinearGradient(0, HORIZON - 30, 0, VIEW_H), c = parts(L.fog), rgb = c[0] + "," + c[1] + "," + c[2];
+      mist.addColorStop(0, "rgba(" + rgb + ",0.5)"); mist.addColorStop(0.25, "rgba(" + rgb + ",0.62)"); mist.addColorStop(0.7, "rgba(" + rgb + ",0.18)"); mist.addColorStop(1, "rgba(" + rgb + ",0.05)");
+      ctx.fillStyle = mist; ctx.fillRect(0, 0, VW, VIEW_H);
+    } else if (L.weather === "rain") {
+      ctx.fillStyle = L.dark ? "rgba(8,12,18,0.18)" : "rgba(70,84,98,0.2)"; ctx.fillRect(0, 0, VW, VIEW_H);
+      ctx.strokeStyle = L.dark ? "rgba(190,205,225,0.32)" : "rgba(235,242,250,0.5)"; ctx.lineWidth = 1; ctx.beginPath();
+      var lean = 3 + Math.min(10, speed * 0.4), count = Math.round(VW * 0.42);
+      for (var i = 0; i < count; i++) {
+        var fall = 380 + hash(i) * 260, len = 9 + hash(i + 50) * 11;
+        var x = hash(i + 9) * (VW + 40) - 20, y = ((hash(i + 70) * VIEW_H + t * fall) % (VIEW_H + 30)) - 15;
+        ctx.moveTo(x, y); ctx.lineTo(x - lean * len / 14, y + len);
+      }
+      ctx.stroke();
+    }
+  }
+
+  window.DrivePlaces = { places: PLACES, times: TIMES, weathers: WEATHER, look: look, sky: sky, weather: weather, mix: mix };
+})();

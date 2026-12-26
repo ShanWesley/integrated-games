@@ -57,11 +57,26 @@
     return out;
   }
 
+  // Coins, and the places, times of day and weather you own and last chose.
+  var BANK_KEY = "relaxing-drive-bank-v1";
+  var DRIVE_NEXT = null;                                  // set by the game's own menus: start driving at once ({ free })
+  function loadBank() {
+    var bank = { coins: 0, owned: { hills: 1, day: 1, sunny: 1 }, place: "hills", time: "day", weather: "sunny" }, saved = null;
+    try { saved = JSON.parse((window.Store ? window.Store.get(BANK_KEY) : localStorage.getItem(BANK_KEY)) || "null"); } catch (e) {}
+    if (saved && typeof saved === "object") {
+      if (saved.coins >= 0) bank.coins = Math.floor(saved.coins);
+      if (saved.owned && typeof saved.owned === "object") for (var k in saved.owned) if (saved.owned[k]) bank.owned[k] = 1;
+      ["place", "time", "weather"].forEach(function (key) { if (typeof saved[key] === "string" && bank.owned[saved[key]]) bank[key] = saved[key]; });
+    }
+    return bank;
+  }
+
   (window.WALL_GAMES = window.WALL_GAMES || []).push({
     id: "drive-around",
+    ownLevels: true,                                      // levels are chosen on the game's own Career page
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the left lane turns left and the right lane turns right. One crash or one traffic violation ends the drive: a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Settings also has traffic, gravity, sound and a guide to the lights. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 25%, ACC with lane centring by 50% and Self-driving by 75%, and each minor costs 10 coins. A side road marked one-way stays one-way after you turn into it: three lanes all going your way and nothing coming towards you. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the left lane turns left and the right lane turns right. One crash or one traffic violation ends the drive: a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Settings also has traffic, gravity, sound and a guide to the lights. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
     height: 470,
     ownScene: true,                                       // it draws a whole world itself, so the page's moving backdrop rests while you drive
@@ -109,6 +124,9 @@
       var clamp = api.clamp, rand = api.rand;
 
       var set = loadSettings();
+      var bank = loadBank(), PL = window.DrivePlaces;
+      function saveBank() { try { if (window.Store) window.Store.set(BANK_KEY, JSON.stringify(bank)); else localStorage.setItem(BANK_KEY, JSON.stringify(bank)); } catch (e) {} }
+      function look() { return PL.look(bank.place, bank.time, bank.weather); }     // how the world looks: place, time of day and weather
       function saveSettings() { try { if (window.Store) window.Store.set(SETTINGS_KEY, JSON.stringify(set)); else localStorage.setItem(SETTINGS_KEY, JSON.stringify(set)); } catch (e) {} }
 
       var g = {
@@ -136,8 +154,30 @@
         cars: [], onc: [], bumps: 0, reds: 0, safe: 0, offRoad: false, overCentre: false,   // onc: the cars coming the other way
         menu: false,                                        // is the settings panel open?
         over: "", overAt: 0,                                // why the drive ended (empty while it is still going)
-        note: "", noteT: 0, done: false, started: false, t: 0
+        note: "", noteT: 0, done: false, started: false, t: 0,
+        // The menus before the drive: home, mode (Career or Free ride), levels, cond (conditions), then drive.
+        screen: DRIVE_NEXT ? "drive" : "home", free: !!(DRIVE_NEXT && DRIVE_NEXT.free), pick: api.level, lvPage: Math.floor(api.level / 12), buyAsk: "", mNote: "", mNoteT: 0,
+        usedAcc: false, usedCentring: false, usedSelf: false, pay: null,     // which driver aids were used (they cut the coins), and what the level paid
+        street: { from: -1e9, one: false, before: false }     // the street you are on: one-way or two-way, and where it began
       };
+      DRIVE_NEXT = null;
+      if (g.free) g.goal = 1e12;                              // a free ride has no end
+      function oneWayAt(s) { return s >= g.street.from ? g.street.one : g.street.before; }
+      function again() { if (!g.free) DRIVE_NEXT = { free: false }; api.restart(); }      // a failed level starts again at once; a free ride goes back to the menu
+      // Coins for a finished level: 50, less a discount for the driver aids you used, less 10 for each minor.
+      var BASE_PAY = 50, MINOR_COST = 10;
+      function payOut() {
+        var cut = g.usedSelf ? 0.75 : (g.usedCentring ? 0.5 : (g.usedAcc ? 0.25 : 0));
+        var won = Math.round(BASE_PAY * (1 - cut)) - MINOR_COST * g.minors;
+        g.pay = { cut: cut, aid: g.usedSelf ? "Self-driving" : (g.usedCentring ? "ACC + centring" : (g.usedAcc ? "ACC" : "")), won: won };
+        bank.coins = Math.max(0, bank.coins + won); saveBank();
+      }
+      function noteAids() {                                  // tell the driver, once each, what an aid costs
+        if (g.free || !g.acc || Math.abs(g.v) < 1) return;
+        if (selfDriving() && !g.usedSelf) { g.usedSelf = g.usedCentring = g.usedAcc = true; say("Self-driving used: this level pays 75% less", 3.2); }
+        else if (g.centring && !g.usedCentring) { g.usedCentring = g.usedAcc = true; say("ACC with lane centring: this level pays 50% less", 3.2); }
+        else if (!g.usedAcc) { g.usedAcc = true; say("ACC used: this level pays 25% less", 3.2); }
+      }
       var pointers = {};                                    // which button each finger is holding
       var keys = { left: false, right: false, up: false, down: false };
 
@@ -435,6 +475,8 @@
         return { k: k, stop: junctionAt(k) + jn(k).half + 2, state: lightForOncoming(k) };
       }
       function stepOncoming(dt) {
+        if (oneWayAt(g.s)) { g.onc.length = 0; return; }       // a one-way street has no oncoming traffic
+        if (!g.onc.length) fillTraffic();
         g.onc.forEach(function (c) {
           var room = 999, frontV = c.base;
           g.onc.forEach(function (o) {
@@ -626,9 +668,14 @@
           else addMinor("turn without a signal");
         }
         routeCheck(k, dir);
+        // You are now on the side road. If it is one-way it stays one-way: three lanes all going
+        // your way, nothing coming towards you, until you turn off it.
+        g.street = { from: start + TURN_LEN - 6, one: jn(k).cross !== "two", before: oneWayAt(g.s) };
+        if (g.street.one) { g.onc.length = 0; say((g.note ? g.note + ". " : "") + "One-way street", 3.2); }
       }
       function routeCheck(k, took) {                        // took: -1 turned left, 0 straight on, 1 turned right
-        if (took === wantedAt(k)) say(["Turned left", "Straight on", "Turned right"][took + 1] + ": on route", 2.2);
+        if (g.free) say(["Turned left", "Straight on", "Turned right"][took + 1], 2);
+        else if (took === wantedAt(k)) say(["Turned left", "Straight on", "Turned right"][took + 1] + ": on route", 2.2);
         else { g.wrong++; g.goal += 300; say("Wrong way: " + far(300) + " added to the trip", 3.5); }
       }
       // Is this lane clear of other cars from "behind" metres back to "ahead" metres in front of you?
@@ -935,11 +982,12 @@
             (g.turning && g.turning.dir === g.signal && g.s - g.turning.start <= TURN_LEN + 6);
           if ((nearestLane() !== g.signalFrom && settled && !forCorner) || (g.signalT > 15 && !forCorner)) { g.signal = 0; g.signalTurn = false; }
         }
-        g.offRoad = (g.x > ROAD_HALF - 0.6 || g.x < ROAD_LEFT + 0.6) && !inJunction(g.s);
+        var oneWay = oneWayAt(g.s), leftEdge = oneWay ? CENTRE : ROAD_LEFT;      // on a one-way street the road ends at the left kerb
+        g.offRoad = (g.x > ROAD_HALF - 0.6 || g.x < leftEdge + 0.6) && !inJunction(g.s);
         if (g.offRoad) { g.v *= Math.max(0, 1 - 1.2 * dt); if (speed > 3 && g.noteT <= 0) say("Off the road"); }
-        g.x = clamp(g.x, ROAD_LEFT - 2, ROAD_HALF + 2.5);
+        g.x = clamp(g.x, leftEdge - (oneWay ? 1.2 : 2), ROAD_HALF + 2.5);
         // Crossing the double centre line puts you on the wrong side of the road: a traffic violation.
-        var over = g.x < CENTRE + 0.85 && !inJunction(g.s);
+        var over = !oneWay && g.x < CENTRE + 0.85 && !inJunction(g.s);
         if (over && !g.overCentre && speed > 1) { g.solids++; gameOver("You crossed the double centre line"); }
         g.overCentre = over;
 
@@ -1026,11 +1074,11 @@
             }
           }
         }
-        if (g.s >= g.goal && !g.done) { g.done = true; g.acc = false; chime("confirm"); api.win(); }
+        if (g.s >= g.goal && !g.done) { g.done = true; g.acc = false; chime("confirm"); payOut(); api.win(); }
       }
 
       // ---- Drawing the road with perspective
-      function night() { return !!(window.RelaxBackground && window.RelaxBackground.isDark()); }
+      function night() { return bank.time === "night"; }
       var LAMP = { red: "#ff3b2f", amber: "#ffb52e", green: "#3ddc84" };
       // ---- Drawing. The ground is a flat plane seen in true perspective from a camera that sits
       // behind the car and always looks the way the car is pointing. So when the road turns
@@ -1096,29 +1144,10 @@
         }
 
         // 3. Sky, far hills and grass
-        var sky = ctx.createLinearGradient(0, 0, 0, HORIZON);
-        if (dark) { sky.addColorStop(0, "#050b14"); sky.addColorStop(1, "#16263a"); }
-        else { sky.addColorStop(0, "#9fd0ee"); sky.addColorStop(1, "#e4f2f0"); }
-        ctx.fillStyle = sky; ctx.fillRect(0, 0, VW, HORIZON + 1);
-        if (dark) {                                          // a few stars and a moon; they swing round with the view when you turn
-          ctx.fillStyle = "#dfe8f5";
-          for (var st = 0; st < 34; st++) {
-            var stx = (((hash(st + 3) * 900 - g.pan) % 900) + 900) % 900 - 290, sty = hash(st + 40) * (HORIZON - 26);
-            ctx.globalAlpha = 0.35 + 0.5 * hash(st + 80); ctx.fillRect(stx, sty, 1.3, 1.3);
-          }
-          var moonX = (((640 - g.pan) % 900) + 900) % 900 - 290;
-          ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(moonX, 34, 22, 0, Math.PI * 2); ctx.fill();
-          ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(moonX, 34, 9, 0, Math.PI * 2); ctx.fill();
-          ctx.globalAlpha = 1;
-        }
-        var slide = g.pan - poseAt(g.s + 150).th * 150;       // the hills slide as the road bends, and swing right round in a turn
-        ctx.fillStyle = dark ? "#0a1512" : "#8fbf8a";
-        ctx.beginPath(); ctx.moveTo(0, HORIZON + 1);
-        for (var hx = 0; hx <= VW; hx += 16) ctx.lineTo(hx, HORIZON - 14 - 9 * Math.sin((hx + slide) * 0.021) - 6 * Math.sin((hx + slide) * 0.05 + 2));
-        ctx.lineTo(VW, HORIZON + 1); ctx.closePath(); ctx.fill();
-        var grassA = dark ? "#10291a" : "#79b56f", grassB = dark ? "#0d2216" : "#6fab66";
-        var roadA = dark ? "#2b2f37" : "#5a5f69", roadB = dark ? "#272b33" : "#555a64";
-        var paint = dark ? "#d9dde3" : "#f2f2ee";              // at night the paint is reflective, and the dark does the dimming
+        var L = look();
+        var slide = g.pan - poseAt(g.s + 150).th * 150;       // the far scenery slides as the road bends, and swings right round in a turn
+        PL.sky(ctx, L, VW, HORIZON, slide, g.pan);
+        var grassA = L.grassA, grassB = L.grassB, roadA = L.roadA, roadB = L.roadB, paint = L.paint;
         ctx.fillStyle = grassA; ctx.fillRect(0, HORIZON, VW, VIEW_H - HORIZON);
         // To keep the drawing quick, neighbouring slices that need the same thing are joined into
         // one long shape and filled once, instead of being filled one slice at a time.
@@ -1229,13 +1258,13 @@
             }
           })(k, J, half, major, back, poseAt(frameS));
           // The oncoming cars' stop line follows the road they arrive on, which is your road beyond the junction.
-          if (J + back < sEnd - 2) (function (s) { marks.push(function () { strip(s - 0.5, s, ROAD_LEFT + 0.3, CENTRE - 0.4, paint); }); })(J + back);
+          if (J + back < sEnd - 2 && !oneWayAt(J + back)) (function (s) { marks.push(function () { strip(s - 0.5, s, ROAD_LEFT + 0.3, CENTRE - 0.4, paint); }); })(J + back);
         }
 
         // Zebra crossings: stripes right across the road, and whoever is walking on them.
         (g.zebNow || []).forEach(function (z) {
           if (z.s < s0 + 3 || z.s > sEnd - 3) return;
-          marks.push(function () { for (var zx = ROAD_LEFT + 0.5; zx < ROAD_HALF - 0.6; zx += 1.25) strip(z.s - 1.5, z.s + 1.5, zx, zx + 0.62, paint); });
+          marks.push(function () { for (var zx = (oneWayAt(z.s) ? CENTRE : ROAD_LEFT) + 0.5; zx < ROAD_HALF - 0.6; zx += 1.25) strip(z.s - 1.5, z.s + 1.5, zx, zx + 0.62, paint); });
           var facing = poseAt(z.s).th;
           z.people.forEach(function (who) { things.push({ at: onRoad(z.s + who.off, who.x), person: who, th: facing, step: g.t * 7 + who.off * 9 }); });
         });
@@ -1243,8 +1272,16 @@
         along(ROAD_LEFT, ROAD_HALF, roadA, function () { return true; });
         function isOpen(j) { return open[j]; }
         along(ROAD_LEFT, ROAD_LEFT + 0.2, paint, isOpen); along(ROAD_HALF - 0.2, ROAD_HALF, paint, isOpen);        // the two edges
-        along(CENTRE - 0.32, CENTRE - 0.16, paint, isOpen); along(CENTRE + 0.02, CENTRE + 0.18, paint, isOpen);    // double solid centre line
-        along(-9.33, -9.17, paint, function (j) { return open[j] && dash[j]; });                                  // dashes between the two oncoming lanes
+        // A two-way street has a double centre line and two oncoming lanes. A one-way street has
+        // a kerb and pavement there instead: the road is only your three lanes.
+        var oneSlice = sliceS.map(function (ss) { return oneWayAt(ss); });
+        function twoWay(j) { return open[j] && !oneSlice[j]; }
+        function oneOpen(j) { return open[j] && oneSlice[j]; }
+        along(CENTRE - 0.32, CENTRE - 0.16, paint, twoWay); along(CENTRE + 0.02, CENTRE + 0.18, paint, twoWay);    // double solid centre line
+        along(-9.33, -9.17, paint, function (j) { return twoWay(j) && dash[j]; });
+        along(ROAD_LEFT - 0.6, CENTRE - 0.35, L.walk, oneOpen);                                                   // pavement where the oncoming lanes would be
+        along(CENTRE - 0.6, CENTRE - 0.35, dark ? "#6f747c" : "#e9e7df", oneOpen);                                // its kerb
+        along(CENTRE - 0.12, CENTRE + 0.08, paint, oneOpen);                                                      // the left edge line                                  // dashes between the two oncoming lanes
         // Lane lines are dashes, except where they are solid and you may not change lane.
         function laneLine(j) { return open[j] && (dash[j] || solid[j]); }
         along(-LANE_W / 2 - 0.09, -LANE_W / 2 + 0.09, paint, laneLine); along(LANE_W / 2 - 0.09, LANE_W / 2 + 0.09, paint, laneLine);
@@ -1279,7 +1316,16 @@
         for (var ts = Math.ceil(s0 / 20) * 20; ts < sEnd; ts += 20) {
           if (nearJunction(ts, 8)) continue;
           var idx = ts / 20, wobble = Math.abs(Math.sin(idx * 12.9898) * 43758.5453) % 1;
-          things.push({ at: onRoad(ts, idx % 2 === 0 ? ROAD_LEFT - 3 - wobble * 5 : ROAD_HALF + 3 + wobble * 5), tree: 0.8 + wobble * 0.6 });
+          var leftSide = idx % 2 === 0, sideX = leftSide ? ROAD_LEFT - 3 - wobble * 5 : ROAD_HALF + 3 + wobble * 5;
+          if (L.side === "cactus") {                           // desert: a cactus here and there, standing well back
+            if (wobble < 0.62) things.push({ at: onRoad(ts, sideX + (leftSide ? -1 : 1) * wobble * 16), cactus: 0.7 + wobble, spin: wobble * 6 });
+          } else if (L.side === "city") {                      // city: glass towers behind the pavement, and street trees
+            if (!nearJunction(ts, 24)) {
+              var towerW = 14 + wobble * 5;
+              things.push({ at: onRoad(ts, leftSide ? ROAD_LEFT - 9 - towerW / 2 : ROAD_HALF + 9 + towerW / 2), tower: 12 + Math.floor(wobble * 7) * 5, w: towerW, d: 30, kind: Math.floor(wobble * 40) % 4, th: poseAt(ts).th });
+            }
+            things.push({ at: onRoad(ts, leftSide ? ROAD_LEFT - 2.4 : ROAD_HALF + 2.4), tree: 0.55 });
+          } else things.push({ at: onRoad(ts, sideX), tree: 0.8 + wobble * 0.6 });
         }
         var signs = [12];
         for (var sk = k0; sk < k0 + 4; sk++) signs.push(junctionAt(sk) + halfOf(sk) + 16);
@@ -1294,7 +1340,7 @@
             lift: api.reduceMotion ? 0 : Math.max(0, 1 - grip()) * 0.55 * (0.5 + 0.5 * Math.sin(g.t * 1.7)) * Math.min(1, Math.abs(g.v) / 6),
             sides: blinking, blink: blinking.length > 0 && Math.floor((hazardOn() ? g.t : g.signalT) / 0.35) % 2 === 0,
             faded: g.safe > 0 && Math.floor(g.t / 0.12) % 2 === 0
-          }, dark, grassA);
+          }, dark, grassA, L);
           return;
         }
         things.forEach(function (th) { th.p = standing(th.at); });
@@ -1302,7 +1348,17 @@
         things.sort(function (a, b) { return b.p.z - a.p.z; });
         things.forEach(function (th) {
           var p = th.p, sc = p.scale;
-          if (th.tree) {
+          if (th.cactus) {
+            var cu = sc * th.cactus; ctx.fillStyle = dark ? "#173020" : "#4f8a4a";
+            ctx.fillRect(p.x - 0.4 * cu, p.y - 4.6 * cu, 0.8 * cu, 4.6 * cu);
+            ctx.fillRect(p.x - 1.3 * cu, p.y - 2.4 * cu, 0.9 * cu, 0.5 * cu); ctx.fillRect(p.x - 1.3 * cu, p.y - 3.8 * cu, 0.5 * cu, 1.6 * cu);
+            ctx.fillRect(p.x + 0.4 * cu, p.y - 2 * cu, 0.9 * cu, 0.5 * cu); ctx.fillRect(p.x + 0.8 * cu, p.y - 3 * cu, 0.5 * cu, 1.3 * cu);
+          } else if (th.tower) {
+            var tW = th.w * sc, tH = th.tower * sc;
+            ctx.fillStyle = dark ? "#121b27" : ["#5f8fa8", "#6b7f92", "#4f7f8c", "#8a8f96"][th.kind]; ctx.fillRect(p.x - tW / 2, p.y - tH, tW, tH);
+            ctx.fillStyle = dark ? "rgba(255,226,154,0.55)" : "rgba(255,255,255,0.22)";
+            for (var wr = 0; wr < 12; wr++) if (wr % 2 === 0 || !dark) ctx.fillRect(p.x - tW * 0.42, p.y - tH + tH * (wr + 0.3) / 12, tW * 0.84, tH * 0.035);
+          } else if (th.tree) {
             ctx.fillStyle = dark ? "#0a120d" : "#70543a";
             ctx.fillRect(p.x - 0.25 * sc, p.y - 2.4 * sc * th.tree, 0.5 * sc, 2.4 * sc * th.tree);
             ctx.fillStyle = dark ? "#07130c" : "#3f8f55";
@@ -1671,9 +1727,9 @@
               var view = three.view, scale = ctx.getTransform ? ctx.getTransform().a : 1;
               drawRoad(ctx, {
                 begin: view.begin, poly: view.poly, strip: view.strip,
-                done: function (things, mine, dark, grass) { three.things = things; three.mine = mine; three.dark = dark; three.grass = grass; }
+                done: function (things, mine, dark, grass, L) { three.things = things; three.mine = mine; three.dark = dark; three.grass = grass; three.L = L; }
               });
-              var picture = view.render(three.things, three.mine, Math.round(VW * scale), Math.round(VIEW_H * scale), three.dark, three.grass);
+              var picture = view.render(three.things, three.mine, Math.round(VW * scale), Math.round(VIEW_H * scale), three.dark, three.grass, three.L);
               ctx.drawImage(picture, 0, 0, VW, VIEW_H);
               return;
             }
@@ -1735,9 +1791,115 @@
         }
         ctx.drawImage(dash.cv, 0, VIEW_H, DW, DASH_H);
       }
+      // ---- The menus before the drive, drawn in a 320 by 290 box in the middle of the picture.
+      var MX = Math.max(0, (VW - 320) / 2), MY = 0;                        // over the road picture, which is always 290 tall
+      var M = { back: { x: 8, y: 6, w: 54, h: 24 }, play: { x: 160, y: 165, r: 38 }, career: { x: 20, y: 58, w: 280, h: 78 }, free: { x: 20, y: 148, w: 280, h: 78 },
+        prev: { x: 66, y: 6, w: 62, h: 24 }, next: { x: 180, y: 6, w: 62, h: 24 }, go: { x: 70, y: 250, w: 180, h: 34 } };
+      var ROWS = [["Place", "place", PL.places], ["Time of day", "time", PL.times], ["Weather", "weather", PL.weathers]];
+      var FONT = "px 'Atkinson Hyperlegible', Arial, sans-serif";
+      function mIn(pos, b) { return pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h; }
+      function mSay(text) { g.mNote = text; g.mNoteT = 3.5; }
+      function mBox(ctx, b, text, edge, bold, fill) {
+        var col = api.col;
+        ctx.fillStyle = fill || col.card; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = col[edge] || edge; ctx.lineWidth = 2; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+        if (text) { ctx.fillStyle = fill ? "#ffffff" : col.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = (bold ? "700 " : "400 ") + "12" + FONT; ctx.fillText(text, b.x + b.w / 2, b.y + b.h / 2 + 1, b.w - 8); ctx.textBaseline = "alphabetic"; }
+      }
+      function coins(ctx, x, y) {                            // a coin and how many you have, ending at x
+        var col = api.col, text = String(bank.coins);
+        ctx.font = "700 13" + FONT; var w = ctx.measureText(text).width + 34; if (x <= 0) x = 8 + w;      // x of 0 means: start at the left
+        ctx.fillStyle = col.card; ctx.fillRect(x - w, y, w, 24); ctx.strokeStyle = col.line; ctx.lineWidth = 2; ctx.strokeRect(x - w + 1, y + 1, w - 2, 22);
+        ctx.fillStyle = "#f2b01e"; ctx.beginPath(); ctx.arc(x - w + 14, y + 12, 7, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#b97f0c"; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = col.ink; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(text, x - 8, y + 13); ctx.textBaseline = "alphabetic";
+      }
+      function lvCell(k) { return { x: 12 + (k % 4) * 76, y: 42 + Math.floor(k / 4) * 80, w: 68, h: 70 }; }
+      function lvPages() { return Math.floor(api.top / 12) + 1; }
+      function condBox(row, i) { return { x: 10 + i * 102, y: 50 + row * 56, w: 96, h: 34 }; }
+      function menuBack() { g.buyAsk = ""; g.screen = g.screen === "cond" ? (g.free ? "mode" : "levels") : (g.screen === "levels" ? "mode" : "home"); }
+      function startDrive() {
+        if (g.free) { g.goal = 1e12; g.screen = "drive"; }
+        else if (g.pick !== api.level) { DRIVE_NEXT = { free: false }; api.goto(g.pick); }
+        else g.screen = "drive";
+      }
+      function choose(key, item) {                           // pick a condition you own, or buy it (a second tap confirms)
+        if (bank.owned[item.id]) { bank[key] = item.id; g.buyAsk = ""; saveBank(); }
+        else if (bank.coins < item.cost) { g.buyAsk = ""; mSay(item.name + " costs " + item.cost + " coins. You have " + bank.coins); }
+        else if (g.buyAsk !== item.id) { g.buyAsk = item.id; mSay("Tap " + item.name + " again to buy it for " + item.cost + " coins"); }
+        else { bank.coins -= item.cost; bank.owned[item.id] = 1; bank[key] = item.id; g.buyAsk = ""; saveBank(); mSay(item.name + " bought"); chime("confirm"); }
+      }
+      function drawMenus(ctx) {
+        var col = api.col, k;
+        // Choosing the conditions, the road picture stays visible as a preview of what you picked.
+        if (g.screen === "cond") {
+          ctx.fillStyle = "rgba(0,0,0,0.62)"; ctx.fillRect(0, 0, VW, 36);
+          if (sideBySide) ctx.fillRect(VW, 0, W - VW, H); else ctx.fillRect(0, VIEW_H, W, H - VIEW_H);
+          ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.fillRect(0, 36, VW, VIEW_H - 36);
+        }
+        else { ctx.fillStyle = "rgba(0,0,0,0.62)"; ctx.fillRect(0, 0, W, H); }
+        ctx.save(); ctx.translate(MX, MY); ctx.textBaseline = "alphabetic";
+        if (g.screen !== "home") mBox(ctx, M.back, "Back", "line");
+        coins(ctx, g.screen === "home" ? 0 : 312, 6);
+        if (g.screen === "home") {
+          // coins sit at the top left on the home page
+          ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.font = "700 26px 'Bricolage Grotesque', 'Avenir Next', sans-serif"; ctx.fillText("Drive around", 160, 92);
+          ctx.fillStyle = col.go; ctx.beginPath(); ctx.arc(M.play.x, M.play.y, M.play.r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
+          ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(M.play.x - 11, M.play.y - 18); ctx.lineTo(M.play.x + 20, M.play.y); ctx.lineTo(M.play.x - 11, M.play.y + 18); ctx.closePath(); ctx.fill();
+        } else if (g.screen === "mode") {
+          [[M.career, "Career", "Levels with a route to follow.", "Each level pays up to " + BASE_PAY + " coins."], [M.free, "Free ride", "No route and no end: go straight or turn.", "Ends if you crash or break a traffic law."]].forEach(function (o) {
+            mBox(ctx, o[0], "", "go");
+            ctx.textAlign = "left"; ctx.fillStyle = col.ink; ctx.font = "700 17" + FONT; ctx.fillText(o[1], o[0].x + 14, o[0].y + 27);
+            ctx.font = "400 12" + FONT; ctx.fillStyle = col.muted; ctx.fillText(o[2], o[0].x + 14, o[0].y + 47); ctx.fillText(o[3], o[0].x + 14, o[0].y + 63);
+          });
+        } else if (g.screen === "levels") {
+          if (g.lvPage > 0) mBox(ctx, M.prev, "\u2190 " + (g.lvPage * 12 - 11) + "\u2013" + g.lvPage * 12, "line");
+          if (g.lvPage < lvPages() - 1) mBox(ctx, M.next, (g.lvPage * 12 + 13) + "\u2013" + (g.lvPage * 12 + 24) + " \u2192", "line");
+          for (k = 0; k < 12; k++) {
+            var l = g.lvPage * 12 + k, c = lvCell(k), open = l <= api.top, done = l < api.top;
+            ctx.globalAlpha = open ? 1 : 0.55; mBox(ctx, c, "", open ? "go" : "line", false, open && !done ? col.go : null); ctx.globalAlpha = 1;
+            ctx.textAlign = "center"; ctx.fillStyle = open && !done ? "#ffffff" : col.ink; ctx.font = "700 20" + FONT; ctx.fillText(String(l + 1), c.x + c.w / 2, c.y + 32);
+            ctx.font = "400 11" + FONT; ctx.fillText(done ? "done" : (open ? "play" : "locked"), c.x + c.w / 2, c.y + 53);
+          }
+        } else if (g.screen === "cond") {
+          ctx.textAlign = "center"; ctx.fillStyle = "#ffffff"; ctx.font = "700 13" + FONT; ctx.fillText(g.free ? "Free ride" : "Level " + (g.pick + 1), 150, 23);
+          ROWS.forEach(function (row, r) {
+            ctx.textAlign = "left"; ctx.fillStyle = "#ffffff"; ctx.font = "700 11.5" + FONT; ctx.fillText(row[0], 10, 46 + r * 56);
+            row[2].forEach(function (item, i) {
+              var b = condBox(r, i), mine = !!bank.owned[item.id], on = bank[row[1]] === item.id;
+              mBox(ctx, b, "", on ? "go" : (g.buyAsk === item.id ? "signal" : "line"), false, on ? col.go : null);
+              ctx.textAlign = "center"; ctx.fillStyle = on ? "#ffffff" : col.ink; ctx.font = "700 12" + FONT; ctx.fillText(item.name, b.x + b.w / 2, b.y + 15, b.w - 6);
+              ctx.font = "400 10.5" + FONT; ctx.fillStyle = on ? "#ffffff" : col.muted; ctx.fillText(on ? "chosen" : (mine ? "owned" : item.cost + " coins"), b.x + b.w / 2, b.y + 28);
+            });
+          });
+          // The small print: what the drive pays, and what cuts it.
+          ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(6, 213, 308, 32);
+          ctx.textAlign = "center"; ctx.font = "400 10.5" + FONT;
+          if (g.mNoteT > 0) { ctx.fillStyle = "#ffd98a"; ctx.font = "700 11.5" + FONT; ctx.fillText(g.mNote, 160, 233, 300); }
+          else if (g.free) { ctx.fillStyle = "#ffffff"; ctx.fillText("A free ride pays no coins.", 160, 226); ctx.fillText("It ends if you crash or break a traffic law.", 160, 239); }
+          else { ctx.fillStyle = "#ffffff"; ctx.fillText("Pays " + BASE_PAY + " coins. Driver aids cut it: ACC \u221225%,", 160, 226, 300); ctx.fillText("ACC + lane centring \u221250%, Self-driving \u221275%. Each minor \u221210.", 160, 239, 300); }
+          mBox(ctx, M.go, "Drive \u25b6", "#ffffff", true, col.go);
+        }
+        ctx.restore();
+      }
+      function menuTap(pos) {
+        var k;
+        if (g.screen !== "home" && mIn(pos, M.back)) { menuBack(); return; }
+        if (g.screen === "home") { if (Math.pow(pos.x - M.play.x, 2) + Math.pow(pos.y - M.play.y, 2) < Math.pow(M.play.r + 8, 2)) g.screen = "mode"; }
+        else if (g.screen === "mode") {
+          if (mIn(pos, M.career)) { g.free = false; g.lvPage = Math.floor(api.level / 12); g.screen = "levels"; }
+          else if (mIn(pos, M.free)) { g.free = true; g.screen = "cond"; }
+        } else if (g.screen === "levels") {
+          if (g.lvPage > 0 && mIn(pos, M.prev)) { g.lvPage--; return; }
+          if (g.lvPage < lvPages() - 1 && mIn(pos, M.next)) { g.lvPage++; return; }
+          for (k = 0; k < 12; k++) if (mIn(pos, lvCell(k)) && g.lvPage * 12 + k <= api.top) { g.pick = g.lvPage * 12 + k; g.screen = "cond"; }
+        } else if (g.screen === "cond") {
+          if (mIn(pos, M.go)) { startDrive(); return; }
+          ROWS.forEach(function (row, r) { row[2].forEach(function (item, i) { if (mIn(pos, condBox(r, i))) choose(row[1], item); }); });
+        }
+      }
+
       return {
         state: g,
         settings: set,
+        bank: bank, menus: { M: M, lvCell: lvCell, condBox: condBox, at: { x: MX, y: MY } }, oneWayAt: oneWayAt,
         layout: B,
         junction: jn, junctionAt: junctionAt, lightState: lightState, zebras: zebraList, dashAt: DASH, panelAt: { x: PANEL_X, k: PANEL_K },   // for looking inside while testing
         panel: layoutPanel,
@@ -1750,18 +1912,22 @@
         step: function (dt) {
           soundStep(dt);
           if (g.noteT > 0) g.noteT -= dt;
+          if (g.mNoteT > 0) g.mNoteT -= dt;
+          if (g.screen !== "drive") return;                  // the menus come before the drive
           if (g.done || g.menu || g.over) return;            // the drive waits while Settings is open, and stops for good when it is over
           g.t += dt;
           stepPeople(dt);
           stepTraffic(dt);
           stepOncoming(dt);
           stepCar(dt);
+          noteAids();
         },
 
         draw: function (ctx) {
           ctx.save();
           ctx.beginPath(); ctx.rect(0, 0, VW, VIEW_H); ctx.clip();
           drawView(ctx);
+          PL.weather(ctx, look(), VW, VIEW_H, HORIZON, g.t, Math.abs(g.v));     // fog or rain over the picture
           ctx.restore();
           var col = api.col;
           ctx.fillStyle = col.paper;                           // the dashboard's background
@@ -1772,11 +1938,13 @@
           ctx.fillStyle = col.ink; ctx.textAlign = "left";
           ctx.font = "700 12px 'Atkinson Hyperlegible', Arial, sans-serif";
           var tripUnit = mph() ? 1609.344 : 1000;
-          ctx.fillText((clamp(g.s, 0, g.goal) / tripUnit).toFixed(2) + " of " + (g.goal / tripUnit).toFixed(2) + (mph() ? " mi" : " km"), 12, 21);
+          ctx.fillText(g.free ? "Free ride: " + (Math.max(0, g.s) / tripUnit).toFixed(2) + (mph() ? " mi" : " km") : (clamp(g.s, 0, g.goal) / tripUnit).toFixed(2) + " of " + (g.goal / tripUnit).toFixed(2) + (mph() ? " mi" : " km"), 12, 21);
           // Route line: what to do at the next major junction, and which lane that needs.
           var nm = nextMajor(g.s + 2.3), toMajor = nm.stop - (g.s + 2.3), rightLane = turnOf(nm.k, nearestLane()) === nm.want;
           var routeText = toMajor > 400 ? "Route: stay on this road"
             : ["\u2190 Turn left", "\u2191 Straight on", "Turn right \u2192"][nm.want + 1] + " in " + far(toMajor) + ": use the " + ["left", "middle", "right"][nm.want + 1] + " lane";
+          if (g.free) routeText = oneWayAt(g.s) ? "Free ride \u00b7 one-way street" : "Free ride: go straight or turn as you like";
+          else if (oneWayAt(g.s) && toMajor > 400) routeText = "Route: stay on this one-way street";
           ctx.globalAlpha = 0.88; ctx.fillStyle = col.card; ctx.fillRect(6, 31, 308, 21); ctx.globalAlpha = 1;
           ctx.fillStyle = toMajor > 400 ? col.muted : (rightLane ? col.go : col.signal);
           ctx.font = "700 11.5px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "center";
@@ -1801,9 +1969,12 @@
             ctx.fillText("Red light ahead: brake now", DW / 2, 89);
             ctx.textAlign = "left";
           } else
-          if (g.done) api.big(ctx, "You have arrived", DW / 2, 92);
+          if (g.done) {
+            api.big(ctx, "You have arrived", DW / 2, 92);
+            if (g.pay) api.plate(ctx, (g.pay.won >= 0 ? "+" : "\u2212") + Math.abs(g.pay.won) + " coins" + (g.pay.aid ? " \u00b7 " + g.pay.aid + " \u2212" + g.pay.cut * 100 + "%" : "") + (g.minors ? " \u00b7 " + g.minors + " minor" + (g.minors > 1 ? "s" : "") : ""), DW / 2, 128, g.pay.won > 0 ? "go" : "signal");
+          }
           else if (g.noteT > 0) api.plate(ctx, g.note, DW / 2, g.waiting && !selfDriving() ? 104 : 74, /Bump|Off the road|red light|Zebra|give way|pedestrian|Lane departure|Emergency|violation|Wrong way|Solid line|Head-on|Cannot proceed|is red|Turn-only|now to take|Minor/.test(g.note) ? "signal" : "ink");
-          else if (!g.started) api.plate(ctx, selfDriving() ? "Tap Self-driving and let the car drive" : "Tap ACC and let the car drive", DW / 2, 74, "ink");
+          else if (!g.started && g.screen === "drive") api.plate(ctx, selfDriving() ? "Tap Self-driving and let the car drive" : "Tap ACC and let the car drive", DW / 2, 74, "ink");
 
           // Traffic light control at work: a banner with a picture of the light, for as long as the
           // car is slowing for it or stopped at it. At a green light that needs your say-so it
@@ -1834,25 +2005,25 @@
           ctx.fillText(String(shown(g.v)), 178, 450);
           ctx.font = "400 11px 'Atkinson Hyperlegible', Arial, sans-serif";
           ctx.fillStyle = col.muted; ctx.fillText(unitName(), 178, 463);
-          ctx.font = "400 9.5px 'Atkinson Hyperlegible', Arial, sans-serif";
-          ctx.fillText(Math.round(g.rpm / 100) * 100 + " rpm", 126, 465);   // the rev counter: watch it hold steady as you speed up
           ctx.restore(); ctx.save(); ctx.translate(MID.x, MID.y);
           if (g.over) {
             ctx.globalAlpha = 0.6; ctx.fillStyle = "#000000"; ctx.fillRect(-MID.x, 0, VW, VIEW_H); ctx.globalAlpha = 1;
             api.big(ctx, "Game over", DW / 2, 118, "signal");
             api.plate(ctx, g.over, DW / 2, 150, "ink");
-            api.plate(ctx, "Tap here to try the level again", DW / 2, 192, "ink");
+            api.plate(ctx, g.free ? "Tap here to go back to the menu" : "Tap here to try the level again", DW / 2, 192, "ink");
           }
           ctx.restore();
           if (g.menu) { ctx.save(); ctx.translate(PANEL_X, 0); ctx.scale(PANEL_K, PANEL_K); drawPanel(ctx); ctx.restore(); }
+          if (g.screen !== "drive") drawMenus(ctx);
         },
 
         down: function (pos, e) {
           startSound();                                      // the first tap is what lets the browser play sound
           var raw = pos;
+          if (g.screen !== "drive") { menuTap({ x: pos.x - MX, y: pos.y - MY }); return; }
           if (g.menu) { tapPanel({ x: (pos.x - PANEL_X) / PANEL_K, y: pos.y / PANEL_K }); return; }
           pos = { x: pos.x - DASH.x, y: pos.y - DASH.y };    // measured from the corner of the dashboard
-          if (g.over) { if (Date.now() - g.overAt > 700) api.restart(); return; }   // a short pause, so a held finger does not restart by accident
+          if (g.over) { if (Date.now() - g.overAt > 700) again(); return; }   // a short pause, so a held finger does not restart by accident
           var id = e && e.pointerId !== undefined ? e.pointerId : 0, name = hit(pos);
           if (name === "acc") toggleAcc();
           else if (name === "centring") { if (selfDriving()) selfButton(); else toggleCentring(); }
@@ -1896,7 +2067,12 @@
           // over. Otherwise the car would carry on steering or braking after you had let go.
           if (!isDown) { if (key === "ArrowLeft") keys.left = false; if (key === "ArrowRight") keys.right = false; if (key === "ArrowUp") keys.up = false; if (key === "ArrowDown") keys.down = false; }
           if (first) startSound();
-          if (g.over) { if (first && (key === "Enter" || key === " ") && Date.now() - g.overAt > 700) api.restart(); return key === "Enter" || key === " "; }
+          if (g.screen !== "drive") {
+            if (first && (key === "Enter" || key === " ")) { if (g.screen === "home") g.screen = "mode"; else if (g.screen === "cond") startDrive(); }
+            if (first && key === "Escape") menuBack();
+            return key === "Enter" || key === " " || key === "Escape";
+          }
+          if (g.over) { if (first && (key === "Enter" || key === " ") && Date.now() - g.overAt > 700) again(); return key === "Enter" || key === " "; }
           if (g.menu) { if (first && (key === "Escape" || key === "Enter")) g.menu = false; return key === "Escape" || key === "Enter"; }
           if (key === "ArrowLeft" || key === "ArrowRight") {
             var side = key === "ArrowLeft" ? "left" : "right";
