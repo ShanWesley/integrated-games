@@ -286,13 +286,10 @@ var WALL_NEXT = null;                                    // set by the level pag
       tile(ctx, B_COINS, "    " + shop.coins, "line", true); coin(ctx, B_COINS.x + 14, B_COINS.y + 13);
       infoButton(ctx, B_INFO_HOME); tile(ctx, B_SHOP, "Shop", "ink");
       ctx.textAlign = "center"; ctx.fillStyle = "#ffffff";
-      ctx.font = "700 24px 'Bricolage Grotesque', 'Avenir Next', sans-serif"; ctx.fillText("Pressure wall", 160, 78);
-      ctx.font = "400 13" + font; ctx.fillText("Level " + (api.level + 1) + "  \u00b7  " + g.limit + " seconds  \u00b7  " + g.blocks + " bricks", 160, 100);
+      ctx.font = "700 24px 'Bricolage Grotesque', 'Avenir Next', sans-serif"; ctx.fillText("Pressure wall", 160, 88);
       ctx.fillStyle = col.go; ctx.beginPath(); ctx.arc(PLAY.x, PLAY.y, PLAY.r, 0, Math.PI * 2); ctx.fill();          // the play button
       ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
       ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(PLAY.x - 11, PLAY.y - 18); ctx.lineTo(PLAY.x + 20, PLAY.y); ctx.lineTo(PLAY.x - 11, PLAY.y + 18); ctx.closePath(); ctx.fill();
-      ctx.font = "400 12" + font; ctx.fillText("Break 80% of the bricks in time to pass", 160, 222);
-      ctx.fillText("You have " + shop.breaks + " Break and " + shop.freezes + " Freeze", 160, 240);
       if (g.infoOpen) drawInfo(ctx);
     }
     function drawInfo(ctx) {                               // how to play, on a card
