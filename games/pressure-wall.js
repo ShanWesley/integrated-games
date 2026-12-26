@@ -28,7 +28,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     var GX = 274, GY = 20 + TOP, GWID = 30, GHT = 220;   // pressure gauge
     // ---- Coins, power-ups and backdrops, remembered between visits.
     var SHOP_KEY = "relaxing-wall-shop-v1";
-    var shop = { coins: 0, breaks: 1, freezes: 1, owned: ["plain"], bg: "plain", acc: {}, redoAt: 0 };   // acc: the accuracy each level was passed with     // you start with one of each power-up to try
+    var shop = { coins: 0, breaks: 1, freezes: 1, owned: ["plain"], bg: "plain", acc: {}, was: {}, redoAt: 0 };   // acc: the accuracy each level was passed with     // you start with one of each power-up to try
     (function () {
       try {
         var saved = JSON.parse((window.Store ? window.Store.get(SHOP_KEY) : localStorage.getItem(SHOP_KEY)) || "null");
@@ -41,6 +41,7 @@ var WALL_NEXT = null;                                    // set by the level pag
           if (shop.owned.indexOf(saved.bg) >= 0) shop.bg = saved.bg;
           if (saved.acc && typeof saved.acc === "object") for (var lv in saved.acc) if (saved.acc[lv] >= 0) shop.acc[lv] = Math.min(100, Math.floor(saved.acc[lv]));
           if (saved.redoAt > 0) shop.redoAt = saved.redoAt;
+          if (saved.was && typeof saved.was === "object") for (var lw in saved.was) if (saved.was[lw] >= 0) shop.was[lw] = Math.min(100, Math.floor(saved.was[lw]));     // the score before the last counted redo
         }
       } catch (e) {}
     })();
@@ -55,6 +56,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       g.cleared = true; g.holding = false; g.score = broken();
       if (g.mode === "form") { g.earned = 0; return; }       // for fun: nothing is counted
       g.counted = g.score;
+      if (g.mode === "sum") shop.was[api.level] = accOf(api.level);
       if (g.mode === "sum" && g.counted < accOf(api.level)) { g.earned = 0; fine(); }      // a lower score on a counted redo costs coins
       else { g.earned = prize(g.counted); shop.coins += g.earned; }
       shop.acc[api.level] = g.counted; keep(); api.win();           // the newest counted score always replaces the old one
@@ -92,7 +94,11 @@ var WALL_NEXT = null;                                    // set by the level pag
         ctx.textAlign = "center"; ctx.fillStyle = !open ? "rgba(255,255,255,0.7)" : (done ? col.ink : "#ffffff");
         ctx.font = "700 20" + font; ctx.fillText(String(l + 1), c.x + c.w / 2, c.y + 32);
         ctx.font = (done ? "700 13" : "400 11") + font;
-        if (done) { ctx.fillStyle = col.go; ctx.fillText(accOf(l) + "%", c.x + c.w / 2, c.y + 54); }
+        if (done) {
+          ctx.fillStyle = col.go;
+          if (shop.was[l] !== undefined) { ctx.font = "700 10" + font; ctx.fillText(shop.was[l] + "%\u2192" + accOf(l) + "%", c.x + c.w / 2, c.y + 54, c.w - 14); }     // redone: before and after
+          else ctx.fillText(accOf(l) + "%", c.x + c.w / 2, c.y + 54);
+        }
         else ctx.fillText(open ? "play" : "locked", c.x + c.w / 2, c.y + 54);
       }
       if (g.choice >= 0) drawChoice(ctx);
@@ -392,7 +398,7 @@ var WALL_NEXT = null;                                    // set by the level pag
             if (broken() >= PASS) finish();
             else {
               g.over = true; g.holding = false; sfx("whoosh");
-              if (g.mode === "sum") { fine(); shop.acc[api.level] = broken(); keep(); }     // a failed counted redo: the new score stays and it costs coins
+              if (g.mode === "sum") { fine(); shop.was[api.level] = accOf(api.level); shop.acc[api.level] = broken(); keep(); }     // a failed counted redo: the new score stays and it costs coins
             }
             return;
           }
