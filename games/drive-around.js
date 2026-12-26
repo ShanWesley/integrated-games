@@ -1068,7 +1068,8 @@
         else if (a < -0.6) wantRpm = 1100;                                         // braking: nearly idle
         else wantRpm = 1300 + fast * 18;                                           // cruising: low and quiet
         g.rpm += (wantRpm - g.rpm) * Math.min(1, dt / (wantRpm > g.rpm ? 0.3 : 0.7));
-        g.braking = a < -0.6;
+        // Brake lights: while slowing, and also while the car is held at a stop by ACC, by AVH or by the brake pedal.
+        g.braking = a < -0.6 || (Math.abs(g.v) < 0.3 && g.gear !== "P" && g.gear !== "N" && g.started && (g.acc || g.hold || brake) && !go);
         g.s += g.v * dt;
 
         // Change lanes to pass slower traffic: pass a slower car when the next lane is clear and no junction is close.
