@@ -399,7 +399,7 @@ h2 {
       iconInto(icon, game);
       var name = document.createElement("span"); name.className = "name"; name.textContent = game.name;
       var level = document.createElement("span"); level.className = "level";
-      level.textContent = "Level " + (prog(game.id).level + 1);
+      level.textContent = game.open ? "Free play" : "Level " + (prog(game.id).level + 1);
       a.appendChild(icon); a.appendChild(name); a.appendChild(level);
       picker.appendChild(a);
     });
@@ -451,6 +451,8 @@ h2 {
   function showLevel() {
     var p = prog(cur.game.id);
     document.getElementById("levelLabel").textContent = "Level " + (cur.level + 1);
+    // A game of free play has no levels and no clock to show.
+    document.querySelector(".stepper").hidden = !!cur.game.open; document.getElementById("statTime").hidden = !!cur.game.open;
     levelDown.disabled = cur.level <= 0;
     levelUp.disabled = cur.level >= p.top;              // you can only go up to a level you have unlocked
   }

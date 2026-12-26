@@ -6,11 +6,12 @@
   (window.WALL_GAMES = window.WALL_GAMES || []).push({
     id: "slime-lab",
     name: "Slime lab",
-    tagline: "Mix your own slime, with a recipe idea each level if you want one, then poke, bounce, squeeze, stretch and fold it.",
-    how: "The recipe at the top shows the level's colour and the ratio of paints that makes it, such as 2 red to 1 blue. To follow it, tap the pots to add paint in that ratio (4 red and 2 blue works as well) with some glue and activator, or ignore it and add whatever you like. Tap Stir it and drag round and round in the bowl. Your mix shows the ratio you have so far. The recipe is only a guide: mix anything you like and the level is still done when the slime is stirred. Finished slime: poke it, drag an edge to fold it, use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
+    tagline: "Mix your own slime, with a colour idea if you want one, then poke, bounce, squeeze, stretch and fold it.",
+    how: "Slime lab is free play with no levels. The idea at the top shows a colour and the ratio of paints that makes it, such as 2 red to 1 blue. To follow it, tap the pots to add paint in that ratio (4 red and 2 blue works as well) with some glue and activator, or ignore it and add whatever you like. Tap Stir it and drag round and round in the bowl. Your mix shows the ratio you have so far. The idea is only a guide, and a new one comes with every bowl. Finished slime: poke it, drag an edge to fold it, use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
     width: 320,
     height: 370,
     playAfterWin: true,
+    open: true,                                         // free play: no levels, no clock, nothing to win
     sharp: true,                                        // the slime is drawn by the graphics chip at the screen's full sharpness                                 // the finished slime can still be touched
     icon: {
       bg: "#4f9d2d",
@@ -54,7 +55,7 @@
       ];
       // Every level has a colour to make. Its recipe is a ratio of paints, which gets harder
       // as the levels go up, with no top level.
-      var n = api.level;                                  // 0 for level 1
+      var n = api.rand(16);                               // which idea to show: there are no levels, a new idea comes with every bowl
       var PAINTS = ["red", "yellow", "blue"];
       var PATTERNS = [[1], [1, 1], [2, 1], [3, 1], [1, 1, 1], [3, 2], [2, 1, 1], [4, 1], [2, 2, 1], [5, 2], [3, 2, 1], [4, 3], [3, 1, 1], [5, 1], [3, 3, 1], [5, 3]];
       function gcd(a, b) { return b ? gcd(b, a % b) : a; }
@@ -68,9 +69,14 @@
         }
         return [3, 2];
       }
-      var order = PAINTS.slice(), target = { red: 0, yellow: 0, blue: 0 };
-      for (var sh = order.length - 1; sh > 0; sh--) { var pick = api.rand(sh + 1), keep = order[sh]; order[sh] = order[pick]; order[pick] = keep; }
-      pattern().forEach(function (amount, k) { target[order[k]] = amount; });
+      var target = { red: 0, yellow: 0, blue: 0 };
+      function newIdea() {                                // a fresh colour idea: a ratio of paints
+        var order = PAINTS.slice(); n = api.rand(16);
+        for (var sh = order.length - 1; sh > 0; sh--) { var pick = api.rand(sh + 1), keep = order[sh]; order[sh] = order[pick]; order[pick] = keep; }
+        PAINTS.forEach(function (k) { target[k] = 0; });
+        pattern().forEach(function (amount, k) { target[order[k]] = amount; });
+      }
+      newIdea();
       // A ratio in its simplest form, as [{ key, n }]: 4 red and 2 blue is 2 to 1.
       function ratioOf(o) {
         var d = 0; PAINTS.forEach(function (k) { if (o[k]) d = gcd(d, o[k]); });
@@ -99,7 +105,7 @@
       function byKey(key) { for (var i = 0; i < ING.length; i++) if (ING[i].key === key) return ING[i]; return null; }
       function total(o) { var s = 0; for (var k in o) s += o[k]; return s; }
       function tooMuch() { return null; }
-      function begin() { if (!g.started) { g.started = true; api.start(); } }
+      function begin() { g.started = true; }
       function startStir() { g.phase = "stir"; g.note = "Now stir in circles"; g.noteT = 2.5; }
       function add(key) {
         if (g.phase !== "add" || !byKey(key)) return;
@@ -126,8 +132,9 @@
         return mix(pure, [255, 255, 255], api.clamp(0.12 + 0.07 * (o.glue || 0) - 0.03 * count, 0.08, 0.45));
       }
       function slimeColour() { return colourOf(g.have); }
-      var r0 = ratioOf(target), wanted = { glue: 1 }; r0.forEach(function (q) { wanted[q.key] = q.n; });
-      var targetColour = colourOf(wanted);
+      var r0, targetColour;
+      function showIdea() { r0 = ratioOf(target); var wanted = { glue: 1 }; r0.forEach(function (q) { wanted[q.key] = q.n; }); targetColour = colourOf(wanted); }
+      showIdea();
 
       // ---- The finished slime: a ring of points joined by springs, so it squashes and wobbles.
       function makeBlob() {
@@ -296,7 +303,7 @@
         g.matched = matches();
         // The recipe is only a guide: any slime you make finishes the level.
         g.note = g.matched ? "That is the recipe's colour. Slime ready" : "Your own mix. Slime ready"; g.noteT = 4;
-        if (!g.won) { g.won = true; api.win(); }
+        g.won = true;
       }
       function stirBy(d) {                                 // d: how far the stir moved, in radians
         var half = Math.floor(g.angle / Math.PI);
@@ -557,7 +564,7 @@
 
           if (g.phase === "done") {                        // just the slime on the table
             if (!in3d) blobDraw(ctx);
-            button(ctx, AGAIN, g.matched || g.won ? "Make another" : "Try again", g.matched || g.won ? "line" : "go");
+            button(ctx, AGAIN, "Make another");
             if (surf && !surfFailed && surf.folded()) button(ctx, UNFOLD, "Unfold");
             if (surf && !surfFailed) PLAY.forEach(function (b) {
               var on = held === b.id || (b.id === "squeeze" && arrows.both) || (b.id === "stretch" && arrows.s) || (b.id === "merge" && arrows.left && arrows.right);
@@ -644,7 +651,7 @@
             else { var tile = tileAt(at.x, at.y); if (tile) add(tile.key); }
           } else if (g.phase === "stir") {
             g.stirring = true; g.lastA = pointerAngle(at);
-          } else if (inside(pos, AGAIN)) { letGoAll(); reset(); }
+          } else if (inside(pos, AGAIN)) { letGoAll(); reset(); newIdea(); showIdea(); }
           else if (surf && !surfFailed && playAt(pos)) { var what = playAt(pos); if (what === "bounce") { if (surf.bounce()) sfx("bounce"); } else { held = what; hands(); } }
           else if (surf && !surfFailed && surf.folded() && inside(pos, UNFOLD)) { surf.unfold(); sfx("swish"); }
           else { blobTouch(at); if (surf && !surfFailed && surf.press(at.x, at.y) === "fold") sfx("swish"); }
@@ -682,7 +689,7 @@
           return false;
         },
         status: function () {
-          var level = "Level " + (n + 1) + ": " + words(r0);
+          var level = "Idea: " + words(r0);
           if (g.phase === "done") return [g.matched ? "Recipe colour made" : "Your own slime is ready", "Poke, fold, squeeze, stretch or bounce it"];
           if (g.phase === "stir") return ["Stirred " + Math.floor(g.angle / (Math.PI * 2)) + " of " + g.turns + " turns", "Stir in circles"];
           return [g.drops.length + " of " + MAX_DROPS + " scoops in the bowl", level];
