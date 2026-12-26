@@ -6,8 +6,8 @@
   (window.WALL_GAMES = window.WALL_GAMES || []).push({
     id: "slime-lab",
     name: "Slime lab",
-    tagline: "Mix your own slime, with a colour idea if you want one, then poke, bounce, squeeze, stretch and fold it.",
-    how: "Slime lab is free play with no levels. The idea at the top shows a colour and the ratio of paints that makes it, such as 2 red to 1 blue. To follow it, tap the pots to add paint in that ratio (4 red and 2 blue works as well) with some glue and activator, or ignore it and add whatever you like. Tap Stir it and drag round and round in the bowl. Your mix shows the ratio you have so far. The idea is only a guide, and a new one comes with every bowl. Finished slime: poke it, drag an edge to fold it, use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
+    tagline: "Mix your own slime, then poke, bounce, squeeze, stretch and fold it.",
+    how: "Slime lab is free play with no levels. Tap the pots to add what you like, tap Stir it and drag round and round in the bowl. Your mix shows the ratio of paints so far. The blue i button at the top shows how to play and how to mix eight common colours. Finished slime: poke it, drag an edge to fold it, and use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
     width: 320,
     height: 370,
     playAfterWin: true,
@@ -23,10 +23,10 @@
       var GEAR = { x: 286, y: 4, w: 28, h: 28 };          // opens Settings
       var CX = 160, CY = 182, BOWL = 84;                  // the bowl
       var TILE_Y = 282, TILE_W = 40, TILE_H = 68, TILE_GAP = 2, TILE_X = 35;   // the pots
-      var EMPTY = { x: 224, y: 62, w: 88, h: 24 };        // "Empty bowl"
-      var STIR = { x: 8, y: 62, w: 88, h: 24 };           // "Stir it" (DIY only)
+      var EMPTY = { x: 224, y: 38, w: 88, h: 24 };        // "Empty bowl"
+      var STIR = { x: 8, y: 38, w: 88, h: 24 };           // "Stir it" (DIY only)
       var AGAIN = { x: 95, y: 334, w: 130, h: 28 };       // "Make another" (DIY only)
-      var UNFOLD = { x: 232, y: 62, w: 80, h: 24 };       // "Unfold", while the finished slime is folded
+      var UNFOLD = { x: 232, y: 38, w: 80, h: 24 };       // "Unfold", while the finished slime is folded
       var MAX_DROPS = 16;                                 // how much a DIY bowl holds
       // The place you are making slime in (see slime-scenes.js). Tap the Place button to change it.
       var SCENE_KEY = "relaxing-slime-scene-v1", PLAIN = "#f6f9f7";
@@ -302,7 +302,7 @@
         if (s) { s.fresh(); s.round(g.blob.cx, g.blob.cy, slimeR()); s.look(slimeColour(), (g.have.glitter || 0) / 3); }
         g.matched = matches();
         // The recipe is only a guide: any slime you make finishes the level.
-        g.note = g.matched ? "That is the recipe's colour. Slime ready" : "Your own mix. Slime ready"; g.noteT = 4;
+        g.note = "Slime ready"; g.noteT = 3;
         g.won = true;
       }
       function stirBy(d) {                                 // d: how far the stir moved, in radians
@@ -340,25 +340,47 @@
       function drawTop(ctx) {
         var col = api.col, small = "400 10.5px 'Atkinson Hyperlegible', Arial, sans-serif";
         ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-        strip(ctx, 4, 4, 278, 28);
-        ctx.fillStyle = rgb(targetColour); ctx.strokeStyle = col.ink; ctx.lineWidth = 1.5;         // the colour to make
-        ctx.beginPath(); ctx.arc(19, 18, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = col.muted; ctx.font = small; ctx.fillText("Idea", 34, 22);
-        var x = chips(ctx, r0, 62, 18);
-        ctx.fillStyle = col.muted; ctx.font = small; ctx.fillText("+ glue, activator (or DIY)", x + 2, 22);
-        strip(ctx, 4, 35, 278, 22);
+        strip(ctx, 4, 4, 244, 28);
         ctx.fillStyle = col.muted; ctx.font = small;
-        if (g.phase === "done" && surf && !surfFailed && (g.matched || g.won)) ctx.fillText("Keys: B bounce \u00b7 \u2191\u2193 squeeze \u00b7 S stretch \u00b7 \u2190\u2192 merge", 10, 50);
+        if (g.phase === "done" && surf && !surfFailed) ctx.fillText("Keys: B bounce \u00b7 \u2191\u2193 squeeze \u00b7 S stretch \u00b7 \u2190\u2192 merge", 9, 22);
         else {
-          ctx.fillText("Your mix", 10, 50);
+          ctx.fillText("Your mix", 10, 22);
           var mine = ratioOf(g.have);
-          if (!mine.length) ctx.fillText(g.drops.length ? "no paint yet" : "nothing yet", 60, 50);
-          else x = chips(ctx, mine, 60, 46);
-          var ok = matches();
-          ctx.font = small; ctx.fillStyle = ok ? col.go : col.muted;
-          if (mine.length) ctx.fillText(ok ? "matches the idea" : "", x + 4, 50);
+          if (!mine.length) ctx.fillText(g.drops.length ? "no paint yet" : "nothing yet", 60, 22);
+          else chips(ctx, mine, 60, 18);
         }
+        var b = INFO;                                      // the round blue i: how to play, and colour recipes
+        ctx.fillStyle = "#1f7ae0"; ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "italic 700 17px Georgia, 'Times New Roman', serif";
+        ctx.fillText("i", b.x + b.w / 2, b.y + b.h / 2 + 1); ctx.textBaseline = "alphabetic";
         gear(ctx);
+      }
+      // ---- Information: how to play, and how to mix eight common colours.
+      var INFO = { x: 254, y: 5, w: 26, h: 26 };
+      var COLOURS = [
+        ["Red", { red: 1 }, "red only"], ["Orange", { red: 1, yellow: 1 }, "1 red : 1 yellow"],
+        ["Yellow", { yellow: 1 }, "yellow only"], ["Green", { yellow: 1, blue: 1 }, "1 yellow : 1 blue"],
+        ["Blue", { blue: 1 }, "blue only"], ["Purple", { red: 1, blue: 1 }, "1 red : 1 blue"],
+        ["Pink", { red: 1, glue: 5 }, "1 red : 5 glue"], ["Brown", { red: 1, yellow: 1, blue: 1 }, "1 red : 1 yellow : 1 blue"]
+      ];
+      var HELP = ["Tap the pots to add what you like, then tap Stir it", "and drag round and round in the bowl.", "Finished slime: poke it, drag an edge to fold it,", "or use Bounce, Squeeze, Stretch and Merge.", "The gear chooses the place."];
+      function drawInfo(ctx) {
+        var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif";
+        ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(0, 0, W, 370);
+        ctx.fillStyle = col.card; ctx.fillRect(CARD.x, CARD.y, CARD.w, CARD.h); ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.strokeRect(CARD.x, CARD.y, CARD.w, CARD.h);
+        ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = col.ink;
+        ctx.font = "700 14" + font; ctx.fillText("How to play", 20, 60);
+        ctx.font = "400 11.5" + font; HELP.forEach(function (line, k) { ctx.fillText(line, 20, 78 + k * 14.5); });
+        ctx.font = "700 14" + font; ctx.fillText("Eight common colours", 20, 164);
+        ctx.font = "400 10.5" + font; ctx.fillStyle = col.muted; ctx.fillText("Add some glue and activator to each. More glue makes it paler.", 20, 179);
+        COLOURS.forEach(function (c, k) {
+          var y = 198 + k * 17.5, glued = { glue: 1 }, key; for (key in c[1]) glued[key] = c[1][key];
+          ctx.fillStyle = ["#e4572e", "#f08a24", "#f2c230", "#4fae4a", "#3d7dd8", "#8a55c8", "#f29ab5", "#8a5a3c"][k]; ctx.strokeStyle = col.ink; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(28, y - 4, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = col.ink; ctx.font = "700 12" + font; ctx.fillText(c[0], 42, y);
+          ctx.font = "400 12" + font; ctx.fillText(c[2], 100, y);
+        });
+        button(ctx, DONE, "Done", "go");
       }
       function gear(ctx) {                                 // the Settings button: a grey tile with a cog on it
         var b = GEAR, cx = b.x + b.w / 2, cy = b.y + b.h / 2, i;
@@ -571,8 +593,9 @@
               ctx.globalAlpha = b.id === "merge" && !surf.inTwo() ? 0.45 : 1;       // nothing to merge until it has snapped
               button(ctx, { x: b.x, y: PLAY_Y, w: PLAY_W, h: PLAY_H }, b.label, on ? "go" : "line"); ctx.globalAlpha = 1;
             });
-            if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 104, "go");
+            if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 84, "go");
             if (g.menu) drawMenu(ctx);
+            if (g.info) drawInfo(ctx);
             return;
           }
 
@@ -637,13 +660,16 @@
 
           var mid = onScreen(CX, CY, in3d ? RIM : 0), low = onScreen(CX, CY + BOWL + 6, 0);
           if (g.noteT > 0) api.plate(ctx, g.note, W / 2, Math.min(low.y, 250), "go");
-          else if (g.phase === "add" && !g.drops.length) api.plate(ctx, "Tap the pots: follow the recipe or mix your own", W / 2, mid.y, "ink");
+          else if (g.phase === "add" && !g.drops.length) api.plate(ctx, "Tap the pots to mix your slime", W / 2, mid.y, "ink");
           if (g.menu) drawMenu(ctx);
+          if (g.info) drawInfo(ctx);
         },
 
         down: function (pos) {
           if (g.menu) { menuTap(pos); return; }
+          if (g.info) { g.info = false; sfx("tap"); return; }
           if (inside(pos, GEAR)) { g.menu = true; sfx("tap"); return; }
+          if (inside(pos, INFO)) { g.info = true; letGoAll(); sfx("tap"); return; }
           var at = onTable(pos);                           // buttons are on the screen; the bowl, pots and slime are on the table
           if (g.phase === "add") {
             if (g.drops.length && inside(pos, EMPTY)) empty();
@@ -657,7 +683,7 @@
           else { blobTouch(at); if (surf && !surfFailed && surf.press(at.x, at.y) === "fold") sfx("swish"); }
         },
         move: function (pos) {
-          if (g.menu) return;
+          if (g.menu || g.info) return;
           pos = onTable(pos);
           if (g.phase === "done") { blobDrag(pos); if (surf) surf.drag(pos.x, pos.y); return; }
           if (g.phase !== "stir" || !g.stirring) return;
@@ -676,6 +702,8 @@
         cancel: function () { g.stirring = false; g.lastA = null; g.keyStir = false; blobRelease(); if (surf) surf.release(); letGoAll(); },
         key: function (key, isDown) {
           if (g.menu) { if (isDown && (key === "Escape" || key === "Enter")) g.menu = false; return true; }
+          if (g.info) { if (isDown) g.info = false; return true; }
+          if (isDown && (key === "i" || key === "I")) { g.info = true; letGoAll(); return true; }
           // The finished slime: B makes it bounce, and holding the up and down arrows together squeezes it.
           var arrow = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", s: "s", S: "s" }[key];
           if (arrow && g.phase === "done") { arrows[arrow] = isDown; hands(); return true; }
@@ -689,8 +717,8 @@
           return false;
         },
         status: function () {
-          var level = "Idea: " + words(r0);
-          if (g.phase === "done") return [g.matched ? "Recipe colour made" : "Your own slime is ready", "Poke, fold, squeeze, stretch or bounce it"];
+          var level = "Mix what you like. Tap i for colour recipes";
+          if (g.phase === "done") return ["Your slime is ready", "Poke, fold, squeeze, stretch or bounce it"];
           if (g.phase === "stir") return ["Stirred " + Math.floor(g.angle / (Math.PI * 2)) + " of " + g.turns + " turns", "Stir in circles"];
           return [g.drops.length + " of " + MAX_DROPS + " scoops in the bowl", level];
         }
