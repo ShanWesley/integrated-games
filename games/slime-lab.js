@@ -28,7 +28,7 @@
       var UNFOLD = { x: 232, y: 62, w: 80, h: 24 };       // "Unfold", while the finished slime is folded
       var MAX_DROPS = 16;                                 // how much a DIY bowl holds
       // The place you are making slime in (see slime-scenes.js). Tap the Place button to change it.
-      var SCENE_KEY = "relaxing-slime-scene-v1";
+      var SCENE_KEY = "relaxing-slime-scene-v1", PLAIN = "#f6f9f7";
       var scenes = window.SlimeScenes || null, sceneId = "home";
       try { var savedScene = window.Store ? window.Store.get(SCENE_KEY) : localStorage.getItem(SCENE_KEY); if (savedScene && scenes && (scenes.has(savedScene) || savedScene === "plain")) sceneId = savedScene; } catch (e) {}
       function placed() { return !!(scenes && scenes.has(sceneId)); }
@@ -267,7 +267,7 @@
           ctx.restore();
           var scale = ctx.getTransform ? ctx.getTransform().a : 1;
           s.view(seated);
-          var picture = s.render(Math.round(W * scale), Math.round(H * scale), window.Stage3D ? window.Stage3D.dark() : false);
+          var picture = s.render(Math.round(W * scale), Math.round(H * scale), placed() && window.Stage3D ? window.Stage3D.dark() : false);
           ctx.drawImage(picture, 0, 0, W, H);
           return true;
         } catch (e) { surfFailed = true; return false; }
@@ -365,7 +365,7 @@
           var b = cell(k), picture = scenes.thumb(place.id), on = place.id === sceneId;
           if (picture) ctx.drawImage(picture, b.x, b.y, b.w, b.h);
           else {
-            ctx.fillStyle = place.id === "plain" ? col.paper : col.line; ctx.fillRect(b.x, b.y, b.w, b.h);
+            ctx.fillStyle = place.id === "plain" ? PLAIN : col.line; ctx.fillRect(b.x, b.y, b.w, b.h);
             if (place.id !== "plain") { ctx.fillStyle = col.muted; ctx.textAlign = "center"; ctx.font = "400 10px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.fillText("Loading", b.x + b.w / 2, b.y + b.h / 2); }
           }
           ctx.strokeStyle = on ? col.go : col.line; ctx.lineWidth = on ? 3.5 : 1; ctx.strokeRect(b.x, b.y, b.w, b.h);
@@ -430,11 +430,12 @@
         if (!st) return false;
         var col = api.col, dark = window.Stage3D.dark(), dt = st.dt, done = g.phase === "done";
         var f = g.phase === "add" ? 0 : Math.min(1, g.angle / (g.turns * Math.PI * 2));
-        st.backdrop(placed() ? null : col.card);
+        st.backdrop(placed() ? null : PLAIN);          // the plain table is the same in light and dark themes
+        if (!placed()) dark = false;
         st.view(seated);
         v3.inner.visible = v3.rim.visible = !done;
-        v3.bowlMat.color.set(placed() ? "#f4f2ec" : col.paper); v3.rim.material = st.mat(placed() ? "#2f6f62" : col.ink, "shiny");
-        v3.pots.forEach(function (p) { p.pot.visible = p.top.visible = !done; p.pot.material = st.mat(col.muted, "shiny"); });
+        v3.bowlMat.color.set(placed() ? "#f4f2ec" : "#e9efec"); v3.rim.material = st.mat(placed() ? "#2f6f62" : "#14312b", "shiny");
+        v3.pots.forEach(function (p) { p.pot.visible = p.top.visible = !done; p.pot.material = st.mat(placed() ? col.muted : "#557069", "shiny"); });
         var sc = slimeColour(); v3.goo.color.setRGB(sc[0] / 255, sc[1] / 255, sc[2] / 255);
         // what is in the bowl
         var n = Math.max(g.drops.length, v3.drops.length);
