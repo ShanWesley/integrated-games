@@ -9,7 +9,7 @@ var WALL_NEXT = null;                                    // set by the level pag
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium has 50% less time and a smaller green zone. Hard also has a gate check before each next level opens: the same wall with no power-ups, and a green zone that jumps instead of gliding. Hard has 70% less time and gives four fifths of it: when that runs out, the last fifth costs 3 coins. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 35 coins at most; coins earned over that are lost. Coins: 5 for 80%, 10 for 85%, 15 for 90%, 20 for 95% and 25 for the whole wall; a score in between pays as the lower one. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium has 50% less time and a smaller green zone. Hard also has a gate check before each next level opens: the same wall with no power-ups, and a green zone that jumps instead of gliding. Hard has 67% less time, and its clock turns red for the last 3 seconds. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 40 coins at most; coins earned over that are lost. Coins: 1 for 80%, 2 for 85%, 4 for 90%, 7 for 95% and 8 for the whole wall; a score in between pays as the lower one. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   height: 296,
   ownLevels: true,                                     // levels are chosen on the game's own level page
@@ -33,7 +33,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       try {
         var saved = JSON.parse((window.Store ? window.Store.get(SHOP_KEY) : localStorage.getItem(SHOP_KEY)) || "null");
         if (saved && typeof saved === "object") {
-          if (saved.coins >= 0) shop.coins = Math.min(35, Math.floor(saved.coins));     // the wallet holds 35 coins at most
+          if (saved.coins >= 0) shop.coins = Math.min(40, Math.floor(saved.coins));     // the wallet holds 40 coins at most
           if (saved.breaks >= 0) shop.breaks = Math.floor(saved.breaks);
           if (saved.freezes >= 0) shop.freezes = Math.floor(saved.freezes);
           if (saved.owned && saved.owned.length) shop.owned = saved.owned.filter(function (x) { return typeof x === "string"; });
@@ -56,9 +56,9 @@ var WALL_NEXT = null;                                    // set by the level pag
     // ---- Easy, medium and hard. Each keeps its own levels and scores; coins and the Shop are shared.
     //   Easy:   the full clock and the full green zone. 80% of the bricks passes.
     //   Medium: 50% less time and a green zone a fifth shorter. 80% passes.
-    //   Hard:   70% less time (but never less than a near-perfect run needs), the same zone as easy.
-    //           80% passes. Only four fifths of that time is given; the last fifth costs 3 coins.
-    var MODES = [["easy", "Easy", "Full time. 80% passes."], ["medium", "Medium", "50% less time, smaller green zone. 80% passes."], ["hard", "Hard", "70% less time. Last fifth: 3 coins. A gate check before each next level."]];
+    //   Hard:   67% less time (but never less than a near-perfect run needs), the same zone as easy.
+    //           80% passes. A gate check comes before each next level.
+    var MODES = [["easy", "Easy", "Full time. 80% passes."], ["medium", "Medium", "50% less time, smaller green zone. 80% passes."], ["hard", "Hard", "67% less time. 80% passes. A gate check before each next level."]];
     var EXTRA_COST = 3;
     function rec() { return shop.diff === "medium" ? shop.m : (shop.diff === "hard" ? shop.h : shop); }
     function passMark() { return PASS; }
@@ -69,10 +69,10 @@ var WALL_NEXT = null;                                    // set by the level pag
     function gateDue(l) { return hard() && l >= 0 && passed(l) && !shop.h.gate[l]; }
     function keep() { try { var text = JSON.stringify(shop); if (window.Store) window.Store.set(SHOP_KEY, text); else localStorage.setItem(SHOP_KEY, text); } catch (e) {} }
     // Coins for how much of the wall is down when the level ends. Under 80% does not pass.
-    var PASS = 80, PRIZES = [[100, 25], [95, 20], [90, 15], [85, 10], [80, 5]];
+    var PASS = 80, PRIZES = [[100, 8], [95, 7], [90, 4], [85, 2], [80, 1]];
     function broken() { return Math.floor((g.blocks - Math.ceil(g.strength / 100 * g.blocks - 1e-9)) / g.blocks * 100 + 1e-9); }   // percent of the bricks broken
     function prize(pct) { for (var k = 0; k < PRIZES.length; k++) if (pct >= PRIZES[k][0]) return PRIZES[k][1]; return 0; }
-    var WALLET = 35;                                      // the most coins you can hold, so you have to spend as you go
+    var WALLET = 40;                                      // the most coins you can hold, so you have to spend as you go
     var FINE = 5;
     function fine() { g.fined = Math.min(FINE, shop.coins); shop.coins -= g.fined; }     // coins never go below zero
     function finish() {
@@ -203,7 +203,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       "Press and hold to raise the bar on the right. Let go to lower it. Holding Space works too.",
       "Keep the bar inside the green zone to break bricks. Its two yellow ends break them at half the rate. Outside it the wall slowly rebuilds, and hitting the red top rebuilds 10% of it.",
       "When the time runs out you pass if at least 80% of the bricks are broken. Breaking them all ends the level at once.",
-      "You can hold 35 coins at most, so spend them as you go. Coins: 80% gives 5, 85% gives 10, 90% gives 15, 95% gives 20 and 100% gives 25. A score in between counts as the lower one: 87% pays as 85%.",
+      "You can hold 40 coins at most, so spend them as you go. Coins: 80% gives 1, 85% gives 2, 90% gives 4, 95% gives 7 and 100% gives 8. A score in between counts as the lower one: 87% pays as 85%.",
       "A locked level can be opened in any order for 25 coins. Playing a passed level again: Summative counts (once every 48 hours, up to 100%, the new score replaces the old, a lower score or under 80% costs 5 coins, closed once you have 100%). Formative is for fun (no coins, unlimited).",
       "Break (or B) smashes 3 bricks. Freeze (or F) stops the clock for 5 seconds. Buy more, and backdrops, in the Shop on the home page."
     ];
@@ -229,9 +229,9 @@ var WALL_NEXT = null;                                    // set by the level pag
     g.extra = 0; g.bought = false; g.offer = false; g.gc = 0.5; g.hopTo = 0.5; g.hopT = 1.2;
     if (shop.diff === "medium") g.limit = Math.round(limitOf(api.level) * 0.5);
     else if (shop.diff === "hard") {
-      // 70% less than easy, but a level must stay possible: the time given is never under 1.15 times a perfect 80% run.
-      var whole = Math.max(limitOf(api.level) * 0.3, g.blocks * 0.8 / 3.4 * 1.15 / 0.8);
-      g.limit = Math.max(2, Math.round(whole * 0.8)); g.extra = Math.max(1, Math.round(whole * 0.2));
+      // 67% less than easy, but a level must stay possible: never under 1.15 times a perfect 80% run. No extra time to buy.
+      var whole = Math.max(limitOf(api.level) * 0.33, g.blocks * 0.8 / 3.4 * 1.15);
+      g.limit = Math.max(2, Math.round(whole)); g.extra = 0;
       if (g.mode === "gate") { g.limit = Math.round(whole * 1.5); g.extra = 0; }       // the gate check: more time, because the zone jumps
     } else g.limit = limitOf(api.level);
     g.left = g.limit;
@@ -339,7 +339,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       if (g.screen === "home") { home(ctx); return; }
       if (g.screen === "modes") { drawModes(ctx); return; }
       if (g.screen === "map") { drawMap(ctx); if (g.noteT > 0) api.plate(ctx, g.note, 160, 280, "signal"); return; }
-      var secs = Math.ceil(g.left), low = secs <= 10 && !g.cleared;
+      var secs = Math.ceil(g.left), low = secs <= (hard() ? 3 : 10) && !g.cleared;      // the clock turns red near the end: the last 3 seconds in hard
       tile(ctx, B_TIME, g.frozen > 0 ? "\u2744 " + secs : secs + "s", g.frozen > 0 ? "brick" : (low ? "signal" : "line"), true);
       tile(ctx, B_BREAK, "Break \u00d7" + shop.breaks, shop.breaks ? "go" : "line");
       tile(ctx, B_FREEZE, "Freeze \u00d7" + shop.freezes, shop.freezes ? "go" : "line");
