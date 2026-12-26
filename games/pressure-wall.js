@@ -2,13 +2,15 @@
 // Press and hold to raise the pressure, let go to lower it. Keep the bar inside the moving
 // zone to wear the wall down. The wall fights back: it rebuilds while you are outside the
 // zone, and rebuilds a chunk if you push the pressure to the top.
+// Every level has a time limit. Seconds left over at the end become coins, and coins buy
+// power-ups (break bricks at once, freeze the clock) and backdrops in the Shop.
 (window.WALL_GAMES = window.WALL_GAMES || []).push({
   id: "pressure-wall",
   name: "Pressure wall",
-  tagline: "Hold to push. Stay in the green zone and the wall crumbles.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. Holding Space works too.",
+  tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. Break the whole wall before the time at the top left runs out. You earn 3 coins for finishing and 1 more for every 2 seconds left. Tap Shop to spend coins on power-ups and backdrops. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
-  height: 260,
+  height: 296,
   icon: {
     bg: "#2d4f73",
     svg: '<rect x="7" y="13" width="9" height="7" fill="#fff"/><rect x="18" y="13" width="9" height="7" fill="#fff"/><rect x="7" y="22" width="9" height="7" fill="#fff"/><rect x="18" y="22" width="9" height="7" fill="#fff" opacity=".4"/><rect x="7" y="31" width="9" height="7" fill="#fff"/><rect x="34" y="8" width="7" height="32" rx="2" fill="#fff" opacity=".35"/><rect x="34" y="17" width="7" height="11" fill="#fff"/><rect x="31.5" y="21" width="12" height="3" fill="#0d1a26"/>'
@@ -19,8 +21,29 @@
     // The wall grows each level until it is 8 by 7 bricks. After that the green zone
     // gets narrower and moves faster instead (EXTRA counts the levels past that point).
     var EXTRA = Math.min(8, Math.max(0, api.level - 4));
-    var WX = 10, WY = 20, WW = 240, WH = 220;            // wall area
-    var GX = 274, GY = 20, GWID = 30, GHT = 220;         // pressure gauge
+    var H = 296, TOP = 36;                               // TOP: the bar of buttons above the wall
+    var WX = 10, WY = 20 + TOP, WW = 240, WH = 220;      // wall area
+    var GX = 274, GY = 20 + TOP, GWID = 30, GHT = 220;   // pressure gauge
+    // ---- Coins, power-ups and backdrops, remembered between visits.
+    var SHOP_KEY = "relaxing-wall-shop-v1";
+    var shop = { coins: 0, breaks: 1, freezes: 1, owned: ["plain"], bg: "plain" };     // you start with one of each power-up to try
+    (function () {
+      try {
+        var saved = JSON.parse((window.Store ? window.Store.get(SHOP_KEY) : localStorage.getItem(SHOP_KEY)) || "null");
+        if (saved && typeof saved === "object") {
+          if (saved.coins >= 0) shop.coins = Math.floor(saved.coins);
+          if (saved.breaks >= 0) shop.breaks = Math.floor(saved.breaks);
+          if (saved.freezes >= 0) shop.freezes = Math.floor(saved.freezes);
+          if (saved.owned && saved.owned.length) shop.owned = saved.owned.filter(function (x) { return typeof x === "string"; });
+          if (shop.owned.indexOf("plain") < 0) shop.owned.push("plain");
+          if (shop.owned.indexOf(saved.bg) >= 0) shop.bg = saved.bg;
+        }
+      } catch (e) {}
+    })();
+    function keep() { try { var text = JSON.stringify(shop); if (window.Store) window.Store.set(SHOP_KEY, text); else localStorage.setItem(SHOP_KEY, text); } catch (e) {} }
+    var BREAK_COST = 8, FREEZE_COST = 6, BREAK_BRICKS = 3, FREEZE_SECONDS = 5;
+    var BACKDROPS = [["plain", "Plain", 0], ["home", "Home", 15], ["balcony-summer", "Balcony, summer", 25], ["balcony-winter", "Balcony, winter", 25], ["bedroom-summer", "Bedroom, summer", 35], ["bedroom-winter", "Bedroom, winter", 35]];
+    var B_TIME = { x: 6, y: 5, w: 48, h: 26 }, B_COINS = { x: 58, y: 5, w: 50, h: 26 }, B_BREAK = { x: 112, y: 5, w: 64, h: 26 }, B_FREEZE = { x: 180, y: 5, w: 68, h: 26 }, B_SHOP = { x: 252, y: 5, w: 62, h: 26 };
     var DAMAGE = 3.4;                                    // bricks broken per second inside the zone
     var REPAIR = 0.45;                                   // bricks rebuilt per second outside it
     var THROWBACK = 10;                                  // percent of the wall rebuilt at the top
@@ -29,9 +52,14 @@
       cols: Math.min(8, 4 + api.level), rows: Math.min(7, 3 + api.level), blocks: 0,
       strength: 100, p: 0, v: 0, ph1: 0, ph2: 0,
       holding: false, started: false, inZone: false,
-      slips: 0, cleared: false, note: "", noteT: 0, order: []
+      slips: 0, cleared: false, note: "", noteT: 0, order: [],
+      limit: 0, left: 0, frozen: 0, over: false, earned: 0, shopOpen: false
     };
     g.blocks = g.cols * g.rows;
+    // The time limit: several times what a perfect run needs on the early levels, so there
+    // is room to think twice, and tighter as the levels go up.
+    g.limit = Math.round(g.blocks / DAMAGE * Math.max(2.6, 5 - 0.3 * api.level) + 12);
+    g.left = g.limit;
     // Every brick has its own bright colour, picked so that neighbours rarely match.
     var PALETTE = ["#e8463a", "#f08a24", "#f2c230", "#3fae5a", "#2f8fe0", "#7a5ae0", "#e05aa8", "#22b8b0"], tint = [];
     for (var b0 = 0; b0 < g.blocks; b0++) {
@@ -54,17 +82,94 @@
     }
     function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
     g.standing = g.blocks;
-    function press() { g.holding = true; g.started = true; api.start(); }
+    function press() { if (g.over || g.cleared) return; g.holding = true; g.started = true; api.start(); }
+    function hit(pos, b) { return pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y - 3 && pos.y <= b.y + b.h + 3; }
+    function say(text) { g.note = text; g.noteT = 1.8; }
+    function useBreak() {
+      if (g.over || g.cleared) return;
+      if (shop.breaks < 1) { say("No Break left. Buy one in the Shop"); return; }
+      shop.breaks--; keep(); g.started = true; api.start();
+      g.strength = Math.max(0, g.strength - BREAK_BRICKS / g.blocks * 100); sfx("crumble");
+    }
+    function useFreeze() {
+      if (g.over || g.cleared) return;
+      if (shop.freezes < 1) { say("No Freeze left. Buy one in the Shop"); return; }
+      if (g.frozen > 0) { say("The clock is already frozen"); return; }
+      shop.freezes--; keep(); g.frozen = FREEZE_SECONDS; sfx("sparkle");
+    }
+    // ---- The Shop: one row for each thing you can buy.
+    var CARD = { x: 8, y: 6, w: 304, h: 284 }, DONE = { x: 110, y: 262, w: 100, h: 22 };
+    function rows() {
+      var list = [{ kind: "break", name: "Break: smash " + BREAK_BRICKS + " bricks", have: shop.breaks, cost: BREAK_COST }, { kind: "freeze", name: "Freeze: stop the clock " + FREEZE_SECONDS + "s", have: shop.freezes, cost: FREEZE_COST }];
+      BACKDROPS.forEach(function (b) { list.push({ kind: "bg", id: b[0], name: "Backdrop: " + b[1], cost: b[2], owned: shop.owned.indexOf(b[0]) >= 0, on: shop.bg === b[0] }); });
+      return list;
+    }
+    function rowBox(k) { return { x: CARD.x + 8, y: CARD.y + 30 + k * 28, w: CARD.w - 16, h: 25 }; }
+    function buy(row) {
+      if (row.kind === "bg" && row.owned) { shop.bg = row.id; keep(); sfx("tap"); return; }
+      if (shop.coins < row.cost) { g.shopNote = "Not enough coins yet"; g.shopNoteT = 1.6; return; }
+      shop.coins -= row.cost;
+      if (row.kind === "break") shop.breaks++; else if (row.kind === "freeze") shop.freezes++; else { shop.owned.push(row.id); shop.bg = row.id; }
+      keep(); sfx("confirm");
+    }
+    function drawShop(ctx) {
+      var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif";
+      ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 0, 320, H);
+      ctx.fillStyle = col.card; ctx.fillRect(CARD.x, CARD.y, CARD.w, CARD.h); ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.strokeRect(CARD.x, CARD.y, CARD.w, CARD.h);
+      ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillStyle = col.ink; ctx.font = "700 14" + font; ctx.fillText("Shop", CARD.x + 10, CARD.y + 16);
+      ctx.textAlign = "right"; coin(ctx, CARD.x + CARD.w - 14 - ctx.measureText(String(shop.coins)).width - 14, CARD.y + 16); ctx.fillStyle = col.ink; ctx.fillText(String(shop.coins), CARD.x + CARD.w - 12, CARD.y + 17);
+      rows().forEach(function (row, k) {
+        var b = rowBox(k), can = row.owned || shop.coins >= row.cost;
+        ctx.fillStyle = row.on ? col.paper : col.card; ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeStyle = row.on ? col.go : col.line; ctx.lineWidth = row.on ? 2.5 : 1; ctx.strokeRect(b.x, b.y, b.w, b.h);
+        ctx.textAlign = "left"; ctx.fillStyle = col.ink; ctx.font = "400 11.5" + font;
+        ctx.fillText(row.name + (row.kind === "bg" ? "" : "  (you have " + row.have + ")"), b.x + 8, b.y + b.h / 2 + 1);
+        ctx.textAlign = "right"; ctx.font = "700 11.5" + font;
+        if (row.kind === "bg" && row.owned) { ctx.fillStyle = row.on ? col.go : col.muted; ctx.fillText(row.on ? "In use" : "Use", b.x + b.w - 8, b.y + b.h / 2 + 1); }
+        else { ctx.fillStyle = can ? col.ink : col.muted; ctx.fillText(String(row.cost), b.x + b.w - 8, b.y + b.h / 2 + 1); coin(ctx, b.x + b.w - 14 - ctx.measureText(String(row.cost)).width - 6, b.y + b.h / 2); }
+      });
+      ctx.textAlign = "center"; ctx.font = "400 12" + font; ctx.fillStyle = col.card; ctx.fillRect(DONE.x, DONE.y, DONE.w, DONE.h); ctx.strokeStyle = col.go; ctx.lineWidth = 1.5; ctx.strokeRect(DONE.x, DONE.y, DONE.w, DONE.h);
+      ctx.fillStyle = col.ink; ctx.fillText("Done", DONE.x + DONE.w / 2, DONE.y + DONE.h / 2 + 1);
+      if (g.shopNoteT > 0) api.plate(ctx, g.shopNote, 160, CARD.y + CARD.h / 2, "signal");
+      ctx.textBaseline = "alphabetic";
+    }
+    function shopTap(pos) {
+      var list = rows();
+      for (var k = 0; k < list.length; k++) if (hit(pos, { x: rowBox(k).x, y: rowBox(k).y + 3, w: rowBox(k).w, h: rowBox(k).h - 6 })) { buy(list[k]); return; }
+      if (hit(pos, DONE) || pos.x < CARD.x || pos.x > CARD.x + CARD.w || pos.y < CARD.y || pos.y > CARD.y + CARD.h) { g.shopOpen = false; sfx("tap"); }
+    }
+    function coin(ctx, x, y) {                            // a small gold coin
+      ctx.fillStyle = "#f2b824"; ctx.strokeStyle = "#a8760a"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fde9a6"; ctx.beginPath(); ctx.arc(x - 1.6, y - 1.6, 2, 0, Math.PI * 2); ctx.fill();
+    }
+    // ---- The bar along the top: time left, coins, the two power-ups and the Shop.
+    function tile(ctx, b, text, key, bold) {
+      var col = api.col;
+      ctx.globalAlpha = 0.9; ctx.fillStyle = col.card; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.globalAlpha = 1;
+      ctx.strokeStyle = col[key || "line"]; ctx.lineWidth = 1.5; ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = key === "signal" ? col.signal : col.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = (bold ? "700 13" : "400 11") + "px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.fillText(text, b.x + b.w / 2, b.y + b.h / 2 + 1);
+      ctx.textBaseline = "alphabetic";
+    }
+    function topBar(ctx) {
+      var secs = Math.ceil(g.left), low = secs <= 10 && !g.cleared;
+      tile(ctx, B_TIME, g.frozen > 0 ? "\u2744 " + secs : secs + "s", g.frozen > 0 ? "brick" : (low ? "signal" : "line"), true);
+      tile(ctx, B_COINS, "    " + shop.coins, "line", true); coin(ctx, B_COINS.x + 13, B_COINS.y + 13);
+      tile(ctx, B_BREAK, "Break \u00d7" + shop.breaks, shop.breaks ? "go" : "line");
+      tile(ctx, B_FREEZE, "Freeze \u00d7" + shop.freezes, shop.freezes ? "go" : "line");
+      tile(ctx, B_SHOP, "Shop", "ink");
+    }
     function letGo() { g.holding = false; }
 
     // ---- The 3D picture (see stage-3d.js). Bricks are real blocks standing on a ledge. A brick
     // that breaks is knocked out towards you, falls, tumbles and bounces, with chips flying off.
     var st = null, v3 = { failed: false, bricks: [], was: null, grow: [] };
     function build3d() {
-      st = window.Stage3D ? window.Stage3D.make({ W: 320, H: 260, backZ: -34, floorY: 244 }) : null;
+      st = window.Stage3D ? window.Stage3D.make({ W: 320, H: H, backZ: -34, floorY: 244 + TOP }) : null;
       if (!st) { if (window.THREE) v3.failed = true; return; }
       v3.ledge = st.box(360, 16, 150, st.mat("#888"));
-      st.put(v3.ledge, 160, 252, 30);
+      st.put(v3.ledge, 160, 252 + TOP, 30);
       for (var i = 0; i < g.blocks; i++) { v3.bricks.push(st.box(BS - 3, BS - 3, 18, st.mat("#888"))); v3.grow.push(1); }
       v3.track = st.box(GWID, GHT, 6, st.mat("#888")); st.put(v3.track, GX + GWID / 2, GY + GHT / 2, -6);
       v3.cap = st.box(GWID, 5, 8, st.mat("#888")); st.put(v3.cap, GX + GWID / 2, GY + 2.5, -4);
@@ -76,7 +181,7 @@
       if (!st) build3d();
       if (!st) return false;
       var col = api.col, dark = window.Stage3D.dark(), dt = st.dt;
-      st.backdrop(col.paper);
+      st.backdrop(g.scenery ? null : col.paper);
       v3.ledge.material = st.mat(col.line, "rough");
       var ox = WX + (WW - g.cols * BS) / 2, oy = WY + (WH - g.rows * BS) / 2;
       var exact = g.strength / 100 * g.blocks, shown = Math.ceil(exact - 1e-9);
@@ -111,7 +216,8 @@
     }
     function words(ctx) {
       var cx = WX + WW / 2, cy = WY + WH / 2;
-      if (g.cleared) api.big(ctx, "Wall broken", cx, cy + 8);
+      if (g.cleared) { api.big(ctx, "Wall broken", cx, cy); api.plate(ctx, "+" + g.earned + " coins: " + Math.floor(g.left) + "s left", cx, cy + 34, "go"); }
+      else if (g.over) { api.plate(ctx, "Time is up", cx, cy - 16, "signal"); api.plate(ctx, "Tap to try again", cx, cy + 18, "ink"); }
       else if (g.noteT > 0) api.plate(ctx, g.note, cx, cy, "signal");
       else if (!g.started) api.plate(ctx, "Press and hold to push", cx, cy, "ink");
     }
@@ -122,8 +228,14 @@
       view: function () { return { three: !!st && !v3.failed }; },
       destroy: function () { if (st) { st.dispose(); st = null; } },
 
+      shop: shop, buttons: { B_BREAK: B_BREAK, B_FREEZE: B_FREEZE, B_SHOP: B_SHOP, rowBox: rowBox, DONE: DONE },
       step: function (dt) {
-        if (g.cleared) return;
+        if (g.shopNoteT > 0) g.shopNoteT -= dt;
+        if (g.cleared || g.over || g.shopOpen) return;     // the Shop pauses the game
+        if (g.started) {                                   // the clock, unless it is frozen
+          if (g.frozen > 0) g.frozen -= dt; else g.left -= dt;
+          if (g.left <= 0) { g.left = 0; g.over = true; g.holding = false; sfx("whoosh"); return; }
+        }
         // The zone drifts up and down, faster as the wall weakens.
         var drift = (0.7 + 0.9 * (1 - g.strength / 100)) * (1 + 0.02 * EXTRA);
         g.ph1 += drift * dt; g.ph2 += 2.3 * drift * dt;
@@ -146,11 +258,17 @@
         if (standing < g.standing) sfx(standing === 0 ? "crumble" : "crack"); else if (standing > g.standing) sfx("rebuild");
         g.standing = standing;
         if (g.noteT > 0) g.noteT -= dt;
-        if (g.strength <= 0) { g.strength = 0; g.cleared = true; g.holding = false; api.win(); }
+        if (g.strength <= 0) {
+          g.strength = 0; g.cleared = true; g.holding = false;
+          g.earned = 3 + Math.floor(g.left / 2); shop.coins += g.earned; keep();       // seconds left over become coins
+          api.win();
+        }
       },
 
       draw: function (ctx) {
-        if (draw3d(ctx)) { words(ctx); return; }
+        var scenes = window.SlimeScenes;
+        g.scenery = !!(shop.bg !== "plain" && scenes && scenes.backdrop && scenes.backdrop(ctx, shop.bg, 320, H, !!(window.Stage3D && window.Stage3D.dark())));
+        if (draw3d(ctx)) { words(ctx); topBar(ctx); if (g.shopOpen) drawShop(ctx); return; }
         var col = api.col, gap = 3;
         var ox = WX + (WW - g.cols * BS) / 2, oy = WY + (WH - g.rows * BS) / 2;
         // Wall: bricks fall away as the strength drops, and come back when it rebuilds.
@@ -181,20 +299,33 @@
         ctx.fillStyle = col.ink;
         ctx.fillRect(GX - 5, GY + GHT * (1 - g.p) - 2.5, GWID + 10, 5);
 
-        words(ctx);
+        words(ctx); topBar(ctx); if (g.shopOpen) drawShop(ctx);
       },
 
-      down: press,
+      down: function (pos) {
+        if (g.shopOpen) { shopTap(pos); return; }
+        if (hit(pos, B_SHOP)) { g.shopOpen = true; g.holding = false; sfx("tap"); return; }
+        if (g.over) { api.restart(); return; }
+        if (hit(pos, B_BREAK)) { useBreak(); return; }
+        if (hit(pos, B_FREEZE)) { useFreeze(); return; }
+        if (pos.y < TOP) return;
+        press();
+      },
       up: letGo,
       cancel: letGo,
       key: function (key, isDown, e) {
+        if (g.shopOpen) { if (isDown && (key === "Escape" || key === "Enter")) g.shopOpen = false; return true; }
+        if (isDown && (key === "b" || key === "B")) { if (!e || !e.repeat) useBreak(); return true; }
+        if (isDown && (key === "f" || key === "F")) { if (!e || !e.repeat) useFreeze(); return true; }
+        if (g.over) { if (isDown && (!e || !e.repeat)) api.restart(); return true; }
         if (key !== " " && key !== "Enter") return false;
         if (!isDown) letGo();
         else if (!e || !e.repeat) press();
         return true;
       },
       status: function () {
-        return ["Wall strength " + Math.ceil(g.strength) + "%", g.slips + (g.slips === 1 ? " throwback" : " throwbacks")];
+        if (g.over) return ["Time is up", "Tap to try again"];
+        return ["Wall strength " + Math.ceil(g.strength) + "%", Math.ceil(g.left) + "s left of " + g.limit + "s. " + shop.coins + " coins"];
       }
     };
   }

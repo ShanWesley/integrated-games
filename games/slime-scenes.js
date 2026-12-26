@@ -255,7 +255,7 @@
     }
   };
 
-  var still = { key: "", canvas: null, info: null }, thumbs = {}, thumbAt = 0;
+  var still = { key: "", canvas: null, info: null }, thumbs = {}, thumbAt = 0, back = { key: "", canvas: null };
   function shade(hex, k) {                                // a colour made lighter or darker
     var n = parseInt(hex.slice(1), 16), f = function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); };
     return "rgb(" + f(n >> 16) + "," + f((n >> 8) & 255) + "," + f(n & 255) + ")";
@@ -266,6 +266,23 @@
     name: function (id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].name; return LIST[0].name; },
     next: function (id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[(i + 1) % LIST.length].id; return LIST[0].id; },
     has: function (id) { return !!PAINT[id]; },
+    // A place as a backdrop for another game, seen from the front. Photographed once and reused.
+    backdrop: function (ctx, id, W, H, dark) {
+      if (!PAINT[id]) return false;
+      var scale = ctx.getTransform ? ctx.getTransform().a : 1, key = id + "|" + W + "|" + scale.toFixed(3) + "|" + (dark ? 1 : 0);
+      if (back.key !== key) {
+        var cv = back.canvas || (back.canvas = document.createElement("canvas"));
+        cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
+        var rooms = window.SlimeRooms, shot = rooms && rooms.ready() && rooms.has(id) ? rooms.shoot(cv, id, cv.width, cv.height, W, H, "front") : null;
+        var c = cv.getContext("2d");
+        if (!shot) { c.setTransform(cv.width / 320, 0, 0, cv.width / 320, 0, 0); PAINT[id](c, 320, 370); }
+        c.setTransform(scale, 0, 0, scale, 0, 0);
+        c.fillStyle = dark ? "rgba(6,10,26,0.45)" : "rgba(0,0,0,0.12)"; c.fillRect(0, 0, W, H);     // kept a little dim, so the game in front stands out
+        back.key = key;
+      }
+      ctx.drawImage(back.canvas, 0, 0, W, H);
+      return true;
+    },
     real: function () { return !!(still.info && still.info.real); },      // is the place on screen a 3D room (seen from your seat)?
     // A small picture of a place, for choosing between them. Made one at a time, so the
     // first look at the list fills in over a moment; null until a picture is ready.

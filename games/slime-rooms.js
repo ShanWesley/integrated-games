@@ -212,8 +212,8 @@
       var straw = cyl(scene, 0.5, 0.5, 22, std(0xe94f37, 0.5), -82, 12, -100); straw.rotation.z = 0.3;
       var hat = cyl(scene, 13, 14, 7, std(0xe2c58e, 0.9), 78, 3.5, -96); cyl(scene, 26, 26, 0.8, std(0xe2c58e, 0.9), 78, 0.4, -96); hat.castShadow = true;   // a sun hat
     },
-    "balcony-winter": function (scene, look) {            // dusk over a snowy street
-      look.sky = [[0, "#27324f"], [0.6, "#6e7799"], [1, "#c9b4b6"]]; look.exposure = 1.0; look.fog = [0x6f7896, 1600, 7000];
+    "balcony-winter": function (scene, look) {            // eight in the evening, downtown: low streets full of lights
+      look.sky = [[0, "#070b1c"], [0.6, "#141a36"], [1, "#3a2f48"]]; look.exposure = 1.1; look.fog = [0x1a1f3c, 2200, 9000];
       var dark = std(0xffffff, 0.6, 0, { map: woodTex({ base: "#5d4a3e", vary: 0.16, board: 38, seed: 31, down: true, gap: "rgba(10,8,8,0.8)" }, 1, 1) });
       dark.bumpMap = dark.map; dark.bumpScale = 0.6; table(scene, dark, 112);
       var snow = std(0xf3f7ff, 0.85, 0, { bumpMap: speckle(9, "#606060", "#a0a0a0", 12000, 3, 3), bumpScale: 0.4 });
@@ -228,18 +228,42 @@
       });
       box(scene, 12000, 4, 9000, snow, 0, -900, -4000, false);                                             // the street far below
       box(scene, 12000, 3, 190, std(0x2c2f38, 0.6), 0, -897, -1500, false);
-      var r = rnd(12), walls = ["#4a5068", "#5a4f58", "#565c74", "#6a5a52", "#4f556c"];
-      for (var b = 0; b < 16; b++) {
-        var w = 300 + r() * 220, h = 420 + r() * 520, bx = -2400 + b * 320 + r() * 40, bz = -1900 - (b % 2) * 700 - r() * 200;
-        var face = windowsTex(20 + b, walls[b % 5], "#ffcf7a", 0.42), m = std(0xffffff, 0.9, 0, { map: face, emissiveMap: face, emissive: 0xffffff, emissiveIntensity: 0.55 });
-        box(scene, w, h, 300, m, bx, -900 + h / 2, bz, false); box(scene, w + 14, 14, 314, snow, bx, -900 + h + 7, bz, false);
+      var r = rnd(12), walls = ["#3a3f55", "#4a4048", "#454b60", "#56483f", "#3f4558"], lamp = function (c) { return new THREE.MeshBasicMaterial({ color: c }); };
+      // Blocks of low buildings, two to four floors, row behind row, with streets between them.
+      for (var row = 0; row < 5; row++) {
+        var bz = -1750 - row * 620;
+        box(scene, 12000, 3, 190, std(0x23262e, 0.5), 0, -897, bz + 330, false);                            // the street in front of this row
+        for (var b = -9; b <= 9; b++) {
+          var w = 250 + r() * 160, h = 150 + r() * 190, bx = b * 330 + r() * 50;
+          var face = windowsTex(20 + row * 19 + b, walls[(b + 9 + row) % 5], ["#ffcf7a", "#ffe2a8", "#ffd9c0"][(b + 9) % 3], 0.62);
+          face.repeat.set(1, h / 420);
+          box(scene, w, h, 300, std(0xffffff, 0.9, 0, { map: face, emissiveMap: face, emissive: 0xffffff, emissiveIntensity: 0.95 }), bx, -900 + h / 2, bz, false);
+          box(scene, w + 12, 10, 312, snow, bx, -900 + h + 5, bz, false);
+          var shop = [0xffb347, 0xff6f91, 0x6fd3ff, 0xfff1a8, 0x9dffb0][(b + 9 + row * 2) % 5];                // a lit shop front and its sign
+          box(scene, w * 0.8, 46, 4, lamp(shop), bx, -872, bz + 152, false);
+          if (row < 2) look.glows.push([bx, -872, bz + 152, 12, ["255,179,71", "255,111,145", "111,211,255", "255,241,168", "157,255,176"][(b + 9 + row * 2) % 5]]);
+        }
+        for (var l = -14; l <= 14; l++) {                                                                    // street lamps
+          var lx = l * 210 + 60; cyl(scene, 3, 3, 120, iron, lx, -840, bz + 250, false); ball(scene, 10, lamp(0xffd18a), lx, -776, bz + 250, false);
+          if (row < 2) look.glows.push([lx, -776, bz + 250, 8, "255,200,120"]);
+        }
+        for (var c = -10; c <= 10; c++) {                                                                     // cars, headlights one way and tail lights the other
+          var cx = c * 270 + r() * 160, away = c % 2 === 0, cz = bz + (away ? 300 : 360);
+          box(scene, 90, 28, 42, std([0x8a2f2f, 0x2f4a6a, 0x3a3a3a, 0xd9d9d9][(c + 10) % 4], 0.35), cx, -882, cz, false);
+          box(scene, 6, 8, 36, lamp(away ? 0xff3b30 : 0xfff6d8), cx + (away ? -46 : 46), -884, cz, false);
+        }
       }
-      for (var l = 0; l < 12; l++) { var lx = -1900 + l * 340; cyl(scene, 3, 3, 150, iron, lx, -825, -1380, false); ball(scene, 11, new THREE.MeshBasicMaterial({ color: 0xffd18a }), lx, -745, -1380, false); look.glows.push([lx, -745, -1380, 7, "255,200,120"]); }
-      for (var c = 0; c < 9; c++) { var cx = -1500 + c * 380 + r() * 120; box(scene, 110, 34, 50, std([0x8a2f2f, 0x2f4a6a, 0x3a3a3a][c % 3], 0.4), cx, -880, -1590, false); box(scene, 100, 12, 46, snow, cx, -858, -1590, false); }
-      for (var t = 0; t < 14; t++) { var px = -2000 + t * 300 + r() * 100; add(scene, new THREE.ConeGeometry(60, 210, 9), std(0xdfe9f2, 0.9), px, -795, -1250 + r() * 60, false); }   // snowy pines
-      scene.add(new THREE.HemisphereLight(0x93a8dc, 0x39415e, 0.39));
-      sunLight(scene, 0xa9bfff, 0.55, -200, 380, -260);
-      var room = new THREE.PointLight(0xffb070, 1.15, 900, 1.4); room.position.set(30, 130, 230); scene.add(room);     // warm light from the room behind you
+      var lights = [];                                                                                         // a string of warm bulbs along the rail
+      for (var q = 0; q <= 40; q++) {
+        var qx = -330 + q * 16.5, qy = 20 - Math.pow((qx + 330) % 110 / 55 - 1, 2) * -8 - 8;
+        lights.push(new THREE.Vector3(qx, qy + 1.5, -176)); ball(scene, 1.8, lamp(0xfff0c8), qx, qy, -176, false);
+        look.glows.push([qx, qy, -176, 7, ["255,196,110", "255,160,120", "255,226,160"][q % 3]]);
+      }
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(lights), new THREE.LineBasicMaterial({ color: 0x0c0d12 })));
+      var string = new THREE.PointLight(0xffc27a, 0.8, 420, 1.3); string.position.set(0, 30, -150); scene.add(string);
+      scene.add(new THREE.HemisphereLight(0x4a5a94, 0x3a2c30, 0.3));                                    // night, with the city's glow from below
+      sunLight(scene, 0x8fa4e8, 0.28, -200, 380, -260);
+      var room = new THREE.PointLight(0xffb070, 1.5, 900, 1.4); room.position.set(30, 130, 230); scene.add(room);     // warm light from the room behind you
       mug(scene, -72, -64, 0xb03a2e, 0x3a2114);
       cyl(scene, 6, 6, 14, std(0xdfe6ee, 0.05, 0, { transparent: true, opacity: 0.3 }), 70, 7, -66, false);            // a candle lantern
       cyl(scene, 3, 3, 7, std(0xf6efe0, 0.6), 70, 3.5, -66); ball(scene, 1.5, new THREE.MeshBasicMaterial({ color: 0xffd27a }), 70, 9, -66, false);
@@ -303,7 +327,8 @@
     has: function (id) { return !!BUILD[id]; },
     // Photographs the place onto the canvas "out" (pxW by pxH pixels). W, H: the game's own size.
     // Gives back where things ended up on the picture, for the moving extras, or null if 3D failed.
-    shoot: function (out, id, pxW, pxH, W, H) {
+    // view "front": standing back and looking across the table at the room, for a backdrop.
+    shoot: function (out, id, pxW, pxH, W, H, view) {
       if (!this.ready() || !BUILD[id]) return null;
       T = window.SlimeScenes.tools;
       var scene = null, env = null, pmrem = null, envScene = null;
@@ -332,8 +357,9 @@
         envScene.add(new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), new THREE.MeshBasicMaterial({ map: dome, side: THREE.BackSide })));
         var bright = new THREE.Mesh(new THREE.SphereGeometry(6, 16, 12), new THREE.MeshBasicMaterial({ color: look.lightColour || 0xffffff })); bright.position.set(-14, 22, -28); envScene.add(bright);
         pmrem = new THREE.PMREMGenerator(gl); env = pmrem.fromScene(envScene, 0.03); scene.environment = env.texture;   // so shiny things reflect the room
-        var cam = new THREE.PerspectiveCamera(70, pxW / pxH, 2, 14000);
-        cam.position.set(0, 120, 95); cam.lookAt(0, 0, -17); cam.updateMatrixWorld();
+        var cam = new THREE.PerspectiveCamera(view === "front" ? 58 : 70, pxW / pxH, 2, 14000);
+        if (view === "front") { cam.position.set(0, 64, 150); cam.lookAt(0, 52, -130); } else { cam.position.set(0, 120, 95); cam.lookAt(0, 0, -17); }
+        cam.updateMatrixWorld();
         gl.render(scene, cam);
         var c = out.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = "high";
         c.drawImage(gl.domElement, 0, 0, pxW, pxH);
