@@ -101,7 +101,10 @@
       // VW is the road picture's width. DW is the dashboard's width. TOP, MID and DASH say where the
       // trip lines, the messages and the dashboard are drawn.
       var roomW = Math.min(window.innerWidth - 40, 2200), roomH = Math.max(240, window.innerHeight - 233), ratio = roomW / roomH;
-      var big = window.innerWidth >= 820, sideBySide = big && ratio >= 1.8;
+      var tablet = window.innerWidth >= 700 && (navigator.maxTouchPoints || 0) > 0;
+      if (tablet) { roomH = Math.max(roomH, window.innerHeight - 16); ratio = roomW / roomH; }   // a tablet gives the game its whole height
+      // Side by side or stacked: whichever draws the buttons and words larger in this window.
+      var big = window.innerWidth >= 820, sideBySide = Math.min(roomW / 600, roomH / 290) > Math.min(roomW / 320, roomH / 470) * 1.05;
       var DW = 320, VIEW_H = 290, DASH_H = 180;
       var H = sideBySide ? VIEW_H : VIEW_H + DASH_H;
       var W = sideBySide ? api.clamp(Math.round(H * ratio), 600, 900) : (big && ratio > 0.9 ? api.clamp(Math.round(H * ratio), 320, 640) : 320);

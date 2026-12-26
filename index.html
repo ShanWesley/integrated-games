@@ -440,9 +440,14 @@ h2 {
     var pageW = document.documentElement.clientWidth, pageH = window.innerHeight, shape = cur.game.width / cur.game.height;
     var topOfGame = canvas.getBoundingClientRect().top + window.scrollY;
     var roomW = Math.min(pageW - 40, 2200), roomH = Math.max(240, pageH - topOfGame - 92);
+    // A tablet is held further away than a phone, so there the game takes the whole height of the
+    // screen (the page scrolls down to it) instead of sharing the height with the lines above and below.
+    var tablet = pageW >= 700 && (navigator.maxTouchPoints || 0) > 0;
+    if (tablet) roomH = Math.max(roomH, pageH - 16);
     var fit = Math.max(Math.min(400, roomW), Math.min(roomW, roomH * shape));   // never smaller than the old fixed size, even in a short window
     mainEl.style.maxWidth = Math.max(440, Math.round(fit) + 40) + "px";
     canvas.style.width = Math.round(fit) + "px";
+    if (tablet) setTimeout(function () { if (cur) window.scrollTo(0, Math.max(0, canvas.getBoundingClientRect().top + window.scrollY - 8)); }, 0);
     var w = canvas.clientWidth || cur.game.width;
     var dpr = Math.min(cur.game.maxDpr || 2, [2, 1.25, 1][quality], window.devicePixelRatio || 1);   // sharper than this costs speed for little gain
     dpr = Math.min(dpr, Math.max(1, 1700 / w));
