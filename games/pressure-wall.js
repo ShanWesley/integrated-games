@@ -9,7 +9,7 @@ var WALL_NEXT = null;                                    // set by the level pag
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium and hard have 60% less time on levels 1 to 5, easing to 50% less from level 9 on. Hard also has a gate check before each next level opens: the same wall with no power-ups, and a green zone that jumps instead of gliding. Its clock turns red for the last 3 seconds. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 40 coins at most; coins earned over that are lost. Coins: 4 for 80% to 99%, and 8 for the whole wall. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium and hard have 60% less time on levels 1 to 5, easing to 50% less from level 9 on. In hard, each level tile shows the level's score on top and its gate check's score below, and the counted redo (once every 48 hours) replays both. Hard also has a gate check before each next level opens: the same wall with no power-ups, and a green zone that jumps instead of gliding. Its clock turns red for the last 3 seconds. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 40 coins at most; coins earned over that are lost. Coins: 4 for 80% to 99%, and 8 for the whole wall. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   playAfterWin: true,                                  // the home, again and next buttons still work after a win
   height: 296,
@@ -48,7 +48,8 @@ var WALL_NEXT = null;                                    // set by the level pag
             var from = saved[key]; if (!from || typeof from !== "object") return;
             ["acc", "was"].forEach(function (part) { if (from[part] && typeof from[part] === "object") for (var lx in from[part]) if (from[part][lx] >= 0) shop[key][part][lx] = Math.min(100, Math.floor(from[part][lx])); });
             if (from.open && typeof from.open === "object") for (var ly in from.open) if (from.open[ly]) shop[key].open[ly] = true;
-            if (key === "h" && from.gate && typeof from.gate === "object") for (var lg in from.gate) if (from.gate[lg]) shop.h.gate[lg] = true;
+            if (key === "h" && from.gate && typeof from.gate === "object") for (var lg in from.gate) if (from.gate[lg]) shop.h.gate[lg] = from.gate[lg] === true ? true : Math.max(1, Math.min(100, Math.floor(from.gate[lg])));     // the gate check's score (true: passed before scores were kept)
+            if (key === "h" && from.regate >= 0) shop.h.regate = Math.floor(from.regate);
           });
           if (saved.was && typeof saved.was === "object") for (var lw in saved.was) if (saved.was[lw] >= 0) shop.was[lw] = Math.min(100, Math.floor(saved.was[lw]));     // the score before the last counted redo
         }
@@ -67,6 +68,10 @@ var WALL_NEXT = null;                                    // set by the level pag
     // place to place instead of gliding. It can be tried as often as needed and pays no coins.
     function hard() { return shop.diff === "hard"; }
     function gateDue(l) { return hard() && l >= 0 && passed(l) && !shop.h.gate[l]; }
+    // Hard: a counted redo covers both parts. After the level is redone, its gate check waits to be redone too.
+    function regateDue(l) { return hard() && shop.h.regate === l; }
+    function sumDone() { if (hard()) shop.h.regate = api.level; }
+    function gateKeep() { shop.h.gate[api.level] = Math.max(1, broken()); if (shop.h.regate === api.level) shop.h.regate = -1; keep(); }
     function keep() { try { var text = JSON.stringify(shop); if (window.Store) window.Store.set(SHOP_KEY, text); else localStorage.setItem(SHOP_KEY, text); } catch (e) {} }
     // Coins for how much of the wall is down when the level ends. Under 80% does not pass.
     var PASS = 80, PRIZES = [[100, 8], [80, 4]];
@@ -77,10 +82,10 @@ var WALL_NEXT = null;                                    // set by the level pag
     function fine() { g.fined = Math.min(FINE, shop.coins); shop.coins -= g.fined; }     // coins never go below zero
     function finish() {
       g.cleared = true; g.holding = false; g.score = broken();
-      if (g.mode === "gate") { g.earned = 0; shop.h.gate[api.level] = true; keep(); sfx("win"); return; }     // the gate check: it opens the next level
+      if (g.mode === "gate") { g.earned = 0; gateKeep(); sfx("win"); return; }     // the gate check: it opens the next level
       if (g.mode === "form") { g.earned = 0; return; }       // for fun: nothing is counted
       g.counted = g.score;
-      if (g.mode === "sum") rec().was[api.level] = accOf(api.level);
+      if (g.mode === "sum") { rec().was[api.level] = accOf(api.level); sumDone(); }
       if (g.mode === "sum" && g.counted < accOf(api.level)) { g.earned = 0; fine(); }      // a lower score on a counted redo costs coins
       else { g.earned = Math.min(prize(g.counted), WALLET - shop.coins); g.full = shop.coins + g.earned >= WALLET; shop.coins += g.earned; }      // coins over the wallet's limit are lost
       rec().acc[api.level] = g.counted; keep(); if (shop.diff === "easy") api.win(); else sfx("win");           // the newest counted score always replaces the old one
@@ -135,12 +140,17 @@ var WALL_NEXT = null;                                    // set by the level pag
         ctx.fillStyle = !open ? "rgba(120,125,130,0.75)" : (done ? col.card : col.go); ctx.fill();
         ctx.strokeStyle = !open ? "rgba(255,255,255,0.35)" : (done ? col.go : "#ffffff"); ctx.lineWidth = 2; ctx.stroke();
         ctx.textAlign = "center"; ctx.fillStyle = !open ? "rgba(255,255,255,0.7)" : (done ? col.ink : "#ffffff");
-        ctx.font = "700 20" + font; ctx.fillText(String(l + 1), c.x + c.w / 2, c.y + 32);
+        var two = done && hard(), ty = two ? 46 : 54;       // hard: the level's score above, its gate check's score below
+        ctx.font = "700 20" + font; ctx.fillText(String(l + 1), c.x + c.w / 2, c.y + (two ? 26 : 32));
         ctx.font = (done ? "700 13" : "400 11") + font;
         if (done) {
           ctx.fillStyle = col.go;
-          if (rec().was[l] !== undefined) { ctx.font = "700 10" + font; ctx.fillText(rec().was[l] + "%\u2192" + accOf(l) + "%", c.x + c.w / 2, c.y + 54, c.w - 14); }     // redone: before and after
-          else ctx.fillText(accOf(l) + "%", c.x + c.w / 2, c.y + 54);
+          if (rec().was[l] !== undefined) { ctx.font = "700 10" + font; ctx.fillText(rec().was[l] + "%\u2192" + accOf(l) + "%", c.x + c.w / 2, c.y + ty, c.w - 14); }     // redone: before and after
+          else ctx.fillText(accOf(l) + "%", c.x + c.w / 2, c.y + ty);
+          if (two) {
+            var gs = shop.h.gate[l], gt = regateDue(l) ? "gate: redo" : (!gs ? "gate: play" : (gs === true ? "gate \u2713" : "gate " + gs + "%"));
+            ctx.font = "700 10" + font; ctx.fillStyle = regateDue(l) || !gs ? col.signal : col.ink; ctx.fillText(gt, c.x + c.w / 2, c.y + 61, c.w - 14);
+          }
         }
         else ctx.fillText(open ? "play" : "unlock: " + UNLOCK_COST, c.x + c.w / 2, c.y + 54);
       }
@@ -165,11 +175,11 @@ var WALL_NEXT = null;                                    // set by the level pag
       ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 0, 320, H);
       ctx.fillStyle = col.card; ctx.fillRect(C_CARD.x, C_CARD.y, C_CARD.w, C_CARD.h); ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.strokeRect(C_CARD.x, C_CARD.y, C_CARD.w, C_CARD.h);
       ctx.textAlign = "left"; ctx.fillStyle = col.ink; ctx.font = "700 14" + font; ctx.fillText("Play level " + (g.choice + 1) + " again", 32, 58);
-      [[C_SUM, "Summative: it counts", high ? "Not open: you already have 100%." : (wait ? "Used. The next one opens in " + waitWords() + "." : "The new score replaces the old one, up to 100%."), used ? "" : "Warning: 1 every 48 hours. Lower or under 80%: \u22125 coins.", used], [C_FORM, "Formative: for fun", "No coins and nothing is recorded.", "As many as you like.", false]].forEach(function (o) {
+      [[C_SUM, "Summative: it counts", high ? "Not open: you already have 100%." : (wait ? "Used. The next one opens in " + waitWords() + "." : (hard() ? "Level, then gate check. New scores replace old." : "The new score replaces the old one, up to 100%.")), used ? "" : "Warning: 1 every 48 hours. Lower or under 80%: \u22125 coins.", used], [C_FORM, "Formative: for fun", "No coins and nothing is recorded.", "As many as you like.", false]].forEach(function (o) {
         var b = o[0];
         ctx.globalAlpha = o[4] ? 0.5 : 1; ctx.fillStyle = col.paper; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = o[4] ? col.line : col.go; ctx.lineWidth = 2; ctx.strokeRect(b.x, b.y, b.w, b.h);
         ctx.fillStyle = col.ink; ctx.font = "700 13" + font; ctx.fillText(o[1], b.x + 10, b.y + 19);
-        ctx.font = "400 11" + font; ctx.fillText(o[2], b.x + 10, b.y + 36); ctx.fillStyle = col.signal; ctx.fillText(o[3], b.x + 10, b.y + 51); ctx.globalAlpha = 1;
+        ctx.font = "400 11" + font; ctx.fillText(o[2], b.x + 10, b.y + 36, b.w - 20); ctx.fillStyle = col.signal; ctx.fillText(o[3], b.x + 10, b.y + 51, b.w - 20); ctx.globalAlpha = 1;
       });
       tile(ctx, C_NO, "Cancel", "line");
     }
@@ -189,6 +199,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         if (pos.x >= c.x && pos.x <= c.x + c.w && pos.y >= c.y && pos.y <= c.y + c.h) {
           if (!isOpen(l) && gateDue(l - 1)) startLevel(l - 1, "gate");      // hard: the gate check stands in the way
           else if (!isOpen(l)) { g.buy = l; sfx("tap"); }
+          else if (regateDue(l)) startLevel(l, "gate");                   // the second half of a counted redo
           else if (passed(l)) { g.choice = l; sfx("tap"); }
           else startLevel(l, "first");
           return;
@@ -458,7 +469,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     }
     // ---- When a round ends: three round buttons for home, playing the level again, and the next level.
     var E_Y = WY + WH / 2 + 78, END = [{ what: "home", sign: "\ud83c\udfe0", x: WX + WW / 2 - 62 }, { what: "again", sign: "\u21ba", x: WX + WW / 2 }, { what: "next", sign: "\u27a1\ufe0f", x: WX + WW / 2 + 62 }];
-    function nextOpen() { return isOpen(api.level + 1) || gateDue(api.level); }
+    function nextOpen() { return isOpen(api.level + 1) || gateDue(api.level) || regateDue(api.level); }
     function endTap(pos) {
       for (var i = 0; i < END.length; i++) {
         var b = END[i];
@@ -466,7 +477,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         if (b.what === "home") { sfx("tap"); api.restart(); }
         else if (b.what === "again") { WALL_NEXT = { mode: g.mode === "gate" ? "gate" : (passed(api.level) ? "form" : "first") }; api.restart(); }     // a level already passed is replayed for fun
         else if (!nextOpen()) say("Level " + (api.level + 2) + " is locked: pass this one first");
-        else if (gateDue(api.level)) { WALL_NEXT = { mode: "gate" }; api.restart(); }      // hard: the gate check comes before the next level
+        else if (gateDue(api.level) || regateDue(api.level)) { WALL_NEXT = { mode: "gate" }; api.restart(); }      // hard: the gate check comes before the next level
         else startLevel(api.level + 1, passed(api.level + 1) ? "form" : "first");
         return;
       }
@@ -503,7 +514,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         ctx.globalAlpha = 1; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
       });
       if (g.noteT > 0) api.plate(ctx, g.note, WX + WW / 2, E_Y + 40, "signal");
-      else if (gateDue(api.level)) api.plate(ctx, "Next: the gate check", WX + WW / 2, E_Y + 40, "ink");
+      else if (gateDue(api.level) || regateDue(api.level)) api.plate(ctx, regateDue(api.level) ? "Next: redo the gate check" : "Next: the gate check", WX + WW / 2, E_Y + 40, "ink");
     }
     // Hard, when the given time runs out: buy the last fifth, or stop there.
     var O_BUY = { x: WX + WW / 2 - 104, y: WY + WH / 2 + 8, w: 120, h: 30 }, O_STOP = { x: WX + WW / 2 + 24, y: WY + WH / 2 + 8, w: 80, h: 30 };
@@ -511,7 +522,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       if (hit(pos, O_BUY)) { shop.coins -= EXTRA_COST; keep(); g.bought = true; g.offer = false; g.left = g.extra; g.limit += g.extra; sfx("confirm"); }
       else if (hit(pos, O_STOP)) {
         g.offer = false; g.over = true; sfx("whoosh");
-        if (g.mode === "sum") { fine(); rec().was[api.level] = accOf(api.level); rec().acc[api.level] = broken(); keep(); }
+        if (g.mode === "sum") { fine(); rec().was[api.level] = accOf(api.level); rec().acc[api.level] = broken(); sumDone(); keep(); }
       }
     }
     // The page between the play button and the levels: pick easy, medium or hard.
@@ -575,7 +586,8 @@ var WALL_NEXT = null;                                    // set by the level pag
             else if (g.extra > 0 && !g.bought && shop.coins >= EXTRA_COST) { g.offer = true; g.holding = false; sfx("tap"); }     // hard: the last fifth of the time can be bought
             else {
               g.over = true; g.holding = false; sfx("whoosh");
-              if (g.mode === "sum") { fine(); rec().was[api.level] = accOf(api.level); rec().acc[api.level] = broken(); keep(); }     // a failed counted redo: the new score stays and it costs coins
+              if (g.mode === "sum") { fine(); rec().was[api.level] = accOf(api.level); rec().acc[api.level] = broken(); sumDone(); keep(); }
+              if (g.mode === "gate" && regateDue(api.level)) gateKeep();      // a redone gate check counts even when it falls short     // a failed counted redo: the new score stays and it costs coins
             }
             return;
           }
