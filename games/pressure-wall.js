@@ -9,7 +9,7 @@ var WALL_NEXT = null;                                    // set by the level pag
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. Coins: 5 for 80%, 8 for 85%, 13 for 90%, 21 for 95% and 34 for the whole wall; a score in between pays as the lower one. The levels never end. After the play button you choose a level from the first 12, or carry on from your newest level with the button at the top; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. Coins: 5 for 80%, 8 for 85%, 13 for 90%, 21 for 95% and 34 for the whole wall; a score in between pays as the lower one. The levels never end. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   height: 296,
   ownLevels: true,                                     // levels are chosen on the game's own level page
@@ -81,8 +81,10 @@ var WALL_NEXT = null;                                    // set by the level pag
       WALL_NEXT = { mode: mode }; api.goto(l);
     }
     // ---- The level page: every level is an uneven four-sided tile showing the accuracy you passed it with.
-    var M_BACK = { x: 8, y: 6, w: 54, h: 24 }, M_GO = { x: 196, y: 6, w: 116, h: 24 };   // M_GO: carry on past level 12
-    // The levels never end, but the page lists only the first 12. Past those, one button carries on from your newest level.
+    var M_BACK = { x: 8, y: 6, w: 54, h: 24 }, M_PREV = { x: 66, y: 6, w: 62, h: 24 }, M_NEXT = { x: 250, y: 6, w: 62, h: 24 };
+    // The levels never end. The page lists 12 at a time; once level 13 is open, buttons at the top go to the previous and next 12.
+    function pages() { return Math.floor(api.top / 12) + 1; }
+    function span(pg) { return (pg * 12 + 1) + "\u2013" + (pg * 12 + 12); }
     function cellAt(k) { return { x: 12 + (k % 4) * 76, y: 44 + Math.floor(k / 4) * 82, w: 68, h: 72 }; }
     function wonky(l, c) {                                 // the tile's four corners, each pushed a little its own way
       function j(n) { var v = Math.sin(l * 12.9898 + n * 78.233) * 43758.5453; return (v - Math.floor(v) - 0.5) * 11; }
@@ -91,8 +93,8 @@ var WALL_NEXT = null;                                    // set by the level pag
     function drawMap(ctx) {
       var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif";
       ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 0, 320, H);
-      tile(ctx, M_BACK, "Back", "line"); if (api.top >= 12) tile(ctx, M_GO, "Level " + (api.top + 1) + " \u25b6", "go", true);
-      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.font = "700 15" + font; ctx.fillText("Levels", api.top >= 12 ? 128 : 160, 24);
+      tile(ctx, M_BACK, "Back", "line"); if (g.page > 0) tile(ctx, M_PREV, "\u2190 " + span(g.page - 1), "line"); if (g.page < pages() - 1) tile(ctx, M_NEXT, span(g.page + 1) + " \u2192", "line");
+      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.font = "700 15" + font; ctx.fillText(pages() > 1 ? span(g.page) : "Levels", pages() > 1 ? 189 : 160, 24);
       for (var k = 0; k < 12; k++) {
         var l = g.page * 12 + k, c = cellAt(k), q = wonky(l, c), open = l <= api.top, done = passed(l);
         ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (var n = 1; n < 4; n++) ctx.lineTo(q[n][0], q[n][1]); ctx.closePath();
@@ -133,7 +135,8 @@ var WALL_NEXT = null;                                    // set by the level pag
         return;
       }
       if (hit(pos, M_BACK)) { g.screen = "home"; sfx("tap"); return; }
-      if (api.top >= 12 && hit(pos, M_GO)) { startLevel(api.top, "first"); return; }
+      if (g.page > 0 && hit(pos, M_PREV)) { g.page--; sfx("tap"); return; }
+      if (g.page < pages() - 1 && hit(pos, M_NEXT)) { g.page++; sfx("tap"); return; }
       for (var k = 0; k < 12; k++) {
         var c = cellAt(k), l = g.page * 12 + k;
         if (pos.x >= c.x && pos.x <= c.x + c.w && pos.y >= c.y && pos.y <= c.y + c.h) {
@@ -474,7 +477,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         if (g.screen === "home") {
           if (hit(pos, B_SHOP)) { g.shopOpen = true; sfx("tap"); }
           else if (hit(pos, B_INFO_HOME)) { g.infoOpen = true; sfx("tap"); }
-          else if (Math.pow(pos.x - PLAY.x, 2) + Math.pow(pos.y - PLAY.y, 2) < Math.pow(PLAY.r + 8, 2)) { g.screen = "map"; sfx("confirm"); }
+          else if (Math.pow(pos.x - PLAY.x, 2) + Math.pow(pos.y - PLAY.y, 2) < Math.pow(PLAY.r + 8, 2)) { g.screen = "map"; g.page = Math.floor(Math.min(api.top, api.level) / 12); sfx("confirm"); }
           return;
         }
         if (g.screen === "map") { mapTap(pos); return; }
