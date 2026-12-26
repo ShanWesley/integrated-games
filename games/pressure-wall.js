@@ -9,7 +9,7 @@ var WALL_NEXT = null;                                    // set by the level pag
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium has 40% less time and a smaller green zone. Hard has 80% less time, needs 95% of the bricks broken, and gives four fifths of its time: when that runs out, the last fifth costs 3 coins. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 35 coins at most; coins earned over that are lost. Coins: 5 for 80%, 10 for 85%, 15 for 90%, 20 for 95% and 25 for the whole wall; a score in between pays as the lower one. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium has 50% less time and a smaller green zone. Hard also has a gate check before each next level opens: the same wall with no power-ups, and a green zone that jumps instead of gliding. Hard has 70% less time and gives four fifths of it: when that runs out, the last fifth costs 3 coins. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 35 coins at most; coins earned over that are lost. Coins: 5 for 80%, 10 for 85%, 15 for 90%, 20 for 95% and 25 for the whole wall; a score in between pays as the lower one. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   height: 296,
   ownLevels: true,                                     // levels are chosen on the game's own level page
@@ -28,7 +28,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     var GX = 274, GY = 20 + TOP, GWID = 30, GHT = 220;   // pressure gauge
     // ---- Coins, power-ups and backdrops, remembered between visits.
     var SHOP_KEY = "relaxing-wall-shop-v1";
-    var shop = { coins: 0, breaks: 1, freezes: 1, owned: ["plain"], bg: "plain", acc: {}, was: {}, open: {}, redoAt: 0, diff: "easy", m: { acc: {}, was: {}, open: {} }, h: { acc: {}, was: {}, open: {} } };     // open: locked levels bought with coins   // acc: the accuracy each level was passed with     // you start with one of each power-up to try
+    var shop = { coins: 0, breaks: 1, freezes: 1, owned: ["plain"], bg: "plain", acc: {}, was: {}, open: {}, redoAt: 0, diff: "easy", m: { acc: {}, was: {}, open: {} }, h: { acc: {}, was: {}, open: {}, gate: {} } };     // open: locked levels bought with coins   // acc: the accuracy each level was passed with     // you start with one of each power-up to try
     (function () {
       try {
         var saved = JSON.parse((window.Store ? window.Store.get(SHOP_KEY) : localStorage.getItem(SHOP_KEY)) || "null");
@@ -47,6 +47,7 @@ var WALL_NEXT = null;                                    // set by the level pag
             var from = saved[key]; if (!from || typeof from !== "object") return;
             ["acc", "was"].forEach(function (part) { if (from[part] && typeof from[part] === "object") for (var lx in from[part]) if (from[part][lx] >= 0) shop[key][part][lx] = Math.min(100, Math.floor(from[part][lx])); });
             if (from.open && typeof from.open === "object") for (var ly in from.open) if (from.open[ly]) shop[key].open[ly] = true;
+            if (key === "h" && from.gate && typeof from.gate === "object") for (var lg in from.gate) if (from.gate[lg]) shop.h.gate[lg] = true;
           });
           if (saved.was && typeof saved.was === "object") for (var lw in saved.was) if (saved.was[lw] >= 0) shop.was[lw] = Math.min(100, Math.floor(saved.was[lw]));     // the score before the last counted redo
         }
@@ -54,13 +55,18 @@ var WALL_NEXT = null;                                    // set by the level pag
     })();
     // ---- Easy, medium and hard. Each keeps its own levels and scores; coins and the Shop are shared.
     //   Easy:   the full clock and the full green zone. 80% of the bricks passes.
-    //   Medium: 40% less time and a green zone a fifth shorter. 80% passes.
-    //   Hard:   80% less time (but never less than a perfect run needs), the same zone as easy, and
-    //           95% passes. Only four fifths of that time is given; the last fifth costs 3 coins.
-    var MODES = [["easy", "Easy", "Full time. 80% passes."], ["medium", "Medium", "40% less time, smaller green zone. 80% passes."], ["hard", "Hard", "80% less time. 95% passes. Last fifth of the time: 3 coins."]];
+    //   Medium: 50% less time and a green zone a fifth shorter. 80% passes.
+    //   Hard:   70% less time (but never less than a near-perfect run needs), the same zone as easy.
+    //           80% passes. Only four fifths of that time is given; the last fifth costs 3 coins.
+    var MODES = [["easy", "Easy", "Full time. 80% passes."], ["medium", "Medium", "50% less time, smaller green zone. 80% passes."], ["hard", "Hard", "70% less time. Last fifth: 3 coins. A gate check before each next level."]];
     var EXTRA_COST = 3;
     function rec() { return shop.diff === "medium" ? shop.m : (shop.diff === "hard" ? shop.h : shop); }
-    function passMark() { return shop.diff === "hard" ? 95 : PASS; }
+    function passMark() { return PASS; }
+    // Hard only: passing a level is not enough. A gate check comes before the next level opens: the
+    // same wall again with no power-ups and no extra time to buy, and the green zone jumps from
+    // place to place instead of gliding. It can be tried as often as needed and pays no coins.
+    function hard() { return shop.diff === "hard"; }
+    function gateDue(l) { return hard() && l >= 0 && passed(l) && !shop.h.gate[l]; }
     function keep() { try { var text = JSON.stringify(shop); if (window.Store) window.Store.set(SHOP_KEY, text); else localStorage.setItem(SHOP_KEY, text); } catch (e) {} }
     // Coins for how much of the wall is down when the level ends. Under 80% does not pass.
     var PASS = 80, PRIZES = [[100, 25], [95, 20], [90, 15], [85, 10], [80, 5]];
@@ -71,6 +77,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     function fine() { g.fined = Math.min(FINE, shop.coins); shop.coins -= g.fined; }     // coins never go below zero
     function finish() {
       g.cleared = true; g.holding = false; g.score = broken();
+      if (g.mode === "gate") { g.earned = 0; shop.h.gate[api.level] = true; keep(); sfx("win"); return; }     // the gate check: it opens the next level
       if (g.mode === "form") { g.earned = 0; return; }       // for fun: nothing is counted
       g.counted = g.score;
       if (g.mode === "sum") rec().was[api.level] = accOf(api.level);
@@ -95,7 +102,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     }
     function passed(l) { return rec().acc[l] !== undefined || (shop.diff === "easy" && typeof api.best(l) === "number"); }
     var UNLOCK_COST = 25;                                 // coins to open any locked level, in any order
-    function isOpen(l) { return l === 0 || passed(l) || passed(l - 1) || !!rec().open[l]; }
+    function isOpen(l) { if (hard()) return l === 0 || passed(l) || (passed(l - 1) && !!shop.h.gate[l - 1]) || !!rec().open[l]; return l === 0 || passed(l) || passed(l - 1) || !!rec().open[l]; }
     function highest() { var h = shop.diff === "easy" ? api.top : 0, k; for (k in rec().open) h = Math.max(h, Number(k)); for (k in rec().acc) h = Math.max(h, Number(k) + 1); return h; }
     function unlock(l) {
       if (shop.coins < UNLOCK_COST) { say(UNLOCK_COST + " coins needed. You have " + shop.coins); return; }
@@ -178,7 +185,8 @@ var WALL_NEXT = null;                                    // set by the level pag
       for (var k = 0; k < 12; k++) {
         var c = cellAt(k), l = g.page * 12 + k;
         if (pos.x >= c.x && pos.x <= c.x + c.w && pos.y >= c.y && pos.y <= c.y + c.h) {
-          if (!isOpen(l)) { g.buy = l; sfx("tap"); }
+          if (!isOpen(l) && gateDue(l - 1)) startLevel(l - 1, "gate");      // hard: the gate check stands in the way
+          else if (!isOpen(l)) { g.buy = l; sfx("tap"); }
           else if (passed(l)) { g.choice = l; sfx("tap"); }
           else startLevel(l, "first");
           return;
@@ -218,12 +226,13 @@ var WALL_NEXT = null;                                    // set by the level pag
     g.blocks = g.cols * g.rows;
     // The time limit: several times what a perfect run needs on the early levels, so there
     // is room to think twice, and tighter as the levels go up.
-    g.extra = 0; g.bought = false; g.offer = false;
-    if (shop.diff === "medium") g.limit = Math.round(limitOf(api.level) * 0.6);
+    g.extra = 0; g.bought = false; g.offer = false; g.gc = 0.5; g.hopTo = 0.5; g.hopT = 1.2;
+    if (shop.diff === "medium") g.limit = Math.round(limitOf(api.level) * 0.5);
     else if (shop.diff === "hard") {
-      // 80% less than easy, but a level must stay possible: at least one and a half times a perfect 95% run.
-      var whole = Math.max(limitOf(api.level) * 0.2, g.blocks * 0.95 / 3.4 * 1.5);
+      // 70% less than easy, but a level must stay possible: the time given is never under 1.15 times a perfect 80% run.
+      var whole = Math.max(limitOf(api.level) * 0.3, g.blocks * 0.8 / 3.4 * 1.15 / 0.8);
       g.limit = Math.max(2, Math.round(whole * 0.8)); g.extra = Math.max(1, Math.round(whole * 0.2));
+      if (g.mode === "gate") { g.limit = Math.round(whole * 1.5); g.extra = 0; }       // the gate check: more time, because the zone jumps
     } else g.limit = limitOf(api.level);
     g.left = g.limit;
     // Every brick has its own bright colour, picked so that neighbours rarely match.
@@ -244,7 +253,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     function zoneHalf() { return (0.07 + 0.06 * g.strength / 100) * Math.max(0.4, Math.pow(0.98, api.level)) * (shop.diff === "medium" ? 0.8 : 1); }
     function zoneCentre() {
       var w = zoneHalf();
-      var c = 0.5 + 0.28 * Math.sin(g.ph1) + 0.05 * Math.sin(g.ph2 + 1.7);
+      var c = g.mode === "gate" ? g.gc : 0.5 + 0.28 * Math.sin(g.ph1) + 0.05 * Math.sin(g.ph2 + 1.7);
       return api.clamp(c, w + 0.04, 0.9 - w);
     }
     function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
@@ -254,12 +263,14 @@ var WALL_NEXT = null;                                    // set by the level pag
     function say(text) { g.note = text; g.noteT = 1.8; }
     function useBreak() {
       if (g.over || g.cleared) return;
+      if (g.mode === "gate") { say("No power-ups in a gate check"); return; }
       if (shop.breaks < 1) { say("No Break left. Buy one in the Shop"); return; }
       shop.breaks--; keep(); g.started = true; api.start();
       g.strength = Math.max(0, g.strength - BREAK_BRICKS / g.blocks * 100); sfx("crumble");
     }
     function useFreeze() {
       if (g.over || g.cleared) return;
+      if (g.mode === "gate") { say("No power-ups in a gate check"); return; }
       if (shop.freezes < 1) { say("No Freeze left. Buy one in the Shop"); return; }
       if (g.frozen > 0) { say("The clock is already frozen"); return; }
       shop.freezes--; keep(); g.frozen = FREEZE_SECONDS; sfx("sparkle");
@@ -442,14 +453,15 @@ var WALL_NEXT = null;                                    // set by the level pag
     }
     // ---- When a round ends: three round buttons for home, playing the level again, and the next level.
     var E_Y = WY + WH / 2 + 78, END = [{ what: "home", sign: "\ud83c\udfe0", x: WX + WW / 2 - 62 }, { what: "again", sign: "\u21ba", x: WX + WW / 2 }, { what: "next", sign: "\u27a1\ufe0f", x: WX + WW / 2 + 62 }];
-    function nextOpen() { return isOpen(api.level + 1); }
+    function nextOpen() { return isOpen(api.level + 1) || gateDue(api.level); }
     function endTap(pos) {
       for (var i = 0; i < END.length; i++) {
         var b = END[i];
         if (Math.pow(pos.x - b.x, 2) + Math.pow(pos.y - E_Y, 2) > 26 * 26) continue;
         if (b.what === "home") { sfx("tap"); api.restart(); }
-        else if (b.what === "again") { WALL_NEXT = { mode: passed(api.level) ? "form" : "first" }; api.restart(); }     // a level already passed is replayed for fun
+        else if (b.what === "again") { WALL_NEXT = { mode: g.mode === "gate" ? "gate" : (passed(api.level) ? "form" : "first") }; api.restart(); }     // a level already passed is replayed for fun
         else if (!nextOpen()) say("Level " + (api.level + 2) + " is locked: pass this one first");
+        else if (gateDue(api.level)) { WALL_NEXT = { mode: "gate" }; api.restart(); }      // hard: the gate check comes before the next level
         else startLevel(api.level + 1, passed(api.level + 1) ? "form" : "first");
         return;
       }
@@ -466,6 +478,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         ctx.globalAlpha = 1; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
       });
       if (g.noteT > 0) api.plate(ctx, g.note, WX + WW / 2, E_Y + 40, "signal");
+      else if (gateDue(api.level)) api.plate(ctx, "Next: the gate check", WX + WW / 2, E_Y + 40, "ink");
     }
     // Hard, when the given time runs out: buy the last fifth, or stop there.
     var O_BUY = { x: WX + WW / 2 - 104, y: WY + WH / 2 + 8, w: 120, h: 30 }, O_STOP = { x: WX + WW / 2 + 24, y: WY + WH / 2 + 8, w: 80, h: 30 };
@@ -508,13 +521,14 @@ var WALL_NEXT = null;                                    // set by the level pag
         tile(ctx, O_BUY, "+" + g.extra + "s for " + EXTRA_COST + " coins", "go", true); tile(ctx, O_STOP, "Stop", "line");
         return;
       }
-      if (g.cleared) { api.big(ctx, g.score >= 100 ? "Wall broken" : g.score + "% broken", cx, cy);
+      if (g.cleared && g.mode === "gate") { api.big(ctx, "Gate passed", cx, cy); api.plate(ctx, "Level " + (api.level + 2) + " is open", cx, cy + 34, "go"); endButtons(ctx); }
+      else if (g.cleared) { api.big(ctx, g.score >= 100 ? "Wall broken" : g.score + "% broken", cx, cy);
         if (g.fined !== undefined) api.plate(ctx, "Lower than before: \u2212" + g.fined + " coins", cx, cy + 34, "signal");
         else api.plate(ctx, g.mode === "form" ? "For fun: no coins" : "+" + g.earned + " coins" + (g.full ? " (wallet full: " + WALLET + ")" : ""), cx, cy + 34, "go"); endButtons(ctx); }
       else if (false) { }
       else if (g.over) { api.plate(ctx, "Time is up: " + broken() + "% broken, " + passMark() + "% needed", cx, cy - 16, "signal"); if (g.mode === "sum") api.plate(ctx, "\u2212" + g.fined + " coins", cx, cy + 18, "signal"); endButtons(ctx); }
       else if (g.noteT > 0) api.plate(ctx, g.note, cx, cy, "signal");
-      else if (!g.started && g.screen === "play" && !g.infoOpen) api.plate(ctx, "Press and hold to push", cx, cy, "ink");
+      else if (!g.started && g.screen === "play" && !g.infoOpen) api.plate(ctx, g.mode === "gate" ? "Gate check: the zone jumps. No power-ups" : "Press and hold to push", cx, cy, "ink");
     }
 
     return {
@@ -544,6 +558,11 @@ var WALL_NEXT = null;                                    // set by the level pag
         // The zone drifts up and down, faster as the wall weakens.
         var drift = (0.38 + 0.34 * (1 - g.strength / 100)) * (1 + 0.02 * EXTRA);      // a calm glide, not a bounce
         g.ph1 += drift * dt; g.ph2 += 1.6 * drift * dt;
+        if (g.mode === "gate") {                           // the gate check: the zone hops to a new place every couple of seconds
+          g.hopT -= dt;
+          if (g.hopT <= 0) { g.hopT = 2.2; var to = 0.18 + Math.random() * 0.6; g.hopTo = Math.abs(to - g.hopTo) < 0.2 ? (to + 0.3) % 0.6 + 0.18 : to; }
+          g.gc += (g.hopTo - g.gc) * Math.min(1, dt * 7);
+        }
         // The pressure bar is heavy: it speeds up and slows down gradually.
         g.v += (g.holding ? 1.6 : -1.8) * dt;
         g.v *= Math.max(0, 1 - 2.0 * dt);
