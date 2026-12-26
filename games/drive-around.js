@@ -23,7 +23,7 @@
 (function () {
   var SETTINGS_KEY = "relaxing-drive-settings-v1";
   // Everything here is remembered in this browser, so the car is set up the way you left it.
-  var DEFAULTS = { density: 1, gravity: 1, follow: 3, tlc: true, autoLane: true, aeb: true, depart: "assist", centring: true, setKmh: 80, keepLimit: true, style: "standard", startAt: "limit", autoNav: true, override: "centring", mode: "assist", sound: true, greenChime: true, avh: false, unit: "kmh", region: "world", three: true };
+  var DEFAULTS = { density: 1, gravity: 1, follow: 3, tlc: true, autoLane: true, aeb: true, depart: "assist", centring: true, setKmh: 80, keepLimit: true, style: "standard", startAt: "limit", tc: true, autoNav: true, override: "centring", mode: "assist", sound: true, greenChime: true, avh: false, unit: "kmh", region: "world", three: true };
   var DEPART = [{ key: "assist", label: "Assist" }, { key: "warn", label: "Warn" }, { key: "off", label: "Off" }];
   var DENSITY = [{ label: "Light", times: 0.5 }, { label: "Normal", times: 1 }, { label: "Heavy", times: 1.7 }];
   var GRAVITY = [{ label: "Moon", g: 0.17 }, { label: "Earth", g: 1 }, { label: "Heavy", g: 2.2 }];
@@ -39,6 +39,7 @@
       if (typeof saved.tlc === "boolean") out.tlc = saved.tlc;
       if (typeof saved.autoLane === "boolean") out.autoLane = saved.autoLane;
       if (typeof saved.aeb === "boolean") out.aeb = saved.aeb;
+      if (typeof saved.tc === "boolean") out.tc = saved.tc;
       if (typeof saved.centring === "boolean") out.centring = saved.centring;
       if (typeof saved.keepLimit === "boolean") out.keepLimit = saved.keepLimit;
       if (typeof saved.autoNav === "boolean") out.autoNav = saved.autoNav;
@@ -80,7 +81,7 @@
     ownLevels: true,                                      // levels are chosen on the game's own Career page
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 25%, ACC with lane centring by 50% and Self-driving by 75%, and each minor costs 10 coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Settings also has traffic, sound, a guide to the lights, and whether ACC starts at the speed limit or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 25%, ACC with lane centring by 50% and Self-driving by 75%, and each minor costs 10 coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Settings also has traffic, sound, a guide to the lights, and whether ACC starts at the speed limit or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
     height: 470,
     ownScene: true,                                       // it draws a whole world itself, so the page's moving backdrop rests while you drive
@@ -164,6 +165,7 @@
         note: "", noteT: 0, done: false, started: false, t: 0,
         // The menus before the drive: home, mode (Career or Free ride), levels, cond (conditions), then drive.
         screen: DRIVE_NEXT ? "drive" : "home", free: !!(DRIVE_NEXT && DRIVE_NEXT.free), pick: api.level, lvPage: Math.floor(api.level / 12), buyAsk: "", mNote: "", mNoteT: 0,
+        traction: 1, slipping: false, tcActive: false,
         usedAcc: false, usedCentring: false, usedSelf: false, pay: null,     // which driver aids were used (they cut the coins), and what the level paid
         street: { from: -1e9, one: false, before: false }     // the street you are on: one-way or two-way, and where it began
       };
@@ -188,7 +190,8 @@
       var pointers = {};                                    // which button each finger is holding
       var keys = { left: false, right: false, up: false, down: false };
 
-      function grip() { return 1; }                         // how well the tyres hold the road (the gravity setting is gone)
+      // How well the tyres hold the road: full grip when dry, less in fog's damp air, much less in rain.
+      function grip() { return bank.weather === "rain" ? 0.6 : (bank.weather === "fog" ? 0.88 : 1); }
       // The two driving modes. You use one or the other, and can only switch between them in P.
       //   Driving assistance: cruise and lane centring. It will not take corners or change lane
       //     by itself, and at a green light it waits for you to press Go (unless it is following a car).
@@ -840,7 +843,7 @@
         if (!set.avh || g.acc || (g.gear !== "D" && g.gear !== "R") || go) g.hold = false;
         else if (brake && Math.abs(g.v) < 0.15 && g.started && !g.hold) { g.hold = true; say("AVH is holding the car. Press Go to move off", 2.2); chime("confirm"); }
         if (g.hold) brake = true;
-        var brakes = 6.5 * Math.min(1.5, gr), roll = 0.45 * Math.min(2, gr + 0.2);   // weak gravity: weak brakes, and the car rolls on for longer
+        var brakes = 6.5, roll = 0.45;                      // how hard the brake pedal brakes, and how the car slows when coasting (grip limits both: see Traction below)
         g.lead = findLead(); g.waiting = false; g.lineShow = ""; g.takeOver = false; g.redHold = false;
         if (brake && g.acc) {
           g.acc = false; chime("off");
@@ -880,7 +883,7 @@
                 // Traffic control. The stop line in your lane shows what the car is going to do:
                 // red means it is stopping or stopped, green means it will carry on.
                 var light = nextLight(g.s + 2.3, nearestLane()), toLine = light.stop - (g.s + 2.3);
-                var gentle = 2.4 * Math.min(1, gr), need = g.v * g.v / (2 * gentle);
+                var gentle = 2.4, need = g.v * g.v / (2 * gentle);
                 // On amber, carry on only if the car will be over the line before the light turns red.
                 // Once it has decided to stop for a light it sticks to that until the light is green.
                 if (light.state === "green") g.stopFor = -1;
@@ -949,6 +952,25 @@
           // walking pace, and never rolls to a complete stop. Hold Brake to stay still.
           var creeping = !g.acc && !go && !brake && g.started;
           if (creeping && g.v < CREEP) a = 1.0;
+          // Traction, worked out all the time: the tyres have only so much grip (less in the wet) to
+          // share between speeding up or braking and holding a bend. Traction control keeps the car
+          // inside that. With it off, asking for more makes the wheels slip: the car answers less,
+          // and in a bend it slides outwards.
+          var gripMax = 9.5 * gr, bendNow = kappaAt(g.s), sideways = g.v * g.v * Math.abs(bendNow), asked = Math.sqrt(a * a + sideways * sideways);
+          g.traction += (clamp(1 - asked / gripMax, 0, 1) - g.traction) * Math.min(1, dt * 6);
+          g.slipping = false; g.tcActive = false;
+          if (asked > gripMax) {
+            if (set.tc) {
+              g.tcActive = true;
+              var room = Math.sqrt(Math.max(0, gripMax * gripMax - sideways * sideways));
+              a = sideways > gripMax * 0.97 ? Math.min(a, -2) : clamp(a, -room, room);        // too fast for the bend: ease off
+            } else {
+              g.slipping = true;
+              a *= 0.45;                                                                     // spinning or locked wheels do less
+              if (bendNow) g.x -= (bendNow > 0 ? 1 : -1) * Math.min(3, (asked - gripMax) * 0.5) * dt;   // sliding wide
+              if (g.noteT <= 0) { say("Wheels slipping", 1.2); chime("warn"); }
+            }
+          }
           var before = g.v;
           g.v = clamp(g.v + a * dt, 0, MAX_V);
           if (creeping) g.v = before < CREEP ? Math.min(g.v, CREEP) : Math.max(g.v, CREEP);
@@ -1300,6 +1322,7 @@
         var slide = g.pan - poseAt(g.s + 150).th * 150;       // the far scenery slides as the road bends, and swings right round in a turn
         PL.sky(ctx, L, VW, HORIZON, slide, g.pan);
         var grassA = L.grassA, grassB = L.grassB, roadA = L.roadA, roadB = L.roadB, paint = L.paint;
+        var paintC = set.region === "na" ? PL.mix("#f0c230", roadA, dark ? 0.45 : 0.08) : paint;      // North America paints its centre lines yellow
         ctx.fillStyle = grassA; ctx.fillRect(0, HORIZON, VW, VIEW_H - HORIZON);
         // To keep the drawing quick, neighbouring slices that need the same thing are joined into
         // one long shape and filled once, instead of being filled one slice at a time.
@@ -1372,7 +1395,7 @@
               block(rhB - 0.2, rhB, nearEnd, -TURN_LEAD, paint); block(leftB, leftB + 0.2, nearEnd, -TURN_LEAD, paint);
               block(rhA - 0.2, rhA, G.e2 + 5, farEnd, paint); block(leftA, leftA + 0.2, G.w2 + 5, farEnd, paint);
               if (bends) {                                    // your way turns off: the road straight ahead keeps its own lines
-                if (!oneB) { block(CENTRE - 0.32, CENTRE - 0.16, zmax + 5, farEnd, paint); block(CENTRE + 0.02, CENTRE + 0.18, zmax + 5, farEnd, paint); }
+                if (!oneB) { block(CENTRE - 0.32, CENTRE - 0.16, zmax + 5, farEnd, paintC); block(CENTRE + 0.02, CENTRE + 0.18, zmax + 5, farEnd, paintC); }
                 for (var dz = zmax + 8; dz < farEnd - 4; dz += 9) for (var sl = 1; sl < nA; sl++) block(3.5 * sl - 5.34, 3.5 * sl - 5.16, dz, dz + 3, paint);
               }
               // The side road's arms. Each has exactly the lanes and lines of the road a turn that way leads onto.
@@ -1388,7 +1411,7 @@
                   for (al = 1; al < mA; al++) dashes.push(land + sx * (5.75 + 3.5 * al));      // and between the lanes coming back
                 } else for (al = 1; al < nA; al++) dashes.push(landOne - dirOne * (3.5 * al - 5.25));
                 bar(arm[1], 95, z1, z1 + 0.2); bar(arm[2], 95, z2 - 0.2, z2);
-                solids.forEach(function (zz) { bar(x0, 95, zz, zz + 0.16); });
+                solids.forEach(function (zz) { bar(x0, 95, zz, zz + 0.16, paintC); });
                 var arcEnd = J - TURN_LEAD + R * Math.PI / 2;     // dashes are spaced the way they will be once you are on that road
                 for (var m = Math.ceil((arcEnd + x0 - R) / STEP); R + m * STEP - arcEnd < 92; m++) {
                   if (((m % 3) + 3) % 3) continue;
@@ -1527,7 +1550,7 @@
         // neither: the road is only your own lanes.
         function twoWay(j) { return open[j] && !oneSlice[j]; }
         function oneOpen(j) { return open[j] && oneSlice[j]; }
-        along(CENTRE - 0.32, CENTRE - 0.16, paint, twoWay); along(CENTRE + 0.02, CENTRE + 0.18, paint, twoWay);    // double solid centre line
+        along(CENTRE - 0.32, CENTRE - 0.16, paintC, twoWay); along(CENTRE + 0.02, CENTRE + 0.18, paintC, twoWay);    // double solid centre line
         [1, 2, 3].forEach(function (w) { along(-5.83 - 3.5 * w, -5.67 - 3.5 * w, paint, function (j) { return twoWay(j) && dash[j] && nOpp[j] > w; }); });   // dashes between the oncoming lanes
         along(CENTRE, CENTRE + 0.2, paint, oneOpen);                                                      // the left edge line                                  // dashes between the two oncoming lanes
         // Lane lines are dashes, except where they are solid and you may not change lane.
@@ -1568,11 +1591,16 @@
           if (L.side === "cactus") {                           // desert: a cactus here and there, standing well back
             if (wobble < 0.62) things.push({ at: onRoad(ts, sideX + (leftSide ? -1 : 1) * wobble * 16), cactus: 0.7 + wobble, spin: wobble * 6 });
           } else if (L.side === "city") {                      // city: glass towers behind the pavement, and street trees
-            if (!nearJunction(ts, 24)) {
-              var towerW = 14 + wobble * 5;
-              things.push({ at: onRoad(ts, leftSide ? leftEdgeAt(ts) - 9 - towerW / 2 : roadHalfAt(ts) + 9 + towerW / 2), tower: 12 + Math.floor(wobble * 7) * 5, w: towerW, d: 30, kind: Math.floor(wobble * 40) % 4, th: poseAt(ts).th });
+            // City: a row of street buildings behind the pavement with glass towers rising behind them,
+            // palms along the kerb and a street lamp now and then.
+            var edgeX = leftSide ? leftEdgeAt(ts) : roadHalfAt(ts), out = leftSide ? -1 : 1, facing = poseAt(ts).th;
+            if (!nearJunction(ts, 26)) {
+              var shopW = 17 + wobble * 2.5, storeys = 3 + Math.floor(wobble * 30) % 3;
+              things.push({ at: onRoad(ts, edgeX + out * (8 + 7)), shop: storeys * 3.6 + 1.2, w: 14, d: shopW, kind: Math.floor(wobble * 50) % 5, th: facing });
+              if (Math.floor(idx) % 3 === 0) things.push({ at: onRoad(ts, edgeX + out * (34 + wobble * 8)), tower: 34 + Math.floor(wobble * 7) * 7, w: 18, d: 20, kind: Math.floor(wobble * 40) % 4, th: facing });
             }
-            things.push({ at: onRoad(ts, leftSide ? leftEdgeAt(ts) - 2.4 : roadHalfAt(ts) + 2.4), tree: 0.55 });
+            if (Math.floor(idx) % 4 === 1) things.push({ at: onRoad(ts, edgeX + out * 1.3), lamp: out, th: facing });
+            else things.push({ at: onRoad(ts, edgeX + out * 3.2), palm: 0.9 + wobble * 0.35, spin: wobble * 6 });
           } else things.push({ at: onRoad(ts, sideX), tree: 0.8 + wobble * 0.6 });
         }
         var signs = [12];
@@ -1585,10 +1613,11 @@
           var blinking = hazardOn() ? [-1, 1] : (g.signal ? [g.signal] : []);
           sink.done(things, {
             colour: col.signal, braking: g.braking || g.aeb, lean: turnTerm(g.s) * 0.12,
-            lift: api.reduceMotion ? 0 : Math.max(0, 1 - grip()) * 0.55 * (0.5 + 0.5 * Math.sin(g.t * 1.7)) * Math.min(1, Math.abs(g.v) / 6),
+            lift: 0,
             sides: blinking, blink: blinking.length > 0 && Math.floor((hazardOn() ? g.t : g.signalT) / 0.35) % 2 === 0,
             faded: g.safe > 0 && Math.floor(g.t / 0.12) % 2 === 0
           }, dark, grassA, L);
+          L.scroll = [g.x, g.s];                              // lets the ground's grain slide with the road
           return;
         }
         things.forEach(function (th) { th.p = standing(th.at); });
@@ -1665,7 +1694,7 @@
 
         // 7. Your own car, always in the middle near the bottom. With weak gravity it floats and bobs.
         var me = { x: VW / 2, y: HORIZON + CAM_H * FOCAL / CAM_BACK, scale: FOCAL / CAM_BACK }, gr = grip();
-        var lift = api.reduceMotion ? 0 : Math.max(0, (1 - gr)) * 0.55 * (0.5 + 0.5 * Math.sin(g.t * 1.7)) * Math.min(1, Math.abs(g.v) / 6);
+        var lift = 0;
         var lean = turnTerm(g.s) * 0.12;                      // the car turns its nose into the corner
         ctx.save(); ctx.translate(me.x, me.y); ctx.rotate(lean); ctx.translate(-me.x, -me.y);
         drawCar(ctx, me.x, me.y, me.scale, col.signal, g.braking || g.aeb, dark, false, g.safe > 0 && Math.floor(g.t / 0.12) % 2 === 0, lift);
@@ -1826,6 +1855,7 @@
           { label: "Driving style (following gap)", greyed: !self, choices: [{ text: "Chill", w: 56, on: set.style === "chill", pick: function () { set.style = "chill"; } }, { text: "Standard", w: 70, on: set.style !== "chill", pick: function () { set.style = "standard"; } }] },
           { head: "Safety" },
           { label: "Emergency braking", choices: onOff(set.aeb, function (v) { set.aeb = v; }) },
+          { label: "Traction control", choices: onOff(set.tc, function (v) { set.tc = v; if (!v) say("Traction control off: the tyres can slip", 3); }) },
           // Lane departure is greyed out while lane centring is steering, because centring already keeps the lane.
           { label: "Lane departure", greyed: g.centring, choices: DEPART.map(function (d) { return { text: d.label, on: set.depart === d.key, pick: function () { set.depart = d.key; } }; }) }
         ];
@@ -2201,6 +2231,19 @@
           ctx.fillStyle = toMajor > 400 ? col.muted : (rightLane ? col.go : col.signal);
           ctx.font = "700 11.5px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "center";
           ctx.fillText(routeText, DW / 2, 45.5, 300); ctx.textAlign = "left"; ctx.fillStyle = col.ink;
+          // Traction, bottom left of the view: how much grip is left right now. With traction control
+          // off, a warning stays on the whole time.
+          var tr = Math.round(g.traction * 100), trY = VIEW_H - 24;
+          ctx.globalAlpha = 0.88; ctx.fillStyle = col.card; ctx.fillRect(6, trY, 112, 18); ctx.globalAlpha = 1;
+          ctx.fillStyle = night() ? "#3a4148" : "#cfd6d2"; ctx.fillRect(66, trY + 6, 46, 6);
+          ctx.fillStyle = g.slipping ? "#e2352b" : (tr < 35 ? col.signal : col.go); ctx.fillRect(66, trY + 6, 46 * g.traction, 6);
+          ctx.fillStyle = col.ink; ctx.font = "700 10px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "left";
+          ctx.fillText("Grip " + tr + "%", 11, trY + 13);
+          if (!set.tc || g.tcActive) {
+            ctx.fillStyle = set.tc ? col.go : "#e2352b"; ctx.fillRect(122, trY, set.tc ? 62 : 150, 18);
+            ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
+            ctx.fillText(set.tc ? "TC working" : "\u26a0 TRACTION CONTROL OFF", set.tc ? 153 : 197, trY + 13, 144); ctx.textAlign = "left";
+          }
           // Lane departure lamp, top right: lit when it is watching, dim when it is not.
           if (set.depart !== "off") {
             var watching = !g.centring && g.v > 50 / KMH;

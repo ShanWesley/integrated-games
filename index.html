@@ -284,7 +284,7 @@ h2 {
 // create(api) returns an object with draw(ctx) and status(), and optionally
 // step(dt), down(pos, e), move(pos, e), up(pos, e), cancel() and key(key, isDown, e).
 (function () {
-  var GAMES = window.WALL_GAMES || [];
+  var GAMES = (window.WALL_GAMES || []).slice().sort(function (a, b) { return a.name.localeCompare(b.name); });   // shown from A to Z
   var PROGRESS_KEY = "relaxing-progress-v1";   // per game: the level you are on, the highest you have reached, best times
   var SETTINGS_KEY = "relaxing-settings-v1";   // which background you chose
   var DEFAULT_BG = "green-hills";

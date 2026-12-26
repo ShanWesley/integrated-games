@@ -29,7 +29,7 @@
       var sc0 = sun.shadow.camera; sc0.left = -70; sc0.right = 70; sc0.top = 85; sc0.bottom = -75; sc0.near = 10; sc0.far = 260;
       scene.add(ambient); scene.add(sun); scene.add(sun.target);
       // An invisible sheet just above the road that only shows the shadows falling on it.
-      var shade = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false }));
+      var shade = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.ShadowMaterial({ opacity: 0.38, depthWrite: false }));
       shade.rotation.x = -Math.PI / 2; shade.position.set(0, 0.02, -60); shade.receiveShadow = true; shade.renderOrder = 3; scene.add(shade);
       function casts(obj) { obj.traverse(function (o) { if (o.isMesh && o.material.type !== "MeshBasicMaterial") o.castShadow = true; }); return obj; }
 
@@ -44,6 +44,20 @@
       geo.setAttribute("color", new THREE.BufferAttribute(rgb, 3).setUsage(THREE.DynamicDrawUsage));
       var ground = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
       ground.frustumCulled = false; ground.renderOrder = 1; scene.add(ground);
+      // A fine grain laid over the grass and tarmac, so the ground is not flat colour. It slides
+      // with the road as you drive.
+      var grainTex = (function () {
+        var cv = document.createElement("canvas"); cv.width = cv.height = 256; var x = cv.getContext("2d"), img = x.createImageData(256, 256), seed = 7;
+        for (var i = 0; i < 256 * 256; i++) {
+          seed = (seed * 16807) % 2147483647; var r = seed / 2147483647, v = 222 + r * 33;
+          if (r < 0.035) v = 176 + r * 900; else if (r > 0.985) v = 255;
+          img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255;
+        }
+        x.putImageData(img, 0, 0);
+        var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(70, 70); t.anisotropy = 4; return t;
+      })();
+      var grain = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshBasicMaterial({ map: grainTex, blending: THREE.MultiplyBlending, depthTest: false, depthWrite: false, fog: false }));
+      grain.rotation.x = -Math.PI / 2; grain.position.set(0, 0.01, -200); grain.renderOrder = 2; scene.add(grain);
       var colours = {};
       function colourOf(css) {
         if (!colours[css]) { var c = new THREE.Color(css); colours[css] = [c.r, c.g, c.b]; }
@@ -76,37 +90,63 @@
         var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
         m.position.set(x || 0, y || 0, z || 0); return m;
       }
-      var glass = new THREE.MeshPhongMaterial({ color: 0x16212e, shininess: 140, specular: 0x9fb4c8 }), tyre = new THREE.MeshLambertMaterial({ color: 0x14171c });
-      var rim = new THREE.MeshPhongMaterial({ color: 0xc9ced6, shininess: 90, specular: 0xffffff });
+      // What shiny things reflect: a simple picture of the sky above, a bright horizon and the dark road below.
+      var skyCube = (function () {
+        function face(kind) {
+          var cv = document.createElement("canvas"); cv.width = cv.height = 64; var x = cv.getContext("2d"), gr;
+          if (kind === "top") { gr = x.createRadialGradient(40, 24, 2, 32, 32, 46); gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.25, "#cfe6f7"); gr.addColorStop(1, "#7fb4e0"); }
+          else if (kind === "bottom") { gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, "#3a3d44"); gr.addColorStop(1, "#3a3d44"); }
+          else { gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, "#86b9e3"); gr.addColorStop(0.42, "#e9f2f6"); gr.addColorStop(0.5, "#f7f3e6"); gr.addColorStop(0.56, "#7d8088"); gr.addColorStop(1, "#3a3d44"); }
+          x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return cv;
+        }
+        var t = new THREE.CubeTexture([face("side"), face("side"), face("top"), face("bottom"), face("side"), face("side")]); t.needsUpdate = true; return t;
+      })();
+      var glass = new THREE.MeshPhongMaterial({ color: 0x0f1822, shininess: 200, specular: 0xdfe9f2, envMap: skyCube, reflectivity: 0.55 }), tyre = new THREE.MeshLambertMaterial({ color: 0x14171c });
+      var rim = new THREE.MeshPhongMaterial({ color: 0xd4d9e0, shininess: 120, specular: 0xffffff, envMap: skyCube, reflectivity: 0.4 });
+      var trim = new THREE.MeshPhongMaterial({ color: 0x1b1e24, shininess: 40, specular: 0x555555 }), chrome = new THREE.MeshPhongMaterial({ color: 0xe6eaee, shininess: 200, specular: 0xffffff, envMap: skyCube, reflectivity: 0.7 });
       // The car's shape: a side view drawn as an outline, then pushed out sideways with rounded edges.
       function sideView(points, width, round) {
         var s = new THREE.Shape(); points.forEach(function (p, i) { if (i) s.lineTo(p[0], p[1]); else s.moveTo(p[0], p[1]); }); s.closePath();
-        var gm = new THREE.ExtrudeGeometry(s, { depth: width - round * 2, bevelEnabled: true, bevelSize: round, bevelThickness: round, bevelSegments: 4, curveSegments: 8 });
+        var gm = new THREE.ExtrudeGeometry(s, { depth: width - round * 2, bevelEnabled: true, bevelSize: round, bevelThickness: round, bevelSegments: 5, curveSegments: 8 });
         gm.translate(0, 0, -(width - round * 2) / 2); gm.rotateY(Math.PI / 2);      // nose towards minus z
         return gm;
       }
-      var shellShape = sideView([[-2.08, 0.38], [2.08, 0.38], [2.1, 0.72], [1.85, 0.9], [0.95, 0.98], [-1.55, 1.0], [-2.08, 0.9]], 1.9, 0.13);
-      var cabinShape = sideView([[0.9, 0.98], [0.3, 1.44], [-0.95, 1.46], [-1.55, 1.0]], 1.62, 0.1);
-      var roofShape = sideView([[0.22, 1.5], [0.26, 1.55], [-0.9, 1.56], [-0.92, 1.51]], 1.36, 0.04);
-      var wheelShape = new THREE.CylinderGeometry(0.35, 0.35, 0.26, 22); wheelShape.rotateZ(Math.PI / 2);
-      var rimShape = new THREE.CylinderGeometry(0.2, 0.2, 0.28, 14); rimShape.rotateZ(Math.PI / 2);
+      // A saloon car: long bonnet, a glass cabin that slopes down to a short boot, and a deep rear bumper.
+      var shellShape = sideView([[-2.22, 0.42], [-1.72, 0.3], [1.75, 0.3], [2.2, 0.4], [2.28, 0.62], [2.2, 0.8], [1.7, 0.93], [0.95, 1.0], [-1.3, 1.04], [-2.05, 1.03], [-2.26, 0.94], [-2.3, 0.7]], 1.92, 0.17);
+      var cabinShape = sideView([[0.98, 0.99], [0.3, 1.43], [-0.62, 1.47], [-1.5, 1.04]], 1.6, 0.1);
+      var roofShape = sideView([[0.24, 1.46], [0.3, 1.52], [-0.6, 1.545], [-0.66, 1.49]], 1.4, 0.05);
+      var pillarShape = sideView([[-0.56, 1.5], [-0.66, 1.5], [-1.52, 1.06], [-1.38, 1.06]], 1.64, 0.03);       // the rear pillars, in the body colour
+      var wheelShape = new THREE.CylinderGeometry(0.36, 0.36, 0.27, 26); wheelShape.rotateZ(Math.PI / 2);
+      var rimShape = new THREE.CylinderGeometry(0.23, 0.23, 0.29, 18); rimShape.rotateZ(Math.PI / 2);
+      var hubShape = new THREE.CylinderGeometry(0.07, 0.07, 0.31, 10); hubShape.rotateZ(Math.PI / 2);
+      var pipeShape = new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12); pipeShape.rotateX(Math.PI / 2);
       var steel = new THREE.MeshLambertMaterial({ color: 0x2a2f38 });
       function buildCar() {                                 // nose towards minus z, so its tail lamps face a camera behind it
         var car = new THREE.Group(), u = car.userData;
-        u.body = new THREE.MeshPhongMaterial({ color: 0xc9483b, shininess: 110, specular: 0x8a8a8a });   // glossy paint
+        u.body = new THREE.MeshPhongMaterial({ color: 0xc9483b, shininess: 170, specular: 0xbfbfbf, envMap: skyCube, reflectivity: 0.2, combine: THREE.AddOperation });   // deep, glossy paint that mirrors the sky
         u.tail = new THREE.MeshBasicMaterial({ color: 0x8f2019, fog: false });
         u.head = new THREE.MeshBasicMaterial({ color: 0xf4f1dc, fog: false });
-        car.add(new THREE.Mesh(shellShape, u.body)); car.add(new THREE.Mesh(cabinShape, glass)); car.add(new THREE.Mesh(roofShape, u.body));
-        [[-0.84, 1.36], [0.84, 1.36], [-0.84, -1.36], [0.84, -1.36]].forEach(function (w) {
-          var wheel = new THREE.Mesh(wheelShape, tyre); wheel.position.set(w[0], 0.35, w[1]); car.add(wheel);
-          var hub = new THREE.Mesh(rimShape, rim); hub.position.set(w[0], 0.35, w[1]); car.add(hub);
+        car.add(new THREE.Mesh(shellShape, u.body)); car.add(new THREE.Mesh(cabinShape, glass)); car.add(new THREE.Mesh(roofShape, u.body)); car.add(new THREE.Mesh(pillarShape, u.body));
+        [[-0.85, 1.4], [0.85, 1.4], [-0.85, -1.42], [0.85, -1.42]].forEach(function (w) {
+          var wheel = new THREE.Mesh(wheelShape, tyre); wheel.position.set(w[0], 0.36, w[1]); car.add(wheel);
+          var disc = new THREE.Mesh(rimShape, rim); disc.position.set(w[0], 0.36, w[1]); car.add(disc);
+          var hub = new THREE.Mesh(hubShape, trim); hub.position.set(w[0], 0.36, w[1]); car.add(hub);
         });
-        car.add(box(0.5, 0.16, 0.08, u.tail, -0.62, 0.8, 2.19)); car.add(box(0.5, 0.16, 0.08, u.tail, 0.62, 0.8, 2.19));
-        car.add(box(0.46, 0.15, 0.08, u.head, -0.62, 0.74, -2.2)); car.add(box(0.46, 0.15, 0.08, u.head, 0.62, 0.74, -2.2));
-        car.add(box(0.5, 0.13, 0.05, new THREE.MeshBasicMaterial({ color: 0xf1f1ec }), 0, 0.58, 2.2));       // number plate
-        car.add(box(1.5, 0.14, 0.06, tyre, 0, 0.5, -2.19));                                                   // grille
-        u.blinkL = box(0.22, 0.16, 0.1, new THREE.MeshBasicMaterial({ color: 0xffb52e, fog: false }), -0.84, 0.8, 2.2);
-        u.blinkR = box(0.22, 0.16, 0.1, u.blinkL.material, 0.84, 0.8, 2.2);
+        // Rear: wide lamps joined by a slim strip, a dark lower bumper, twin tailpipes and a number plate.
+        car.add(box(0.62, 0.15, 0.08, u.tail, -0.6, 0.9, 2.46)); car.add(box(0.62, 0.15, 0.08, u.tail, 0.6, 0.9, 2.46));
+        car.add(box(0.6, 0.05, 0.06, u.tail, 0, 0.93, 2.47));
+        car.add(box(1.72, 0.2, 0.1, trim, 0, 0.41, 2.41));
+        [-0.58, 0.58].forEach(function (px) { var pipe = new THREE.Mesh(pipeShape, chrome); pipe.position.set(px, 0.37, 2.5); car.add(pipe); });
+        car.add(box(0.52, 0.14, 0.04, new THREE.MeshBasicMaterial({ color: 0xf1f1ec }), 0, 0.66, 2.49));       // number plate
+        car.add(box(0.3, 0.035, 0.03, chrome, 0, 1.0, 2.46));                                                   // badge strip
+        // Front: lamps, a grille and a dark lower lip.
+        car.add(box(0.5, 0.14, 0.08, u.head, -0.64, 0.76, -2.42)); car.add(box(0.5, 0.14, 0.08, u.head, 0.64, 0.76, -2.42));
+        car.add(box(0.7, 0.16, 0.06, trim, 0, 0.72, -2.44)); car.add(box(1.6, 0.14, 0.08, trim, 0, 0.42, -2.38));
+        // Door mirrors, and a dark sill along each side.
+        car.add(box(0.2, 0.12, 0.14, u.body, -1.03, 1.06, -0.62)); car.add(box(0.2, 0.12, 0.14, u.body, 1.03, 1.06, -0.62));
+        car.add(box(0.04, 0.12, 2.5, trim, -0.95, 0.36, 0)); car.add(box(0.04, 0.12, 2.5, trim, 0.95, 0.36, 0));
+        u.blinkL = box(0.2, 0.15, 0.1, new THREE.MeshBasicMaterial({ color: 0xffb52e, fog: false }), -0.88, 0.9, 2.47);
+        u.blinkR = box(0.2, 0.15, 0.1, u.blinkL.material, 0.88, 0.9, 2.47);
         u.blinkL.visible = false; u.blinkR.visible = false; car.add(u.blinkL); car.add(u.blinkR);
         // A green frame, shown round the car that cruise is following.
         u.frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.5, 1.9, 5)), new THREE.LineBasicMaterial({ color: 0x3ddc84, fog: false }));
@@ -116,6 +156,7 @@
       function dressCar(car, colour, brake, dark, dim) {
         var u = car.userData;
         u.body.color.set(colour); if (dim) u.body.color.multiplyScalar(1 - dim * 0.8);
+        u.body.reflectivity = dark ? 0.03 : 0.2;
         u.tail.color.set(brake ? 0xff3b2f : (dark ? 0xc92d24 : 0x8f2019));
         u.head.color.set(dark ? 0xfff6c9 : 0xe9e6d2);
       }
@@ -162,6 +203,74 @@
           var clump = new THREE.Mesh(new THREE.SphereGeometry(c[3], 18, 14), i % 2 ? leaf2 : leaf); clump.position.set(c[0], c[1], c[2]); tree.add(clump);
         });
         return tree;
+      }
+      // A palm for the city's boulevards: a tall, slightly leaning trunk and a crown of drooping fronds.
+      var palmBark = new THREE.MeshLambertMaterial({ color: 0x8a7458 }), frondSkin = new THREE.MeshLambertMaterial({ color: 0x4c9a4f, side: THREE.DoubleSide });
+      var frondShape = (function () {
+        var pts = [], idx = [], N = 6;
+        for (var i = 0; i <= N; i++) {
+          var t = i / N, len = t * 3.4, drop = Math.sin(t * 1.5) * 0.7 - t * t * 2.1, w = 0.5 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.12));
+          pts.push(-w, drop, len, 0, drop + 0.12 * (1 - t), len, w, drop, len);
+        }
+        for (i = 0; i < N; i++) { var o = i * 3; idx.push(o, o + 3, o + 1, o + 1, o + 3, o + 4, o + 1, o + 4, o + 2, o + 2, o + 4, o + 5); }
+        var gm = new THREE.BufferGeometry(); gm.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)); gm.setIndex(idx); gm.computeVertexNormals(); return gm;
+      })();
+      function buildPalm() {
+        var palm = new THREE.Group(), y = 0, lean = 0;
+        for (var i = 0; i < 5; i++) {                       // the trunk, in five short pieces that lean a little more each time
+          var seg = new THREE.Mesh(new THREE.CylinderGeometry(0.17 - i * 0.012, 0.2 - i * 0.012, 1.75, 9), palmBark);
+          seg.position.set(lean + 0.035 * (i + 0.5), y + 0.86, 0); seg.rotation.z = -0.04; palm.add(seg); y += 1.7; lean += 0.07;
+        }
+        for (var f = 0; f < 11; f++) {
+          var frond = new THREE.Mesh(frondShape, frondSkin); frond.position.set(lean, y, 0);
+          frond.rotation.y = f / 11 * Math.PI * 2; frond.scale.setScalar(0.85 + (f % 3) * 0.12); frond.rotation.x = -0.25 + (f % 2) * 0.3; palm.add(frond);
+        }
+        var heart = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), palmBark); heart.position.set(lean, y - 0.1, 0); palm.add(heart);
+        return palm;
+      }
+      // A street building for the city: a few storeys of pale stone with rows of windows over a
+      // shop front and its awning. The picture is made once for day and once for night.
+      var shopSkins = {};
+      function shopSkin(kind, night) {
+        var key = kind + (night ? "n" : "d");
+        if (shopSkins[key]) return shopSkins[key];
+        var cv = document.createElement("canvas"); cv.width = 256; cv.height = 256;
+        var x = cv.getContext("2d"), look = [["#efe6d2", "#c9b99a", "#b5533f"], ["#f4f1ea", "#bdbab2", "#2f6f7d"], ["#e7d2bd", "#b89b80", "#3f6b45"], ["#dfe3e6", "#a6adb3", "#8a5a2c"], ["#f1dcc8", "#c7a78c", "#3d4f86"]][kind % 5];
+        var wall = night ? "#1a1d24" : look[0], edge = night ? "#12141a" : look[1];
+        x.fillStyle = wall; x.fillRect(0, 0, 256, 256);
+        x.fillStyle = edge; x.fillRect(0, 0, 256, 9); x.fillRect(0, 12, 256, 3);                       // the cornice along the top
+        for (var r = 0; r < 3; r++) for (var q = 0; q < 5; q++) {                                      // three rows of tall windows, each with a sill
+          var wx = 18 + q * 47, wy = 30 + r * 50, lit = Math.abs(Math.sin((r * 5 + q * 11 + kind * 7) * 12.9898) * 43758.5453) % 1 < 0.45;
+          x.fillStyle = edge; x.fillRect(wx - 3, wy - 3, 32, 40);
+          x.fillStyle = night ? (lit ? "#ffdf96" : "#0d1118") : "#5f7d93"; x.fillRect(wx, wy, 26, 33);
+          if (!night) { x.fillStyle = "#9fc3d6"; x.fillRect(wx, wy, 26, 12); }
+          x.fillStyle = edge; x.fillRect(wx + 12, wy, 2, 33); x.fillRect(wx - 5, wy + 35, 36, 3);
+        }
+        x.fillStyle = edge; x.fillRect(0, 182, 256, 5);                                                // the band above the shop
+        x.fillStyle = night ? "#ffe9b0" : "#22303a"; x.fillRect(10, 200, 236, 50);                     // the shop window
+        x.fillStyle = night ? "#c9a45e" : "#3c5361"; x.fillRect(10, 200, 236, 14);
+        x.fillStyle = edge; for (var d = 0; d < 4; d++) x.fillRect(8 + d * 79, 198, 4, 54);
+        x.fillStyle = night ? "#3a2420" : look[2]; x.fillRect(4, 187, 248, 14);                        // the awning, with pale stripes
+        x.fillStyle = night ? "#4a3430" : "#f3efe6"; for (var a2 = 0; a2 < 8; a2++) x.fillRect(12 + a2 * 31, 187, 12, 14);
+        x.fillStyle = edge; x.fillRect(0, 250, 256, 6);
+        var t = new THREE.CanvasTexture(cv); if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+        return (shopSkins[key] = t);
+      }
+      var roofSkin = new THREE.MeshLambertMaterial({ color: 0x9a968c });
+      function buildShop() {
+        var g = new THREE.Group(), u = g.userData;
+        u.wall = new THREE.MeshLambertMaterial({ color: 0xffffff, map: shopSkin(0, false), emissive: 0x000000, emissiveMap: shopSkin(0, false) });
+        u.body = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), [u.wall, u.wall, roofSkin, roofSkin, u.wall, u.wall]); u.body.position.y = 0.5; g.add(u.body);
+        return g;
+      }
+      // A street lamp: a slim post with an arm over the road. Its lamp glows after dark.
+      function buildLamp() {
+        var g = new THREE.Group(), u = g.userData;
+        var post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 7, 8), steel); post.position.y = 3.5; g.add(post);
+        g.add(box(1.7, 0.08, 0.08, steel, 0.8, 6.95, 0));
+        u.bulb = new THREE.MeshBasicMaterial({ color: 0xdfe3e6, fog: false });
+        g.add(box(0.6, 0.1, 0.24, steel, 1.55, 6.9, 0)); g.add(box(0.5, 0.05, 0.2, u.bulb, 1.55, 6.83, 0));
+        return g;
       }
       // A traffic light head: three separate lamps, red on top, amber, green. "dir" makes arrow lamps.
       var LAMP = { red: 0xff3b2f, amber: 0xffb52e, green: 0x3ddc84 };
@@ -279,7 +388,7 @@
         g.userData.board.position.set(0, 3.9, 0.05); g.add(g.userData.board);
         return g;
       }
-      var people = pool(buildPerson), oneWays = pool(buildOneWay), cacti = pool(buildCactus), towers = pool(buildTower);
+      var people = pool(buildPerson), oneWays = pool(buildOneWay), cacti = pool(buildCactus), towers = pool(buildTower), palms = pool(buildPalm), shops = pool(buildShop), lamps = pool(buildLamp);
       var cars = pool(buildCar), trees = pool(buildTree), poleLights = pool(buildPoleLight), gantries = pool(buildGantry), signs = pool(buildSign), arrows = pool(buildArrows);
       var me = casts(buildCar()); me.renderOrder = 6; scene.add(me);
 
@@ -323,10 +432,20 @@
           leaf2.color.set(dark ? 0x10301c : 0x4fa463);
           leaf.color.set(dark ? 0x0d2616 : 0x3f8f55); bark.color.set(dark ? 0x1a140e : 0x70543a);
           glow.visible = dark;
-          [cars, trees, poleLights, gantries, signs, arrows, people, oneWays, cacti, towers].forEach(function (p) { p.start(); });
+          if (L.scroll) grainTex.offset.set((L.scroll[0] / 10) % 1, (L.scroll[1] / 10) % 1);   // 10 m of ground for each copy of the grain
+          palmBark.color.set(dark ? 0x241d16 : 0x8a7458); frondSkin.color.set(dark ? 0x10301c : 0x4c9a4f); roofSkin.color.set(dark ? 0x15171b : 0x9a968c);
+          [cars, trees, poleLights, gantries, signs, arrows, people, oneWays, cacti, towers, palms, shops, lamps].forEach(function (p) { p.start(); });
           things.forEach(function (th) {
             if (th.tree) { var t = trees.take(); place(t, th.at, 0); t.scale.setScalar(th.tree); }
             else if (th.cactus) { var ca = cacti.take(); place(ca, th.at, th.spin); ca.scale.setScalar(th.cactus); }
+            else if (th.palm) { var pm = palms.take(); place(pm, th.at, th.spin); pm.scale.setScalar(th.palm); }
+            else if (th.lamp) { var lp = lamps.take(); place(lp, th.at, th.th + (th.lamp > 0 ? Math.PI : 0)); lp.userData.bulb.color.set(dark ? 0xfff1c4 : 0xdfe3e6); }
+            else if (th.shop) {
+              var sh = shops.take(), su = sh.userData; place(sh, th.at, th.th);
+              su.body.scale.set(th.w, th.shop, th.d); su.body.position.y = th.shop / 2;
+              var face = shopSkin(th.kind, dark); if (su.wall.map !== face) { su.wall.map = face; su.wall.emissiveMap = face; }
+              su.wall.emissive.set(dark ? 0x6f6450 : 0x000000);
+            }
             else if (th.tower) {
               var tw = towers.take(), tu = tw.userData; place(tw, th.at, th.th);
               tu.body.scale.set(th.w, th.tower, th.d); tu.body.position.y = th.tower / 2; tu.base.scale.set(th.w, 1, th.d);
