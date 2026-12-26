@@ -83,6 +83,7 @@
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
     how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 10%, ACC with lane centring by 20% and Self-driving by 50%, and each minor costs 10 coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor. The fifth minor ends the drive too, and so does the third minor for the same mistake. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Some narrow two-way roads are residential streets, with houses and parks, no centre line and the lowest speed limit. Lane centring cannot work there: in Driving assistance it switches off with a take-over alarm and you steer yourself (ACC keeps the speed), and it comes back when the lines do. Self-driving keeps driving. Settings also has traffic, sound, a guide to the lights, and whether ACC starts at the speed limit or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
+    playAfterWin: true,                                  // the home, again and next buttons still work after a win
     height: 470,
     ownScene: true,                                       // it draws a whole world itself, so the page's moving backdrop rests while you drive
     maxDpr: 3,
@@ -485,9 +486,9 @@
         return ask && permits(c, ask) ? ask : 0;
       }
       // Is it safe to turn left across the oncoming lanes at junction k? Not while a car is coming.
-      function leftClear(k) {
+      function leftClear(k, secs) {                         // other drivers ask for a longer gap than you need
         var J = junctionAt(k);
-        for (var i = 0; i < g.onc.length; i++) { var c = g.onc[i]; if (!c.gone && c.v > 0.8 && c.s > J - 8 && c.s < J + 16 + c.v * 4) return false; }
+        for (var i = 0; i < g.onc.length; i++) { var c = g.onc[i]; if (!c.gone && c.v > 0.8 && c.s > J - 8 && c.s < J + 16 + c.v * (secs || 4)) return false; }
         return true;
       }
       // A major junction's cycle, in seconds: straight and right go (8), amber (2.5),
@@ -644,6 +645,10 @@
             if (o === c || o.lane !== c.lane || o.s >= c.s) return;
             if (c.s - o.s - 4.6 < room) { room = c.s - o.s - 4.6; frontV = o.v; }
           });
+          g.cars.forEach(function (t) {                         // a car already turning left across this lane: brake for it
+            if (t.turning !== -1 || t.s >= c.s || t.x < OPP_LANES[c.lane] - 3 || t.x > OPP_LANES[c.lane] + 5) return;
+            if (c.s - t.s - 5 < room) { room = Math.max(0, c.s - t.s - 5); frontV = 0; }
+          });
           var light = oncomingLight(c);
           if (light) {
             var toLine = (c.s - 2.3) - light.stop;
@@ -680,6 +685,10 @@
           if (stopFor && toLine < room) { room = toLine; frontV = 0; }
           var folk = crossingAhead(c.s + 2.3, "early", c.x);       // someone on a zebra crossing ahead: stop for them
           if (folk !== null && folk < room) { room = Math.max(0, folk); frontV = 0; }
+          // Turning left across the oncoming lanes: wait in the junction until nothing is coming.
+          if (c.plan && (c.s > c.plan.at + 6 || c.s < c.plan.at - 60)) c.plan = null;   // a plan only holds at its own junction
+          var mustWait = c.plan && c.plan.dir === -1 && !c.turning && !leftClear(c.plan.k, 5);
+          if (mustWait && c.plan.at - c.s + 3 < room) { room = Math.max(0, c.plan.at - c.s + 3); frontV = 0; }
           var closing = Math.max(0, c.v * c.v - frontV * frontV);
           if (room < 5 + c.v * 0.9 + closing / 8) {
             c.v -= clamp(closing / (2 * Math.max(1, room - 3)) + (c.v > frontV ? 1 : 0), 0.5, 9) * dt;   // brake just hard enough
@@ -691,10 +700,11 @@
             var code = laneCode(light.k, c.lane);
             if (code === -1 && c.goLane === c.lane && toLine > 95 && toLine < 260 && c.lane + 1 < lanesAt(c.s) && permits(laneCode(light.k, c.lane + 1), 0) && laneFree(c.lane + 1, c.s, 16, c) && (Math.abs(g.s - c.s) > 16 || Math.abs(g.x - LANES[c.lane + 1]) > 2.6)) c.goLane = c.lane + 1;
             var endCode = laneCode(light.k, c.goLane);          // the lane it will be in at the line
-            if (Math.abs(endCode) === 1 && toLine < 6) c.plan = { at: junctionAt(light.k) - (endCode > 0 ? 9 : 4), dir: endCode };
+            if (Math.abs(endCode) === 1 && toLine < 6) c.plan = { at: junctionAt(light.k) - (endCode > 0 ? 9 : 4), dir: endCode, k: light.k };
             else if (toLine < 6) c.plan = null;
           }
-          if (c.plan && !c.turning && c.s >= c.plan.at) { c.turning = c.plan.dir; c.plan = null; }
+          if (c.plan && !c.turning && c.s >= c.plan.at - 0.6 && !mustWait) { c.turning = c.plan.dir; c.plan = null; }
+          else if (mustWait && c.s >= c.plan.at - 0.6) c.v = 0;
           if (c.turning) {                                     // swinging round into the side road, then gone
             c.v = clamp(c.v, 3.5, 6);
             c.yaw = Math.min(Math.PI / 2, (c.yaw || 0) + c.v / 7 * dt);
@@ -2284,7 +2294,7 @@
         bank: bank, menus: { M: M, lvCell: lvCell, condBox: condBox, at: { x: MX, y: MY } }, oneWayAt: oneWayAt,
         layout: B,
         lanesAt: lanesAt, oppAt: oppAt, residentialAt: residentialAt, addMinor: addMinor, minorList: minorList, laneCode: laneCode, crossGeo: crossGeo, forceWant: function (k, d) { wantForce[k] = d; },
-        junction: jn, junctionAt: junctionAt, lightState: lightState, zebras: zebraList, dashAt: DASH, panelAt: { x: PANEL_X, k: PANEL_K },   // for looking inside while testing
+        junction: jn, junctionAt: junctionAt, lightState: lightState, zebras: zebraList, dashAt: DASH, midAt: MID, panelAt: { x: PANEL_X, k: PANEL_K },   // for looking inside while testing
         panel: layoutPanel,
         goal: GOAL,
         lights: { next: nextLight, state: lightState, at: junctionAt, major: isMajor, stopBack: stopBack },
