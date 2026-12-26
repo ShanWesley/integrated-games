@@ -69,7 +69,8 @@ var WALL_NEXT = null;                                    // set by the level pag
     function redoWait() { return Math.max(0, shop.redoAt + REDO_WAIT - Date.now()); }
     function redoUsed() { return redoWait() > 0; }
     function waitWords() { var h = Math.ceil(redoWait() / 3600000); return h > 1 ? h + " hours" : "1 hour"; }
-    function limitOf(l) { return Math.round(Math.min(8, 4 + l) * Math.min(7, 3 + l) / 3.4 * Math.max(2.6, 5 - 0.3 * l) + 12); }
+    // The clock: 30% less than the original allowance on every level.
+    function limitOf(l) { return Math.round((Math.min(8, 4 + l) * Math.min(7, 3 + l) / 3.4 * Math.max(2.6, 5 - 0.3 * l) + 12) * 0.7); }
     // A level passed before scores were kept: if its best time beat the clock, the whole wall
     // must have been broken, so it is 100%; otherwise all that is known is the pass mark.
     function accOf(l) {
@@ -217,7 +218,8 @@ var WALL_NEXT = null;                                    // set by the level pag
     }
 
     // The zone gets narrower as the wall weakens, so the last stretch is the hardest.
-    function zoneHalf() { return (0.07 + 0.06 * g.strength / 100) / (1 + 0.012 * EXTRA); }
+    // It is also 2% shorter with each level (never less than 40% of its first size, so it stays hittable).
+    function zoneHalf() { return (0.07 + 0.06 * g.strength / 100) * Math.max(0.4, Math.pow(0.98, api.level)); }
     function zoneCentre() {
       var w = zoneHalf();
       var c = 0.5 + 0.28 * Math.sin(g.ph1) + 0.05 * Math.sin(g.ph2 + 1.7);

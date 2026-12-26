@@ -61,6 +61,8 @@ body {
   font-size: 17px;
   line-height: 1.45;
 }
+/* No long-press menus anywhere: holding a button must not offer to copy, look up or save. */
+html, body, body * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 main {
   position: relative;
   z-index: 1;
@@ -614,7 +616,8 @@ h2 {
   function cancelInput() { if (cur && cur.inst.cancel) cur.inst.cancel(); }
   canvas.addEventListener("pointercancel", cancelInput);
   canvas.addEventListener("blur", cancelInput);
-  canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  ["contextmenu", "selectstart", "dragstart"].forEach(function (name) { document.addEventListener(name, function (e) { e.preventDefault(); }); });   // nothing on the page answers a long press
+  canvas.addEventListener("touchstart", function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });   // and holding a game button never starts a text selection
   document.addEventListener("visibilitychange", function () { if (document.hidden) cancelInput(); });
   function sendKey(e, isDown) {
     if (!cur || (cur.won && !cur.game.playAfterWin) || !cur.inst.key) return;

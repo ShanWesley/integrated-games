@@ -263,6 +263,22 @@
         u.body = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), [u.wall, u.wall, roofSkin, roofSkin, u.wall, u.wall]); u.body.position.y = 0.5; g.add(u.body);
         return g;
       }
+      // A house: painted walls, a pitched tiled roof, a door and windows on the street side. Windows glow after dark.
+      var HOUSE_WALLS = [0xe8dcc4, 0xd9c1a5, 0xc9d6d2, 0xe3cfc9, 0xd6d2b8], HOUSE_ROOFS = [0x8a4b3a, 0x5d6670, 0x7a5a48, 0x6b4a44, 0x4f5c58];
+      function buildHouse() {
+        var g = new THREE.Group(), u = g.userData;
+        u.wall = new THREE.MeshLambertMaterial({ color: 0xe8dcc4 }); u.roof = new THREE.MeshLambertMaterial({ color: 0x8a4b3a });
+        u.win = new THREE.MeshBasicMaterial({ color: 0x33434f }); var door = new THREE.MeshLambertMaterial({ color: 0x5a3b2a }), trim = new THREE.MeshLambertMaterial({ color: 0xf4f1ea });
+        var body = box(8, 3.2, 10, u.wall, 0, 1.6, 0); body.castShadow = true; g.add(body);
+        var roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 7.4, 2.4, 4, 1), u.roof); roof.rotation.y = Math.PI / 4; roof.scale.set(0.82, 1, 1.0); roof.position.y = 4.4; roof.castShadow = true; g.add(roof);
+        [-1, 1].forEach(function (sx) {                       // both long sides, so it suits either side of the street
+          g.add(box(0.08, 2.0, 1.0, door, sx * 4.02, 1.0, 0));
+          g.add(box(0.06, 1.2, 1.7, trim, sx * 4.02, 1.9, -2.9)); g.add(box(0.08, 1.0, 1.5, u.win, sx * 4.04, 1.9, -2.9));
+          g.add(box(0.06, 1.2, 1.7, trim, sx * 4.02, 1.9, 2.9)); g.add(box(0.08, 1.0, 1.5, u.win, sx * 4.04, 1.9, 2.9));
+        });
+        g.add(box(11, 0.5, 0.12, trim, 0, 0.25, 6.6)); g.add(box(11, 0.5, 0.12, trim, 0, 0.25, -6.6));      // low garden fences
+        return g;
+      }
       // A street lamp: a slim post with an arm over the road. Its lamp glows after dark.
       function buildLamp() {
         var g = new THREE.Group(), u = g.userData;
@@ -388,7 +404,7 @@
         g.userData.board.position.set(0, 3.9, 0.05); g.add(g.userData.board);
         return g;
       }
-      var people = pool(buildPerson), oneWays = pool(buildOneWay), cacti = pool(buildCactus), towers = pool(buildTower), palms = pool(buildPalm), shops = pool(buildShop), lamps = pool(buildLamp);
+      var people = pool(buildPerson), oneWays = pool(buildOneWay), cacti = pool(buildCactus), towers = pool(buildTower), palms = pool(buildPalm), shops = pool(buildShop), lamps = pool(buildLamp), houses = pool(buildHouse);
       var cars = pool(buildCar), trees = pool(buildTree), poleLights = pool(buildPoleLight), gantries = pool(buildGantry), signs = pool(buildSign), arrows = pool(buildArrows);
       var me = casts(buildCar()); me.renderOrder = 6; scene.add(me);
 
@@ -434,12 +450,13 @@
           glow.visible = dark;
           if (L.scroll) grainTex.offset.set((L.scroll[0] / 10) % 1, (L.scroll[1] / 10) % 1);   // 10 m of ground for each copy of the grain
           palmBark.color.set(dark ? 0x241d16 : 0x8a7458); frondSkin.color.set(dark ? 0x10301c : 0x4c9a4f); roofSkin.color.set(dark ? 0x15171b : 0x9a968c);
-          [cars, trees, poleLights, gantries, signs, arrows, people, oneWays, cacti, towers, palms, shops, lamps].forEach(function (p) { p.start(); });
+          [cars, trees, poleLights, gantries, signs, arrows, people, oneWays, cacti, towers, palms, shops, lamps, houses].forEach(function (p) { p.start(); });
           things.forEach(function (th) {
             if (th.tree) { var t = trees.take(); place(t, th.at, 0); t.scale.setScalar(th.tree); }
             else if (th.cactus) { var ca = cacti.take(); place(ca, th.at, th.spin); ca.scale.setScalar(th.cactus); }
             else if (th.palm) { var pm = palms.take(); place(pm, th.at, th.spin); pm.scale.setScalar(th.palm); }
             else if (th.lamp) { var lp = lamps.take(); place(lp, th.at, th.th + (th.lamp > 0 ? Math.PI : 0)); lp.userData.bulb.color.set(dark ? 0xfff1c4 : 0xdfe3e6); }
+            else if (th.house) { var ho = houses.take(), hu = ho.userData; place(ho, th.at, th.th); hu.wall.color.set(HOUSE_WALLS[th.kind]); hu.roof.color.set(HOUSE_ROOFS[th.kind]); hu.win.color.set(dark ? 0xffd98a : 0x33434f); }
             else if (th.shop) {
               var sh = shops.take(), su = sh.userData; place(sh, th.at, th.th);
               su.body.scale.set(th.w, th.shop, th.d); su.body.position.y = th.shop / 2;
@@ -471,7 +488,7 @@
               dressCar(c, th.car.colour, th.braking, dark, dark ? 0.45 : 0); c.userData.frame.visible = !!th.locked;
             }
           });
-          [cars, trees, poleLights, gantries, signs, arrows, people, oneWays, cacti, towers].forEach(function (p) { p.finish(); });
+          [cars, trees, poleLights, gantries, signs, arrows, people, oneWays, cacti, towers, palms, shops, lamps, houses].forEach(function (p) { p.finish(); });
           // Your own car, at the middle of everything.
           me.position.set(0, mine.lift, 0); me.rotation.y = -mine.lean;
           dressCar(me, mine.colour, mine.braking, dark, 0);

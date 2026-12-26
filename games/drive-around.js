@@ -81,7 +81,7 @@
     ownLevels: true,                                      // levels are chosen on the game's own Career page
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 10%, ACC with lane centring by 20% and Self-driving by 50%, and each minor costs 10 coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor. The fifth minor ends the drive too, and so does the third minor for the same mistake. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Settings also has traffic, sound, a guide to the lights, and whether ACC starts at the speed limit or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 10%, ACC with lane centring by 20% and Self-driving by 50%, and each minor costs 10 coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor. The fifth minor ends the drive too, and so does the third minor for the same mistake. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Some narrow two-way roads are residential streets, with houses and parks, no centre line and the lowest speed limit. Lane centring cannot work there: in Driving assistance it switches off with a take-over alarm and you steer yourself (ACC keeps the speed), and it comes back when the lines do. Self-driving keeps driving. Settings also has traffic, sound, a guide to the lights, and whether ACC starts at the speed limit or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
     height: 470,
     ownScene: true,                                       // it draws a whole world itself, so the page's moving backdrop rests while you drive
@@ -168,7 +168,7 @@
         note: "", noteT: 0, done: false, started: false, t: 0,
         // The menus before the drive: home, mode (Career or Free ride), levels, cond (conditions), then drive.
         screen: DRIVE_NEXT ? "drive" : "home", free: !!(DRIVE_NEXT && DRIVE_NEXT.free), pick: api.level, lvPage: Math.floor(api.level / 12), buyAsk: "", mNote: "", mNoteT: 0,
-        traction: 1, slipping: false, tcActive: false, minorKinds: {},
+        traction: 1, slipping: false, tcActive: false, minorKinds: {}, resFail: false, resAlarm: 0,
         usedAcc: false, usedCentring: false, usedSelf: false, pay: null,     // which driver aids were used (they cut the coins), and what the level paid
         street: { from: -1e9, one: false, before: false }     // the street you are on: one-way or two-way, and where it began
       };
@@ -412,14 +412,15 @@
         var before = q >= 1 ? lanesCache[q] : lanesAfter(-1);
         while (todo.length) {
           // A road loses at most two lanes at a junction, and only where its right lanes can turn off.
-          var m = todo.pop(), h = hash(m * 4.7 + n * 1.9 + 6), want = Math.max(before - 2, h < 0.24 ? 1 : (h < 0.54 ? 2 : (h < 0.82 ? 3 : 4)));
+          var m = todo.pop(), h = hash(m * 4.7 + n * 1.9 + 6), want = Math.max(before - 2, h < 0.36 ? 1 : (h < 0.6 ? 2 : (h < 0.84 ? 3 : 4)));
           if (want < before && !sidesOf(m).right) want = before;
           before = lanesCache[m] = want;
         }
         return lanesCache[k];
       }
       // The lanes coming the other way: one fewer, the same, or one more than yours. So a road has from 2 to 8 lanes in all.
-      function oppAfter(k) { var h = hash(Math.max(k, -1) * 8.9 + n * 5.3 + 14); return clamp(lanesAfter(k) + (h < 0.3 ? -1 : (h < 0.7 ? 0 : 1)), 1, 4); }
+      function resSeg(k) { return k >= 1 && lanesAfter(k) === 1 && hash(k * 3.31 + n * 1.7) < 0.8; }     // a residential street: one lane each way
+      function oppAfter(k) { if (resSeg(k)) return 1; var h = hash(Math.max(k, -1) * 8.9 + n * 5.3 + 14); return clamp(lanesAfter(k) + (h < 0.3 ? -1 : (h < 0.7 ? 0 : 1)), 1, 4); }
       function segmentAt(s) {                               // the major junction behind this point (below 1: none yet)
         var k = Math.floor((s - J_FIRST) / J_EVERY) + 1;
         while (k >= 1 && (!isMajor(k) || junctionAt(k) + 2.6 > s)) k--;
@@ -527,7 +528,13 @@
         for (var i = 0; i <= k + 2; i++) if (junctionAt(i) <= s) count = i + 1;
         return count;
       }
-      function limitIndex(s) { return Math.floor(hash(roadIndex(s) * 5.7 + n * 1.3) * LIMITS.length) % LIMITS.length; }
+      // Residential streets: some of the narrow two-way roads (one lane each way) run between houses
+      // and parks. They have no centre line, so lane centring cannot work there, and the limit is the lowest.
+      function residentialAt(s) {
+        var k = segmentAt(s);
+        return resSeg(k) && !oneWayAt(s);
+      }
+      function limitIndex(s) { if (residentialAt(s)) return 0; return Math.floor(hash(roadIndex(s) * 5.7 + n * 1.3) * LIMITS.length) % LIMITS.length; }
       function limitAt(s) { return mph() ? LIMITS_MPH[limitIndex(s)] * MILE : LIMITS[limitIndex(s)]; }      // always in km/h
       function limitShown(s) { return mph() ? LIMITS_MPH[limitIndex(s)] : LIMITS[limitIndex(s)]; }           // the number on the sign
       // Solid lane lines: for the last 90 m before every stop line, and on some stretches in
@@ -745,7 +752,7 @@
       function syncCentring() {
         var was = g.centring;
         // Self-driving is its own system: it always uses lane centring, whatever the assistance setting says.
-        g.centring = g.acc && (g.centringWanted || selfDriving()) && !g.overridden;
+        g.centring = g.acc && (g.centringWanted || selfDriving()) && !g.overridden && !g.resFail;
         if (g.centring && !was) g.lane = nearestLane();      // aim for the lane you are in
       }
       function toggleAcc() {
@@ -987,6 +994,16 @@
           g.v = clamp(g.v + a * dt, 0, MAX_V);
           if (creeping) g.v = before < CREEP ? Math.min(g.v, CREEP) : Math.max(g.v, CREEP);
         }
+        // A residential street has no lane lines for lane centring to follow. In Driving assistance it
+        // drops out there with the take-over alarm (ACC keeps the speed). Self-driving carries on.
+        var resNow = residentialAt(g.s) && !selfDriving();
+        if (resNow !== g.resFail) {
+          var hadCentring = g.centring;
+          g.resFail = resNow; syncCentring();
+          if (resNow && hadCentring) { g.resAlarm = 3.5; say("No lane lines here: lane centring is off. Steer yourself", 4); }
+          else if (!resNow && g.centring) say("Lane lines are back: lane centring on", 2.5);
+        }
+        if (g.resAlarm > 0) { g.resAlarm -= dt; if (!g.over && !g.done) g.takeOver = true; }
         // Cruise is driving but traffic light control is off, so nothing will stop the car for this
         // light. If it is red, or amber with no chance of being over the line in time, and you
         // are close enough that you must brake now: sound the alarm and tell the driver to take over.
@@ -1565,9 +1582,11 @@
         });
         // A two-way street has a double centre line and two oncoming lanes. A one-way street has
         // neither: the road is only your own lanes.
+        var resSlice = sliceS.map(function (ss) { return residentialAt(ss + STEP / 2); });
         function twoWay(j) { return open[j] && !oneSlice[j]; }
+        function lined(j) { return twoWay(j) && !resSlice[j]; }      // a residential street has no centre line
         function oneOpen(j) { return open[j] && oneSlice[j]; }
-        along(CENTRE - 0.32, CENTRE - 0.16, paintC, twoWay); along(CENTRE + 0.02, CENTRE + 0.18, paintC, twoWay);    // double solid centre line
+        along(CENTRE - 0.32, CENTRE - 0.16, paintC, lined); along(CENTRE + 0.02, CENTRE + 0.18, paintC, lined);    // double solid centre line
         [1, 2, 3].forEach(function (w) { along(-5.83 - 3.5 * w, -5.67 - 3.5 * w, paint, function (j) { return twoWay(j) && dash[j] && nOpp[j] > w; }); });   // dashes between the oncoming lanes
         along(CENTRE, CENTRE + 0.2, paint, oneOpen);                                                      // the left edge line                                  // dashes between the two oncoming lanes
         // Lane lines are dashes, except where they are solid and you may not change lane.
@@ -1605,7 +1624,17 @@
           if (nearJunction(ts, 8)) continue;
           var idx = ts / 20, wobble = Math.abs(Math.sin(idx * 12.9898) * 43758.5453) % 1;
           var leftSide = idx % 2 === 0, sideX = leftSide ? leftEdgeAt(ts) - 3 - wobble * 5 : roadHalfAt(ts) + 3 + wobble * 5;
-          if (L.side === "cactus") {                           // desert: a cactus here and there, standing well back
+          if (residentialAt(ts)) {                             // a residential street: houses with gardens, and a park now and then
+            var rEdge = leftSide ? leftEdgeAt(ts) : roadHalfAt(ts), rOut = leftSide ? -1 : 1, block = Math.floor(idx / 2) % 6;
+            if (block === 4 || block === 5) {                  // the park: trees in a loose row, and a lamp by the road
+              things.push({ at: onRoad(ts, rEdge + rOut * (5 + wobble * 4)), tree: 1 + wobble * 0.6 });
+              things.push({ at: onRoad(ts + 9, rEdge + rOut * (11 + wobble * 6)), tree: 0.8 + wobble * 0.5 });
+              if (block === 4) things.push({ at: onRoad(ts + 4, rEdge + rOut * 1.3), lamp: rOut, th: poseAt(ts).th });
+            } else {
+              things.push({ at: onRoad(ts, rEdge + rOut * (11 + wobble * 2)), house: 1, kind: Math.floor(wobble * 60) % 5, th: poseAt(ts).th });
+              if (wobble > 0.45) things.push({ at: onRoad(ts + 9, rEdge + rOut * 4), tree: 0.55 + wobble * 0.3 });
+            }
+          } else if (L.side === "cactus") {                    // desert: a cactus here and there, standing well back
             if (wobble < 0.62) things.push({ at: onRoad(ts, sideX + (leftSide ? -1 : 1) * wobble * 16), cactus: 0.7 + wobble, spin: wobble * 6 });
           } else if (L.side === "city") {                      // city: glass towers behind the pavement, and street trees
             // City: a row of street buildings behind the pavement with glass towers rising behind them,
@@ -1652,6 +1681,11 @@
             ctx.fillStyle = dark ? "#121b27" : ["#5f8fa8", "#6b7f92", "#4f7f8c", "#8a8f96"][th.kind]; ctx.fillRect(p.x - tW / 2, p.y - tH, tW, tH);
             ctx.fillStyle = dark ? "rgba(255,226,154,0.55)" : "rgba(255,255,255,0.22)";
             for (var wr = 0; wr < 12; wr++) if (wr % 2 === 0 || !dark) ctx.fillRect(p.x - tW * 0.42, p.y - tH + tH * (wr + 0.3) / 12, tW * 0.84, tH * 0.035);
+          } else if (th.house) {
+            var hW = 10 * sc, hH = 3.2 * sc;
+            ctx.fillStyle = dark ? "#1a1f26" : ["#e8dcc4", "#d9c1a5", "#c9d6d2", "#e3cfc9", "#d6d2b8"][th.kind]; ctx.fillRect(p.x - hW / 2, p.y - hH, hW, hH);
+            ctx.fillStyle = dark ? "#10141a" : "#8a4b3a"; ctx.beginPath(); ctx.moveTo(p.x - hW * 0.56, p.y - hH); ctx.lineTo(p.x, p.y - hH * 1.75); ctx.lineTo(p.x + hW * 0.56, p.y - hH); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = dark ? "#ffd98a" : "#33434f"; ctx.fillRect(p.x - hW * 0.32, p.y - hH * 0.7, hW * 0.18, hH * 0.32); ctx.fillRect(p.x + hW * 0.14, p.y - hH * 0.7, hW * 0.18, hH * 0.32);
           } else if (th.tree) {
             ctx.fillStyle = dark ? "#0a120d" : "#70543a";
             ctx.fillRect(p.x - 0.25 * sc, p.y - 2.4 * sc * th.tree, 0.5 * sc, 2.4 * sc * th.tree);
@@ -2199,7 +2233,7 @@
         settings: set,
         bank: bank, menus: { M: M, lvCell: lvCell, condBox: condBox, at: { x: MX, y: MY } }, oneWayAt: oneWayAt,
         layout: B,
-        lanesAt: lanesAt, oppAt: oppAt, addMinor: addMinor, minorList: minorList, laneCode: laneCode, crossGeo: crossGeo, forceWant: function (k, d) { wantForce[k] = d; },
+        lanesAt: lanesAt, oppAt: oppAt, residentialAt: residentialAt, addMinor: addMinor, minorList: minorList, laneCode: laneCode, crossGeo: crossGeo, forceWant: function (k, d) { wantForce[k] = d; },
         junction: jn, junctionAt: junctionAt, lightState: lightState, zebras: zebraList, dashAt: DASH, panelAt: { x: PANEL_X, k: PANEL_K },   // for looking inside while testing
         panel: layoutPanel,
         goal: GOAL,
@@ -2278,7 +2312,7 @@
             ctx.font = "700 17px 'Atkinson Hyperlegible', Arial, sans-serif";
             ctx.fillText("TAKE OVER IMMEDIATELY", DW / 2, 74);
             ctx.font = "700 11.5px 'Atkinson Hyperlegible', Arial, sans-serif";
-            ctx.fillText("Red light ahead: brake now", DW / 2, 89);
+            ctx.fillText((g.resAlarm > 0 ? "No lane lines: steer yourself" : "Red light ahead: brake now"), DW / 2, 89);
             ctx.textAlign = "left";
           } else
           if (g.done) {
@@ -2286,7 +2320,7 @@
             if (g.pay) api.plate(ctx, (g.pay.won >= 0 ? "+" : "\u2212") + Math.abs(g.pay.won) + " coins" + (g.pay.bonus ? " \u00b7 weather +" + g.pay.bonus : "") + (g.pay.aid ? " \u00b7 " + g.pay.aid + " \u2212" + g.pay.cut * 100 + "%" : "") + (g.minors ? " \u00b7 minors \u2212" + g.minors * MINOR_COST : ""), DW / 2, 128, g.pay.won > 0 ? "go" : "signal");
             if (g.minors) api.plate(ctx, "Minors: " + minorList(), DW / 2, 158, "ink");
           }
-          else if (g.noteT > 0) api.plate(ctx, g.note, DW / 2, g.waiting && !selfDriving() ? 104 : 74, /Bump|Off the road|red light|Zebra|give way|pedestrian|Lane departure|Emergency|violation|Wrong way|Solid line|Head-on|Cannot proceed|is red|Turn-only|now to take|Minor/.test(g.note) ? "signal" : "ink");
+          else if (g.noteT > 0) api.plate(ctx, g.note, DW / 2, g.waiting && !selfDriving() ? 104 : 74, /Bump|Off the road|red light|Zebra|give way|pedestrian|Lane departure|Emergency|violation|Wrong way|Solid line|Head-on|Cannot proceed|is red|No lane lines|Turn-only|now to take|Minor/.test(g.note) ? "signal" : "ink");
           else if (!g.started && g.screen === "drive") api.plate(ctx, selfDriving() ? "Tap Self-driving and let the car drive" : "Tap ACC and let the car drive", DW / 2, 74, "ink");
 
           // Traffic light control at work: a banner with a picture of the light, for as long as the
