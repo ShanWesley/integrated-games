@@ -81,7 +81,7 @@
     ownLevels: true,                                      // levels are chosen on the game's own Career page
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 25%, ACC with lane centring by 50% and Self-driving by 75%, and each minor costs 10 coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Settings also has traffic, sound, a guide to the lights, and whether ACC starts at the speed limit or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 10%, ACC with lane centring by 20% and Self-driving by 50%, and each minor costs 10 coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor. The fifth minor ends the drive too, and so does the third minor for the same mistake. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Settings also has traffic, sound, a guide to the lights, and whether ACC starts at the speed limit or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
     height: 470,
     ownScene: true,                                       // it draws a whole world itself, so the page's moving backdrop rests while you drive
@@ -165,7 +165,7 @@
         note: "", noteT: 0, done: false, started: false, t: 0,
         // The menus before the drive: home, mode (Career or Free ride), levels, cond (conditions), then drive.
         screen: DRIVE_NEXT ? "drive" : "home", free: !!(DRIVE_NEXT && DRIVE_NEXT.free), pick: api.level, lvPage: Math.floor(api.level / 12), buyAsk: "", mNote: "", mNoteT: 0,
-        traction: 1, slipping: false, tcActive: false,
+        traction: 1, slipping: false, tcActive: false, minorKinds: {},
         usedAcc: false, usedCentring: false, usedSelf: false, pay: null,     // which driver aids were used (they cut the coins), and what the level paid
         street: { from: -1e9, one: false, before: false }     // the street you are on: one-way or two-way, and where it began
       };
@@ -174,9 +174,10 @@
       function oneWayAt(s) { return s >= g.street.from ? g.street.one : g.street.before; }
       function again() { if (!g.free) DRIVE_NEXT = { free: false }; api.restart(); }      // a failed level starts again at once; a free ride goes back to the menu
       // Coins for a finished level: 50, less a discount for the driver aids you used, less 10 for each minor.
-      var BASE_PAY = 50, MINOR_COST = 10, WEATHER_BONUS = 10;
+      // A level pays 50 coins, or 75 in the second half of each page of twelve levels (levels 7 to 12, 19 to 24, ...).
+      var BASE_PAY = api.level % 12 >= 6 ? 75 : 50, MINOR_COST = 10, WEATHER_BONUS = 10;
       function payOut() {
-        var cut = g.usedSelf ? 0.75 : (g.usedCentring ? 0.5 : (g.usedAcc ? 0.25 : 0));
+        var cut = g.usedSelf ? 0.5 : (g.usedCentring ? 0.2 : (g.usedAcc ? 0.1 : 0));
         var bonus = bank.weather === "sunny" ? 0 : WEATHER_BONUS;      // fog and rain are harder: a finished level pays a little more
         var won = Math.round(BASE_PAY * (1 - cut)) - MINOR_COST * g.minors + bonus;
         g.pay = { bonus: bonus, cut: cut, aid: g.usedSelf ? "Self-driving" : (g.usedCentring ? "ACC + centring" : (g.usedAcc ? "ACC" : "")), won: won };
@@ -184,9 +185,9 @@
       }
       function noteAids() {                                  // tell the driver, once each, what an aid costs
         if (g.free || !g.acc || Math.abs(g.v) < 1) return;
-        if (selfDriving() && !g.usedSelf) { g.usedSelf = g.usedCentring = g.usedAcc = true; say("Self-driving used: this level pays 75% less", 3.2); }
-        else if (g.centring && !g.usedCentring) { g.usedCentring = g.usedAcc = true; say("ACC with lane centring: this level pays 50% less", 3.2); }
-        else if (!g.usedAcc) { g.usedAcc = true; say("ACC used: this level pays 25% less", 3.2); }
+        if (selfDriving() && !g.usedSelf) { g.usedSelf = g.usedCentring = g.usedAcc = true; say("Self-driving used: this level pays 50% less", 3.2); }
+        else if (g.centring && !g.usedCentring) { g.usedCentring = g.usedAcc = true; say("ACC with lane centring: this level pays 20% less", 3.2); }
+        else if (!g.usedAcc) { g.usedAcc = true; say("ACC used: this level pays 10% less", 3.2); }
       }
       var pointers = {};                                    // which button each finger is holding
       var keys = { left: false, right: false, up: false, down: false };
@@ -324,11 +325,18 @@
       document.addEventListener("visibilitychange", quietWhenHidden);
       // Minors: small faults, as in a driving test. Changing lane or turning without the turn signal
       // on that side is one minor. You are allowed four; the fifth ends the drive.
-      var MINOR_LIMIT = 5;
+      var MINOR_LIMIT = 5, SAME_LIMIT = 3;
+      function minorList() {                                // the minors so far, by kind: "2 \u00d7 turn without a signal, 1 \u00d7 ..."
+        var out = [];
+        for (var why in g.minorKinds) out.push(g.minorKinds[why] + " \u00d7 " + why);
+        return out.join(", ");
+      }
       function addMinor(why) {
-        g.minors++;
+        g.minors++; g.minorKinds[why] = (g.minorKinds[why] || 0) + 1;
+        // Five minors of any kind fail the level, and so do three of the same mistake.
+        if (g.minorKinds[why] >= SAME_LIMIT) { gameOver("Three minors for the same mistake: " + why); return; }
         if (g.minors >= MINOR_LIMIT) { gameOver("Five minors. The last one: " + why); return; }
-        say("Minor " + g.minors + " of " + MINOR_LIMIT + ": " + why, 3.2); chime("warn");
+        say("Minor " + g.minors + " of " + MINOR_LIMIT + ": " + why + (g.minorKinds[why] === SAME_LIMIT - 1 ? " (once more fails)" : ""), 3.2); chime("warn");
       }
       // Any crash or traffic violation ends the drive at once. Tap to try the level again.
       function gameOver(why) {
@@ -2126,7 +2134,7 @@
           ctx.fillStyle = col.go; ctx.beginPath(); ctx.arc(M.play.x, M.play.y, M.play.r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
           ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(M.play.x - 11, M.play.y - 18); ctx.lineTo(M.play.x + 20, M.play.y); ctx.lineTo(M.play.x - 11, M.play.y + 18); ctx.closePath(); ctx.fill();
         } else if (g.screen === "mode") {
-          [[M.career, "Career", "Levels with a route to follow.", "Each level pays up to " + BASE_PAY + " coins."], [M.free, "Free ride", "No route and no end: go straight or turn.", "Ends if you crash or break a traffic law."]].forEach(function (o) {
+          [[M.career, "Career", "Levels with a route to follow.", "Each level pays 50 or 75 coins."], [M.free, "Free ride", "No route and no end: go straight or turn.", "Ends if you crash or break a traffic law."]].forEach(function (o) {
             mBox(ctx, o[0], "", "go");
             ctx.textAlign = "left"; ctx.fillStyle = col.ink; ctx.font = "700 17" + FONT; ctx.fillText(o[1], o[0].x + 14, o[0].y + 27);
             ctx.font = "400 12" + FONT; ctx.fillStyle = col.muted; ctx.fillText(o[2], o[0].x + 14, o[0].y + 47); ctx.fillText(o[3], o[0].x + 14, o[0].y + 63);
@@ -2156,7 +2164,7 @@
           ctx.textAlign = "center"; ctx.font = "400 10.5" + FONT;
           if (g.mNoteT > 0) { ctx.fillStyle = "#ffd98a"; ctx.font = "700 11.5" + FONT; ctx.fillText(g.mNote, 160, 233, 300); }
           else if (g.free) { ctx.fillStyle = "#ffffff"; ctx.fillText("A free ride pays no coins.", 160, 226); ctx.fillText("It ends if you crash or break a traffic law.", 160, 239); }
-          else { ctx.fillStyle = "#ffffff"; ctx.fillText("Pays " + BASE_PAY + " coins. Driver aids cut it: ACC \u221225%,", 160, 226, 300); ctx.fillText("ACC + lane centring \u221250%, Self-driving \u221275%. Each minor \u221210.", 160, 239, 300); }
+          else { ctx.fillStyle = "#ffffff"; ctx.fillText("Pays " + (g.pick % 12 >= 6 ? 75 : 50) + " coins. Driver aids cut it: ACC \u221210%,", 160, 226, 300); ctx.fillText("ACC + lane centring \u221220%, Self-driving \u221250%. Each minor \u221210.", 160, 239, 300); }
           mBox(ctx, M.go, "Drive \u25b6", "#ffffff", true, col.go);
         }
         ctx.restore();
@@ -2183,7 +2191,7 @@
         settings: set,
         bank: bank, menus: { M: M, lvCell: lvCell, condBox: condBox, at: { x: MX, y: MY } }, oneWayAt: oneWayAt,
         layout: B,
-        lanesAt: lanesAt, oppAt: oppAt, laneCode: laneCode, crossGeo: crossGeo, forceWant: function (k, d) { wantForce[k] = d; },
+        lanesAt: lanesAt, oppAt: oppAt, addMinor: addMinor, minorList: minorList, laneCode: laneCode, crossGeo: crossGeo, forceWant: function (k, d) { wantForce[k] = d; },
         junction: jn, junctionAt: junctionAt, lightState: lightState, zebras: zebraList, dashAt: DASH, panelAt: { x: PANEL_X, k: PANEL_K },   // for looking inside while testing
         panel: layoutPanel,
         goal: GOAL,
@@ -2267,7 +2275,8 @@
           } else
           if (g.done) {
             api.big(ctx, "You have arrived", DW / 2, 92);
-            if (g.pay) api.plate(ctx, (g.pay.won >= 0 ? "+" : "\u2212") + Math.abs(g.pay.won) + " coins" + (g.pay.bonus ? " \u00b7 weather +" + g.pay.bonus : "") + (g.pay.aid ? " \u00b7 " + g.pay.aid + " \u2212" + g.pay.cut * 100 + "%" : "") + (g.minors ? " \u00b7 " + g.minors + " minor" + (g.minors > 1 ? "s" : "") : ""), DW / 2, 128, g.pay.won > 0 ? "go" : "signal");
+            if (g.pay) api.plate(ctx, (g.pay.won >= 0 ? "+" : "\u2212") + Math.abs(g.pay.won) + " coins" + (g.pay.bonus ? " \u00b7 weather +" + g.pay.bonus : "") + (g.pay.aid ? " \u00b7 " + g.pay.aid + " \u2212" + g.pay.cut * 100 + "%" : "") + (g.minors ? " \u00b7 minors \u2212" + g.minors * MINOR_COST : ""), DW / 2, 128, g.pay.won > 0 ? "go" : "signal");
+            if (g.minors) api.plate(ctx, "Minors: " + minorList(), DW / 2, 158, "ink");
           }
           else if (g.noteT > 0) api.plate(ctx, g.note, DW / 2, g.waiting && !selfDriving() ? 104 : 74, /Bump|Off the road|red light|Zebra|give way|pedestrian|Lane departure|Emergency|violation|Wrong way|Solid line|Head-on|Cannot proceed|is red|Turn-only|now to take|Minor/.test(g.note) ? "signal" : "ink");
           else if (!g.started && g.screen === "drive") api.plate(ctx, selfDriving() ? "Tap Self-driving and let the car drive" : "Tap ACC and let the car drive", DW / 2, 74, "ink");
@@ -2306,6 +2315,7 @@
             ctx.globalAlpha = 0.6; ctx.fillStyle = "#000000"; ctx.fillRect(-MID.x, 0, VW, VIEW_H); ctx.globalAlpha = 1;
             api.big(ctx, "Game over", DW / 2, 118, "signal");
             api.plate(ctx, g.over, DW / 2, 150, "ink");
+            if (g.minors && !g.free) api.plate(ctx, "Minors: " + minorList(), DW / 2, 226, "ink");
             api.plate(ctx, g.free ? "Tap here to go back to the menu" : "Tap here to try the level again", DW / 2, 192, "ink");
           }
           ctx.restore();
