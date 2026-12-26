@@ -345,7 +345,7 @@
               who.userData.legs[0].rotation.x = Math.sin(th.step) * 0.6; who.userData.legs[1].rotation.x = -Math.sin(th.step) * 0.6;
             }
             else if (th.oneway) { var ow = oneWays.take(); place(ow, th.at, th.th); ow.userData.board.scale.x = th.oneway; }
-            else if (th.arrows) { var a = arrows.take(); place(a, th.at, th.th); a.userData.paint.color.set(dark ? 0xd9dde3 : 0xf2f2ee); a.userData.marks.forEach(function (mk) { mk.mesh.visible = mk.d === th.dirs[mk.lane]; }); }
+            else if (th.arrows) { var a = arrows.take(); place(a, th.at, th.th); a.userData.paint.color.set(dark ? 0xd9dde3 : 0xf2f2ee); a.userData.marks.forEach(function (mk) { var c = th.dirs[mk.lane]; mk.mesh.visible = c != null && (mk.d === c || (Math.abs(c) === 2 && (mk.d === 0 || mk.d === c / 2))); }); }
             else if (th.side) { var sc = cars.take(); place(sc, th.at, th.th); dressCar(sc, th.side, false, dark, dark ? 0.4 : 0); sc.userData.frame.visible = false; }
             else if (th.car) {
               var c = cars.take(); place(c, th.at, th.th);
