@@ -77,6 +77,8 @@ a { color: inherit; }
 button { font: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
 .hint { font-size: 14px; color: var(--muted); }
+/* The how-to text under a game sits in its own box that scrolls, so long rules are never cut off. */
+#gameHelp { max-height: 8.5em; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 10px 12px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); scrollbar-gutter: stable; }
 
 /* Masthead */
 h1 {
@@ -248,7 +250,7 @@ h2 {
     <div class="row">
       <button type="button" class="btn" id="restartBtn">Restart</button>
     </div>
-    <p class="hint" id="gameHelp"></p>
+    <p class="hint" id="gameHelp" tabindex="0" aria-label="How to play. This text scrolls."></p>
     <p class="hint" id="storageNote" hidden>This browser is not letting the page save, so your levels and best times reset each visit.</p>
   </section>
 </main>
@@ -459,7 +461,7 @@ h2 {
   function startRound(game, level) {
     if (cur && cur.inst && cur.inst.destroy) cur.inst.destroy();   // let the old round tidy up, such as stopping its sound
     var p = prog(game.id);
-    level = Math.min(p.top, Math.max(0, level));
+    level = game.ownLevels ? Math.max(0, level) : Math.min(p.top, Math.max(0, level));     // a game with its own level page decides which levels are open
     var round = { game: game, level: level, started: false, won: false, elapsed: 0, inst: null, shown: "" };
     var api = {
       level: level,                                     // 0 for level 1, with no top level
@@ -545,6 +547,7 @@ h2 {
     iconInto(document.getElementById("gameIcon"), game);
     document.getElementById("gameName").textContent = game.name;
     document.getElementById("gameHelp").textContent = game.how;
+    document.getElementById("gameHelp").scrollTop = 0;
     startRound(game, prog(game.id).level);
     window.scrollTo(0, 0);
   }
