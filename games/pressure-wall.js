@@ -148,7 +148,7 @@ var WALL_NEXT = null;                                    // set by the level pag
           if (rec().was[l] !== undefined) { ctx.font = "700 10" + font; ctx.fillText(rec().was[l] + "%\u2192" + accOf(l) + "%", c.x + c.w / 2, c.y + ty, c.w - 14); }     // redone: before and after
           else ctx.fillText(accOf(l) + "%", c.x + c.w / 2, c.y + ty);
           if (two) {
-            var gs = shop.h.gate[l], gt = regateDue(l) ? "gate: redo" : (!gs ? "gate: play" : (gs === true ? "gate \u2713" : "gate " + gs + "%"));
+            var gs = shop.h.gate[l], gt = regateDue(l) ? "gate: redo" : (!gs ? "gate: play" : "gate " + (gs === true ? PASS : gs) + "%");
             ctx.font = "700 10" + font; ctx.fillStyle = regateDue(l) || !gs ? col.signal : col.ink; ctx.fillText(gt, c.x + c.w / 2, c.y + 61, c.w - 14);
           }
         }
@@ -557,7 +557,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         tile(ctx, O_BUY, "+" + g.extra + "s for " + EXTRA_COST + " coins", "go", true); tile(ctx, O_STOP, "Stop", "line");
         return;
       }
-      if (g.cleared && g.mode === "gate") { api.big(ctx, "Gate passed", cx, cy); api.plate(ctx, "Level " + (api.level + 2) + " is open", cx, cy + 34, "go"); endButtons(ctx); }
+      if (g.cleared && g.mode === "gate") { api.big(ctx, "Gate passed: " + g.score + "%", cx, cy); api.plate(ctx, "Level " + (api.level + 2) + " is open", cx, cy + 34, "go"); endButtons(ctx); }
       else if (g.cleared) { api.big(ctx, g.score >= 100 ? "Wall broken" : g.score + "% broken", cx, cy);
         if (g.fined !== undefined) api.plate(ctx, "Lower than before: \u2212" + g.fined + " coins", cx, cy + 34, "signal");
         else api.plate(ctx, g.mode === "form" ? "For fun: no coins" : "+" + g.earned + " coins" + (g.full ? " (wallet full: " + WALLET + ")" : ""), cx, cy + 34, "go"); endButtons(ctx); }
