@@ -1492,7 +1492,8 @@
               });
               var states = [lightState(k, 0), lightState(k, 1), lightState(k, 2)];
               var dirs = [0, 1, 2, 3].map(function (l) { return l < nB ? laneCode(k, l) : null; });
-              things.push({ at: inFrame(0, -back - 9), arrows: true, dirs: dirs, th: f.th });
+              things.push({ at: inFrame(0, -back - 11), arrows: true, dirs: dirs, th: f.th });
+              things.push({ at: inFrame(0, -back - 38), arrows: true, dirs: dirs, th: f.th });      // and once more further back, so there is time to pick a lane
               if (jd.lights === "arrows") things.push({ at: inFrame(0, zmax + 2), gantry: states, dirs: dirs, th: f.th });
               else {
                 things.push({ at: inFrame(oneB ? leftA - 1 : CENTRE - 0.07, G.w2 + (oneB ? 6 : 2)), light: states[1], th: f.th });
@@ -1568,7 +1569,7 @@
             });
             var states = [lightState(k, 0), lightState(k, 1), lightState(k, 2)];
             var dirs = [turnOf(k, 0), 0, turnOf(k, 2)];
-            if (major) things.push({ at: inFrame(0, -back - 9), arrows: true, dirs: dirs, th: f.th });
+            if (major) { things.push({ at: inFrame(0, -back - 11), arrows: true, dirs: dirs, th: f.th }); things.push({ at: inFrame(0, -back - 38), arrows: true, dirs: dirs, th: f.th }); }
             else {                                             // a small junction is straight on only: say so with an arrow in each lane
               var ahead = [], nHere = lanesAt(J - back - 9);
               for (var ai = 0; ai < 4; ai++) ahead.push(ai < nHere ? 0 : null);

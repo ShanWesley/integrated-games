@@ -373,7 +373,7 @@
           if (d === 0) { s.moveTo(-0.14, 0); s.lineTo(0.14, 0); s.lineTo(0.14, 2.3); s.lineTo(0.6, 2.3); s.lineTo(0, 3.4); s.lineTo(-0.6, 2.3); s.lineTo(-0.14, 2.3); }
           else { s.moveTo(-0.14, 0); s.lineTo(0.14, 0); s.lineTo(0.14, 2.24); s.lineTo(d * 0.7, 2.24); s.lineTo(d * 0.7, 2.8); s.lineTo(d * 1.5, 2.1); s.lineTo(d * 0.7, 1.4); s.lineTo(d * 0.7, 1.96); s.lineTo(-0.14 * d * d, 1.96); s.lineTo(-0.14, 1.96); }
           s.closePath();
-          var m = new THREE.Mesh(new THREE.ShapeGeometry(s), paint); m.rotation.x = -Math.PI / 2; m.position.set(lx, 0, 0); m.renderOrder = 2; g.add(m);
+          var m = new THREE.Mesh(new THREE.ShapeGeometry(s), paint); m.rotation.x = -Math.PI / 2; m.position.set(lx, 0, 0); m.scale.set(1.15, 1.9, 1); m.renderOrder = 2; g.add(m);     // drawn large, and long along the road, so they read from a distance
           g.userData.marks.push({ mesh: m, lane: lane, d: d });
         }); });
         return g;
