@@ -1894,9 +1894,9 @@
         hazard:   { x: 173, y: 376, w: 32,  h: 34 },
         sigR:     { x: 207, y: 376, w: 32,  h: 34 },
         settings: { x: 246, y: 376, w: 68,  h: 34 },
-        brake:    { x: 6,   y: 416, w: 46,  h: 48 },
-        avh:      { x: 56,  y: 416, w: 46,  h: 48 },
-        go:       { x: 218, y: 416, w: 96,  h: 48 }
+        avh:      { x: 6,   y: 416, w: 46,  h: 48 },       // AVH alone on the left; the two pedals together on the right
+        brake:    { x: 158, y: 416, w: 62,  h: 48 },
+        go:       { x: 224, y: 416, w: 90,  h: 48 }
       };
       // ---- Settings panel. Each row is a label and a few choices; "pick" says what a choice does.
       var PANEL = { x: 10, y: 6, w: 300, h: 458 };
@@ -2379,12 +2379,12 @@
           ctx.restore(); ctx.save(); ctx.translate(DASH.x, DASH.y);
           drawDash(ctx);
           var limitHere = limitAt(g.s), tooFast = g.v * KMH > limitHere + 5;
-          signFace(ctx, 126, set.region === "na" ? 436 : 438, set.region === "na" ? 11.5 : 14, limitShown(g.s));              // this road's speed limit
+          signFace(ctx, 76, set.region === "na" ? 436 : 438, set.region === "na" ? 11.5 : 14, limitShown(g.s));              // this road's speed limit
           ctx.fillStyle = tooFast ? col.signal : col.ink; ctx.textAlign = "center";
           ctx.font = "700 34px 'Bricolage Grotesque', 'Avenir Next', sans-serif";
-          ctx.fillText(String(shown(g.v)), 178, 450);
+          ctx.fillText(String(shown(g.v)), 124, 450);
           ctx.font = "400 11px 'Atkinson Hyperlegible', Arial, sans-serif";
-          ctx.fillStyle = col.muted; ctx.fillText(unitName(), 178, 463);
+          ctx.fillStyle = col.muted; ctx.fillText(unitName(), 124, 463);
           ctx.restore(); ctx.save(); ctx.translate(MID.x, MID.y);
           if (g.over) {
             ctx.globalAlpha = 0.6; ctx.fillStyle = "#000000"; ctx.fillRect(-MID.x, 0, VW, VIEW_H); ctx.globalAlpha = 1;
