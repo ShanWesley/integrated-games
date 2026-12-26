@@ -176,6 +176,7 @@ h2 {
   border: 2px solid var(--line); border-radius: 10px; padding: 9px 16px;
   background: transparent; color: var(--ink); font-weight: 700;
 }
+.code-in { width: 5.5em; padding: 8px 10px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-weight: 700; letter-spacing: 0.2em; text-align: center; }
 .btn.primary { background: var(--go); border-color: var(--go); color: var(--paper); }
 .result {
   background: var(--card);
@@ -252,6 +253,18 @@ h2 {
     </div>
     <p class="hint" id="gameHelp" tabindex="0" aria-label="How to play. This text scrolls."></p>
     <p class="hint" id="storageNote" hidden>This browser is not letting the page save, so your levels and best times reset each visit.</p>
+  </section>
+
+  <!-- Restore progress: a 4-digit code for loading your levels, coins and settings on another device. -->
+  <section class="settings" id="restore" aria-labelledby="restoreTitle">
+    <h2 id="restoreTitle">Restore progress</h2>
+    <p class="hint" id="codeLine">Your code: <strong id="myCode">&hellip;</strong></p>
+    <form class="row" id="restoreForm">
+      <label for="codeIn" class="hint">Code from another device</label>
+      <input id="codeIn" class="code-in" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="0000">
+      <button type="submit" class="btn">Restore</button>
+    </form>
+    <p class="hint" id="restoreNote" role="status">Type the code shown on your other device to load its levels, coins and settings here. It replaces what this device has.</p>
   </section>
 </main>
 
@@ -392,6 +405,28 @@ h2 {
       if (fresh && typeof fresh === "object") { progress = fresh; if (!cur) renderMenu(); }
     }
   });
+  // ---- Restore progress (the 4-digit code at the bottom of the menu)
+  (function () {
+    var out = document.getElementById("myCode"), note = document.getElementById("restoreNote"), box = document.getElementById("codeIn");
+    var S = window.Store;
+    function off() { out.textContent = "not available here"; note.textContent = "Codes need the page opened on claude.ai while signed in."; }
+    if (!S || !S.myCode) { off(); return; }
+    var waiting = setTimeout(off, 12000);
+    S.onReady(function () {
+      S.myCode().then(function (code) { clearTimeout(waiting); if (code) { out.textContent = code; note.textContent = "Type the code shown on your other device to load its levels, coins and settings here. It replaces what this device has."; } else off(); });
+    });
+    document.getElementById("restoreForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var code = box.value.replace(/\D/g, "");
+      if (code.length !== 4) { note.textContent = "A code is four digits."; return; }
+      if (code === out.textContent) { note.textContent = "That is this device's own code. Type the code shown on the other device."; return; }
+      note.textContent = "Looking\u2026";
+      S.restore(code).then(function (r) {
+        note.textContent = r === "ok" ? "Restored. Your levels, coins and settings are loaded." : (r === "none" ? "No progress is saved under " + code + "." : "Could not reach the saved progress. Try again in a moment.");
+        if (r === "ok") { box.value = ""; S.myCode().then(function (c) { if (c) out.textContent = c; }); }
+      });
+    });
+  })();
   function renderMenu() {
     picker.textContent = "";
     GAMES.forEach(function (game) {
@@ -537,14 +572,14 @@ h2 {
       mainEl.style.maxWidth = "";                         // the menu goes back to its usual width
       titleEl.hidden = false;
       backdropRate();
-      document.getElementById("settings").hidden = !BG;
+      document.getElementById("settings").hidden = !BG; document.getElementById("restore").hidden = false;
       return;
     }
     if (cur && cur.game === game) return;
     picker.hidden = true; lede.hidden = true; play.hidden = false;
     titleEl.hidden = true;                                // the big page title makes way, so the game can be larger
     backdropRate(game);
-    document.getElementById("settings").hidden = true;
+    document.getElementById("settings").hidden = true; document.getElementById("restore").hidden = true;
     iconInto(document.getElementById("gameIcon"), game);
     document.getElementById("gameName").textContent = game.name;
     document.getElementById("gameHelp").textContent = game.how;
