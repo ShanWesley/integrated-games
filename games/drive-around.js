@@ -23,7 +23,7 @@
 (function () {
   var SETTINGS_KEY = "relaxing-drive-settings-v1";
   // Everything here is remembered in this browser, so the car is set up the way you left it.
-  var DEFAULTS = { density: 1, gravity: 1, follow: 3, tlc: true, autoLane: true, aeb: true, depart: "assist", centring: true, setKmh: 80, keepLimit: true, style: "standard", autoNav: true, override: "centring", mode: "assist", sound: true, greenChime: true, avh: false, unit: "kmh", region: "world", three: true };
+  var DEFAULTS = { density: 1, gravity: 1, follow: 3, tlc: true, autoLane: true, aeb: true, depart: "assist", centring: true, setKmh: 80, keepLimit: true, style: "standard", startAt: "limit", autoNav: true, override: "centring", mode: "assist", sound: true, greenChime: true, avh: false, unit: "kmh", region: "world", three: true };
   var DEPART = [{ key: "assist", label: "Assist" }, { key: "warn", label: "Warn" }, { key: "off", label: "Off" }];
   var DENSITY = [{ label: "Light", times: 0.5 }, { label: "Normal", times: 1 }, { label: "Heavy", times: 1.7 }];
   var GRAVITY = [{ label: "Moon", g: 0.17 }, { label: "Earth", g: 1 }, { label: "Heavy", g: 2.2 }];
@@ -49,6 +49,7 @@
       if (saved.unit === "kmh" || saved.unit === "mph") out.unit = saved.unit;
       if (saved.region === "world" || saved.region === "na") out.region = saved.region;
       if (saved.style === "chill" || saved.style === "standard") out.style = saved.style;
+      if (saved.startAt === "limit" || saved.startAt === "current") out.startAt = saved.startAt;
       if (saved.mode === "assist" || saved.mode === "self") out.mode = saved.mode;
       else { out.autoNav = true; out.autoLane = true; }       // saved before driving modes existed: start the self-driving options switched on
       if (saved.setKmh >= 30 && saved.setKmh <= 130) out.setKmh = saved.setKmh;
@@ -76,7 +77,7 @@
     ownLevels: true,                                      // levels are chosen on the game's own Career page
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 25%, ACC with lane centring by 50% and Self-driving by 75%, and each minor costs 10 coins. A side road marked one-way stays one-way after you turn into it: three lanes all going your way and nothing coming towards you. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the left lane turns left and the right lane turns right. One crash or one traffic violation ends the drive: a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Settings also has traffic, sound and a guide to the lights. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 25%, ACC with lane centring by 50% and Self-driving by 75%, and each minor costs 10 coins. A side road marked one-way stays one-way after you turn into it: three lanes all going your way and nothing coming towards you. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the left lane turns left and the right lane turns right. One crash or one traffic violation ends the drive: a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor, and the fifth minor ends the drive too. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Settings also has traffic, sound, a guide to the lights, and whether ACC starts at the speed limit or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
     height: 470,
     ownScene: true,                                       // it draws a whole world itself, so the page's moving backdrop rests while you drive
@@ -623,6 +624,12 @@
         if (!g.acc && g.gear !== "D") { say(selfDriving() ? "Self-driving only works in D" : "Cruise only works in D"); chime("warn"); return; }
         begin();
         g.acc = !g.acc; if (g.acc) g.overridden = false; syncCentring();
+        // Switching ACC on picks its set speed: this road's speed limit, or the speed you are doing now.
+        if (g.acc && !selfDriving()) {
+          if (set.startAt === "current") g.setV = mph() ? clamp(Math.round(Math.abs(g.v) * KMH / MILE / 5) * 5, 20, 80) * MILE / KMH : clamp(Math.round(Math.abs(g.v) * KMH / 10) * 10, 30, 130) / KMH;
+          else g.setV = limitAt(g.s) / KMH;
+          set.setKmh = g.setV * KMH; saveSettings();
+        }
         chime(g.acc ? "on" : "off");
         if (selfDriving()) say(g.acc ? "Self-driving on" : "Self-driving off");
         else say(g.acc ? "ACC on: holding " + shown(g.setV) + " " + unitName() + (g.centring ? ", lane centring on" : "") : "ACC off" + (g.centringWanted ? ", so lane centring is off too" : ""));
@@ -1564,6 +1571,7 @@
           // Self-driving treats every assistance feature as switched on, so those rows show On and are greyed out there.
           { label: self ? "Lane centring (always on)" : "Lane centring with cruise", greyed: self, choices: onOff(self || (g.centringWanted && !g.overridden), function (v) { g.centringWanted = v; g.overridden = false; set.centring = v; syncCentring(); }) },
           { label: self ? "Follow distance (automatic)" : "Follow distance", greyed: self, choices: [{ text: "\u2212", pick: function () { setFollow(set.follow - 1); } }, { text: self ? "Auto" : String(set.follow), on: true, wide: true }, { text: "+", pick: function () { setFollow(set.follow + 1); } }] },
+          { label: self ? "ACC set speed (automatic)" : "ACC starts at", greyed: self, choices: [{ text: "Speed limit", w: 78, on: set.startAt !== "current", pick: function () { set.startAt = "limit"; } }, { text: "Current speed", w: 88, on: set.startAt === "current", pick: function () { set.startAt = "current"; } }] },
           { label: self ? "Keep to the limit (always on)" : "Keep to the speed limit", greyed: self, choices: onOff(self || set.keepLimit, function (v) { set.keepLimit = v; }) },
           { label: self ? "Steering turns off (always both)" : "Steering yourself turns off", greyed: self, choices: [{ text: "Centring", w: 62, on: !self && set.override === "centring", pick: function () { set.override = "centring"; } }, { text: "Both", w: 44, on: self || set.override === "both", pick: function () { set.override = "both"; } }] },
           // In Self-driving this is always on, so it is shown on and greyed out there.
