@@ -4,11 +4,12 @@
 // zone, and rebuilds a chunk if you push the pressure to the top.
 // Every level has a time limit. Breaking 80% or more of the bricks by then passes and earns coins, and coins buy
 // power-ups (break bricks at once, freeze the clock) and backdrops in the Shop.
+var WALL_SKIP_HOME = false;                              // set when you retry a level, so you go straight back in
 (window.WALL_GAMES = window.WALL_GAMES || []).push({
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. Coins: 5 for 80%, 8 for 85%, 13 for 90%, 21 for 95% and 34 for the whole wall. Tap Shop to spend coins on power-ups and backdrops. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. Coins: 5 for 80%, 8 for 85%, 13 for 90%, 21 for 95% and 34 for the whole wall. The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   height: 296,
   icon: {
@@ -51,7 +52,17 @@
     }
     var BREAK_COST = 8, FREEZE_COST = 6, BREAK_BRICKS = 3, FREEZE_SECONDS = 5;
     var BACKDROPS = [["plain", "Plain", 0], ["home", "Home", 15], ["balcony-summer", "Balcony, summer", 25], ["balcony-winter", "Balcony, winter", 25], ["bedroom-summer", "Bedroom, summer", 35], ["bedroom-winter", "Bedroom, winter", 35]];
-    var B_TIME = { x: 6, y: 5, w: 48, h: 26 }, B_COINS = { x: 58, y: 5, w: 50, h: 26 }, B_BREAK = { x: 112, y: 5, w: 64, h: 26 }, B_FREEZE = { x: 180, y: 5, w: 68, h: 26 }, B_SHOP = { x: 252, y: 5, w: 62, h: 26 };
+    // While playing: time, the two power-ups and the i button. On the home page: coins on the
+    // left, the i button and the Shop on the right, and a big play button in the middle.
+    var B_TIME = { x: 6, y: 5, w: 48, h: 26 }, B_BREAK = { x: 60, y: 5, w: 108, h: 26 }, B_FREEZE = { x: 174, y: 5, w: 108, h: 26 }, B_INFO = { x: 288, y: 5, w: 26, h: 26 };
+    var B_COINS = { x: 6, y: 5, w: 70, h: 26 }, B_INFO_HOME = { x: 218, y: 5, w: 26, h: 26 }, B_SHOP = { x: 250, y: 5, w: 64, h: 26 }, PLAY = { x: 160, y: 158, r: 38 };
+    var RULES = [
+      "Press and hold to raise the bar on the right. Let go to lower it. Holding Space works too.",
+      "Keep the bar inside the green zone to break bricks. Outside it the wall slowly rebuilds, and hitting the red top rebuilds 10% of it.",
+      "When the time runs out you pass if at least 80% of the bricks are broken. Breaking them all ends the level at once.",
+      "Coins: 80% gives 5, 85% gives 8, 90% gives 13, 95% gives 21 and the whole wall gives 34.",
+      "Break (or B) smashes 3 bricks. Freeze (or F) stops the clock for 5 seconds. Buy more, and backdrops, in the Shop on the home page."
+    ];
     var DAMAGE = 3.4;                                    // bricks broken per second inside the zone
     var REPAIR = 0.45;                                   // bricks rebuilt per second outside it
     var THROWBACK = 10;                                  // percent of the wall rebuilt at the top
@@ -61,8 +72,10 @@
       strength: 100, p: 0, v: 0, ph1: 0, ph2: 0,
       holding: false, started: false, inZone: false,
       slips: 0, cleared: false, note: "", noteT: 0, order: [],
-      limit: 0, left: 0, frozen: 0, over: false, earned: 0, shopOpen: false
+      limit: 0, left: 0, frozen: 0, over: false, earned: 0, shopOpen: false, infoOpen: false,
+      screen: WALL_SKIP_HOME ? "play" : "home"
     };
+    WALL_SKIP_HOME = false;
     g.blocks = g.cols * g.rows;
     // The time limit: several times what a perfect run needs on the early levels, so there
     // is room to think twice, and tighter as the levels go up.
@@ -160,14 +173,56 @@
       ctx.font = (bold ? "700 13" : "400 11") + "px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.fillText(text, b.x + b.w / 2, b.y + b.h / 2 + 1);
       ctx.textBaseline = "alphabetic";
     }
+    function infoButton(ctx, b) {                         // a round blue i, as on a phone
+      ctx.fillStyle = "#1f7ae0"; ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "italic 700 17px Georgia, 'Times New Roman', serif";
+      ctx.fillText("i", b.x + b.w / 2, b.y + b.h / 2 + 1); ctx.textBaseline = "alphabetic";
+    }
     function topBar(ctx) {
+      if (g.screen === "home") { home(ctx); return; }
       var secs = Math.ceil(g.left), low = secs <= 10 && !g.cleared;
       tile(ctx, B_TIME, g.frozen > 0 ? "\u2744 " + secs : secs + "s", g.frozen > 0 ? "brick" : (low ? "signal" : "line"), true);
-      tile(ctx, B_COINS, "    " + shop.coins, "line", true); coin(ctx, B_COINS.x + 13, B_COINS.y + 13);
       tile(ctx, B_BREAK, "Break \u00d7" + shop.breaks, shop.breaks ? "go" : "line");
       tile(ctx, B_FREEZE, "Freeze \u00d7" + shop.freezes, shop.freezes ? "go" : "line");
-      tile(ctx, B_SHOP, "Shop", "ink");
+      infoButton(ctx, B_INFO);
+      if (g.infoOpen) drawInfo(ctx);
     }
+    // ---- The home page: coins, the Shop, the rules and a play button.
+    function home(ctx) {
+      var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif";
+      ctx.fillStyle = "rgba(0,0,0,0.42)"; ctx.fillRect(0, 0, 320, H);
+      tile(ctx, B_COINS, "    " + shop.coins, "line", true); coin(ctx, B_COINS.x + 14, B_COINS.y + 13);
+      infoButton(ctx, B_INFO_HOME); tile(ctx, B_SHOP, "Shop", "ink");
+      ctx.textAlign = "center"; ctx.fillStyle = "#ffffff";
+      ctx.font = "700 24px 'Bricolage Grotesque', 'Avenir Next', sans-serif"; ctx.fillText("Pressure wall", 160, 78);
+      ctx.font = "400 13" + font; ctx.fillText("Level " + (api.level + 1) + "  \u00b7  " + g.limit + " seconds  \u00b7  " + g.blocks + " bricks", 160, 100);
+      ctx.fillStyle = col.go; ctx.beginPath(); ctx.arc(PLAY.x, PLAY.y, PLAY.r, 0, Math.PI * 2); ctx.fill();          // the play button
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(PLAY.x - 11, PLAY.y - 18); ctx.lineTo(PLAY.x + 20, PLAY.y); ctx.lineTo(PLAY.x - 11, PLAY.y + 18); ctx.closePath(); ctx.fill();
+      ctx.font = "400 12" + font; ctx.fillText("Break 80% of the bricks in time to pass", 160, 222);
+      ctx.fillText("You have " + shop.breaks + " Break and " + shop.freezes + " Freeze", 160, 240);
+      if (g.infoOpen) drawInfo(ctx);
+    }
+    function drawInfo(ctx) {                               // how to play, on a card
+      var col = api.col, y = 50;
+      ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 0, 320, H);
+      ctx.fillStyle = col.card; ctx.fillRect(CARD.x, CARD.y, CARD.w, CARD.h); ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.strokeRect(CARD.x, CARD.y, CARD.w, CARD.h);
+      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = col.ink;
+      ctx.font = "700 14px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.fillText("How to play", CARD.x + 12, CARD.y + 24);
+      ctx.font = "400 11.5px 'Atkinson Hyperlegible', Arial, sans-serif";
+      RULES.forEach(function (rule) {
+        var line = "";
+        rule.split(" ").forEach(function (word) {
+          if (ctx.measureText(line + word).width > CARD.w - 26) { ctx.fillText(line, CARD.x + 12, y); y += 14.5; line = ""; }
+          line += word + " ";
+        });
+        ctx.fillText(line, CARD.x + 12, y); y += 22;
+      });
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "400 12px 'Atkinson Hyperlegible', Arial, sans-serif";
+      ctx.fillStyle = col.card; ctx.fillRect(DONE.x, DONE.y, DONE.w, DONE.h); ctx.strokeStyle = col.go; ctx.strokeRect(DONE.x, DONE.y, DONE.w, DONE.h);
+      ctx.fillStyle = col.ink; ctx.fillText("Done", DONE.x + DONE.w / 2, DONE.y + DONE.h / 2 + 1); ctx.textBaseline = "alphabetic";
+    }
+
     function letGo() { g.holding = false; }
 
     // ---- The 3D picture (see stage-3d.js). Bricks are real blocks standing on a ledge. A brick
@@ -227,7 +282,7 @@
       if (g.cleared) { api.big(ctx, g.score >= 100 ? "Wall broken" : g.score + "% broken", cx, cy); api.plate(ctx, "+" + g.earned + " coins", cx, cy + 34, "go"); }
       else if (g.over) { api.plate(ctx, "Time is up: " + broken() + "% broken, " + PASS + "% needed", cx, cy - 16, "signal"); api.plate(ctx, "Tap to try again", cx, cy + 18, "ink"); }
       else if (g.noteT > 0) api.plate(ctx, g.note, cx, cy, "signal");
-      else if (!g.started) api.plate(ctx, "Press and hold to push", cx, cy, "ink");
+      else if (!g.started && g.screen === "play" && !g.infoOpen) api.plate(ctx, "Press and hold to push", cx, cy, "ink");
     }
 
     return {
@@ -239,7 +294,7 @@
       shop: shop, buttons: { B_BREAK: B_BREAK, B_FREEZE: B_FREEZE, B_SHOP: B_SHOP, rowBox: rowBox, DONE: DONE },
       step: function (dt) {
         if (g.shopNoteT > 0) g.shopNoteT -= dt;
-        if (g.cleared || g.over || g.shopOpen) return;     // the Shop pauses the game
+        if (g.cleared || g.over || g.shopOpen || g.infoOpen || g.screen !== "play") return;     // the home page, the Shop and the rules pause the game
         if (g.started) {                                   // the clock, unless it is frozen
           if (g.frozen > 0) g.frozen -= dt; else g.left -= dt;
           if (g.left <= 0) {                               // time is up: 80% or more of the bricks broken passes the level
@@ -312,8 +367,15 @@
 
       down: function (pos) {
         if (g.shopOpen) { shopTap(pos); return; }
-        if (hit(pos, B_SHOP)) { g.shopOpen = true; g.holding = false; sfx("tap"); return; }
-        if (g.over) { api.restart(); return; }
+        if (g.infoOpen) { g.infoOpen = false; sfx("tap"); return; }
+        if (g.screen === "home") {
+          if (hit(pos, B_SHOP)) { g.shopOpen = true; sfx("tap"); }
+          else if (hit(pos, B_INFO_HOME)) { g.infoOpen = true; sfx("tap"); }
+          else if (Math.pow(pos.x - PLAY.x, 2) + Math.pow(pos.y - PLAY.y, 2) < Math.pow(PLAY.r + 8, 2)) { g.screen = "play"; sfx("confirm"); }
+          return;
+        }
+        if (hit(pos, B_INFO)) { g.infoOpen = true; g.holding = false; sfx("tap"); return; }
+        if (g.over) { WALL_SKIP_HOME = true; api.restart(); return; }
         if (hit(pos, B_BREAK)) { useBreak(); return; }
         if (hit(pos, B_FREEZE)) { useFreeze(); return; }
         if (pos.y < TOP) return;
@@ -323,9 +385,12 @@
       cancel: letGo,
       key: function (key, isDown, e) {
         if (g.shopOpen) { if (isDown && (key === "Escape" || key === "Enter")) g.shopOpen = false; return true; }
+        if (g.infoOpen) { if (isDown && (!e || !e.repeat)) g.infoOpen = false; return true; }
+        if (isDown && (key === "i" || key === "I")) { g.infoOpen = true; g.holding = false; return true; }
+        if (g.screen === "home") { if (isDown && (key === " " || key === "Enter") && (!e || !e.repeat)) { g.screen = "play"; sfx("confirm"); } return key === " " || key === "Enter"; }
         if (isDown && (key === "b" || key === "B")) { if (!e || !e.repeat) useBreak(); return true; }
         if (isDown && (key === "f" || key === "F")) { if (!e || !e.repeat) useFreeze(); return true; }
-        if (g.over) { if (isDown && (!e || !e.repeat)) api.restart(); return true; }
+        if (g.over) { if (isDown && (!e || !e.repeat)) { WALL_SKIP_HOME = true; api.restart(); } return true; }
         if (key !== " " && key !== "Enter") return false;
         if (!isDown) letGo();
         else if (!e || !e.repeat) press();
@@ -333,7 +398,8 @@
       },
       status: function () {
         if (g.over) return ["Time is up", "Tap to try again"];
-        return [broken() + "% of the bricks broken (" + PASS + "% passes)", Math.ceil(g.left) + "s left of " + g.limit + "s. " + shop.coins + " coins"];
+        if (g.screen === "home") return ["Tap play to start", shop.coins + " coins"];
+        return [broken() + "% of the bricks broken (" + PASS + "% passes)", Math.ceil(g.left) + "s left of " + g.limit + "s"];
       }
     };
   }
