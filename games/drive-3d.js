@@ -243,7 +243,7 @@
         var g = new THREE.Group(), paint = new THREE.MeshBasicMaterial({ color: 0xf2f2ee, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
         g.userData.paint = paint;
         g.userData.marks = [];
-        cfg.lanes.forEach(function (lx, lane) { [-1, 0, 1].forEach(function (d) {
+        (cfg.arrowLanes || cfg.lanes).forEach(function (lx, lane) { [-1, 0, 1].forEach(function (d) {
           var s = new THREE.Shape();
           if (d === 0) { s.moveTo(-0.14, 0); s.lineTo(0.14, 0); s.lineTo(0.14, 2.3); s.lineTo(0.6, 2.3); s.lineTo(0, 3.4); s.lineTo(-0.6, 2.3); s.lineTo(-0.14, 2.3); }
           else { s.moveTo(-0.14, 0); s.lineTo(0.14, 0); s.lineTo(0.14, 2.24); s.lineTo(d * 0.7, 2.24); s.lineTo(d * 0.7, 2.8); s.lineTo(d * 1.5, 2.1); s.lineTo(d * 0.7, 1.4); s.lineTo(d * 0.7, 1.96); s.lineTo(-0.14 * d * d, 1.96); s.lineTo(-0.14, 1.96); }
@@ -345,7 +345,7 @@
               who.userData.legs[0].rotation.x = Math.sin(th.step) * 0.6; who.userData.legs[1].rotation.x = -Math.sin(th.step) * 0.6;
             }
             else if (th.oneway) { var ow = oneWays.take(); place(ow, th.at, th.th); ow.userData.board.scale.x = th.oneway; }
-            else if (th.arrows) { var a = arrows.take(); place(a, th.at, th.th); a.userData.paint.color.set(dark ? 0xd9dde3 : 0xf2f2ee); a.userData.marks.forEach(function (mk) { var c = th.dirs[mk.lane]; mk.mesh.visible = c != null && (mk.d === c || (Math.abs(c) === 2 && (mk.d === 0 || mk.d === c / 2))); }); }
+            else if (th.arrows) { var a = arrows.take(); place(a, th.at, th.th); a.userData.paint.color.set(dark ? 0xd9dde3 : 0xf2f2ee); a.userData.marks.forEach(function (mk) { var c = th.dirs[mk.lane]; mk.mesh.visible = c != null && (c === 3 || mk.d === c || (Math.abs(c) === 2 && (mk.d === 0 || mk.d === c / 2))); }); }
             else if (th.side) { var sc = cars.take(); place(sc, th.at, th.th); dressCar(sc, th.side, false, dark, dark ? 0.4 : 0); sc.userData.frame.visible = false; }
             else if (th.car) {
               var c = cars.take(); place(c, th.at, th.th);
