@@ -9,7 +9,7 @@ var WALL_NEXT = null;                                    // set by the level pag
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 35 coins at most; coins earned over that are lost. Coins: 5 for 80%, 10 for 85%, 15 for 90%, 20 for 95% and 25 for the whole wall; a score in between pays as the lower one. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 35 coins at most; coins earned over that are lost. Coins: 5 for 80%, 10 for 85%, 15 for 90%, 20 for 95% and 25 for the whole wall; a score in between pays as the lower one. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either Summative (it counts: once every 48 hours, up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or Formative (for fun: no coins, unlimited). The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   height: 296,
   ownLevels: true,                                     // levels are chosen on the game's own level page
@@ -418,13 +418,40 @@ var WALL_NEXT = null;                                    // set by the level pag
       if (!st.render(ctx, dark, api.reduceMotion)) { v3.failed = true; return false; }
       return true;
     }
+    // ---- When a round ends: three round buttons for home, playing the level again, and the next level.
+    var E_Y = WY + WH / 2 + 78, END = [{ what: "home", sign: "\ud83c\udfe0", x: WX + WW / 2 - 62 }, { what: "again", sign: "\u21ba", x: WX + WW / 2 }, { what: "next", sign: "\u27a1\ufe0f", x: WX + WW / 2 + 62 }];
+    function nextOpen() { return isOpen(api.level + 1); }
+    function endTap(pos) {
+      for (var i = 0; i < END.length; i++) {
+        var b = END[i];
+        if (Math.pow(pos.x - b.x, 2) + Math.pow(pos.y - E_Y, 2) > 26 * 26) continue;
+        if (b.what === "home") { sfx("tap"); api.restart(); }
+        else if (b.what === "again") { WALL_NEXT = { mode: passed(api.level) ? "form" : "first" }; api.restart(); }     // a level already passed is replayed for fun
+        else if (!nextOpen()) say("Level " + (api.level + 2) + " is locked: pass this one first");
+        else startLevel(api.level + 1, passed(api.level + 1) ? "form" : "first");
+        return;
+      }
+    }
+    function endButtons(ctx) {
+      END.forEach(function (b) {
+        var dim = b.what === "next" && !nextOpen();
+        ctx.globalAlpha = dim ? 0.45 : 1;
+        ctx.fillStyle = api.col.card; ctx.beginPath(); ctx.arc(b.x, E_Y, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = api.col.go; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = api.col.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = (b.what === "again" ? "700 26px" : "20px") + " 'Atkinson Hyperlegible', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', Arial, sans-serif";
+        ctx.fillText(b.sign, b.x, E_Y + 1);
+        ctx.globalAlpha = 1; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+      });
+      if (g.noteT > 0) api.plate(ctx, g.note, WX + WW / 2, E_Y + 40, "signal");
+    }
     function words(ctx) {
       var cx = WX + WW / 2, cy = WY + WH / 2;
       if (g.cleared) { api.big(ctx, g.score >= 100 ? "Wall broken" : g.score + "% broken", cx, cy);
         if (g.fined !== undefined) api.plate(ctx, "Lower than before: \u2212" + g.fined + " coins", cx, cy + 34, "signal");
-        else api.plate(ctx, g.mode === "form" ? "For fun: no coins. Tap to go on" : "+" + g.earned + " coins" + (g.full ? " (wallet full: " + WALLET + ")" : ""), cx, cy + 34, "go"); }
+        else api.plate(ctx, g.mode === "form" ? "For fun: no coins" : "+" + g.earned + " coins" + (g.full ? " (wallet full: " + WALLET + ")" : ""), cx, cy + 34, "go"); endButtons(ctx); }
       else if (false) { }
-      else if (g.over) { api.plate(ctx, "Time is up: " + broken() + "% broken, " + PASS + "% needed", cx, cy - 16, "signal"); api.plate(ctx, g.mode === "sum" ? "\u2212" + g.fined + " coins. Tap to go on" : "Tap to try again", cx, cy + 18, g.mode === "sum" ? "signal" : "ink"); }
+      else if (g.over) { api.plate(ctx, "Time is up: " + broken() + "% broken, " + PASS + "% needed", cx, cy - 16, "signal"); if (g.mode === "sum") api.plate(ctx, "\u2212" + g.fined + " coins", cx, cy + 18, "signal"); endButtons(ctx); }
       else if (g.noteT > 0) api.plate(ctx, g.note, cx, cy, "signal");
       else if (!g.started && g.screen === "play" && !g.infoOpen) api.plate(ctx, "Press and hold to push", cx, cy, "ink");
     }
@@ -438,7 +465,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       shop: shop, buttons: { B_BREAK: B_BREAK, B_FREEZE: B_FREEZE, B_SHOP: B_SHOP, rowBox: rowBox, DONE: DONE },
       step: function (dt) {
         if (g.shopNoteT > 0) g.shopNoteT -= dt;
-        if (g.screen === "map" && g.noteT > 0) g.noteT -= dt;
+        if ((g.screen === "map" || g.cleared || g.over) && g.noteT > 0) g.noteT -= dt;
         if (g.cleared || g.over || g.shopOpen || g.infoOpen || g.screen !== "play") return;     // the home page, the Shop and the rules pause the game
         if (g.started) {                                   // the clock, unless it is frozen
           if (g.frozen > 0) g.frozen -= dt; else g.left -= dt;
@@ -528,9 +555,8 @@ var WALL_NEXT = null;                                    // set by the level pag
           return;
         }
         if (g.screen === "map") { mapTap(pos); return; }
-        if (g.cleared) { api.restart(); return; }          // after a round for fun: back to the home page
+        if (g.cleared || g.over) { endTap(pos); return; }    // the round is over: only the three round buttons do anything
         if (hit(pos, B_INFO)) { g.infoOpen = true; g.infoY = 0; g.holding = false; sfx("tap"); return; }
-        if (g.over) { if (g.mode === "sum") api.restart(); else { WALL_NEXT = { mode: g.mode }; api.restart(); } return; }   // a failed counted redo is spent: back to the home page
         if (hit(pos, B_BREAK)) { useBreak(); return; }
         if (hit(pos, B_FREEZE)) { useFreeze(); return; }
         if (pos.y < TOP) return;
@@ -558,7 +584,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         return true;
       },
       status: function () {
-        if (g.over) return ["Time is up", "Tap to try again"];
+        if (g.over) return ["Time is up", "Home, play again or next level"];
         if (g.screen === "home") return ["Tap play to start", shop.coins + " coins"];
         if (g.screen === "map") return ["Choose a level", "Passed levels show your accuracy"];
         return [broken() + "% of the bricks broken (" + PASS + "% passes)", Math.ceil(g.left) + "s left of " + g.limit + "s"];
