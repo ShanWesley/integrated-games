@@ -430,7 +430,7 @@
       function jn(k) {
         if (jnCache[k]) return jnCache[k];
         var major = k % 2 === 1, r1 = hash(k * 5.7 + n * 1.3 + 2), r2 = hash(k * 9.1 + n * 2.9 + 5), r3 = hash(k * 3.9 + n * 4.1 + 8), r4 = hash(k * 7.3 + n * 0.7 + 1);
-        var j = { major: major, cross: r1 < 0.13 ? "east" : (r1 < 0.26 ? "west" : "two"), left: false, right: false, lights: "shared" };
+        var j = { major: major, cross: r1 < 0.08 ? "east" : (r1 < 0.16 ? "west" : "two"), left: false, right: false, lights: "shared" };
         if (major) {
           j.half = 15; j.back = 15;
           var sd = sidesOf(k); j.left = sd.left; j.right = sd.right;
@@ -459,7 +459,7 @@
       }
       function isMajor(k) { return k % 2 === 1; }
       function sidesOf(k) {                                 // which turns major junction k offers
-        var r1 = hash(k * 5.7 + n * 1.3 + 2), r3 = hash(k * 3.9 + n * 4.1 + 8), cross = r1 < 0.13 ? "east" : (r1 < 0.26 ? "west" : "two");
+        var r1 = hash(k * 5.7 + n * 1.3 + 2), r3 = hash(k * 3.9 + n * 4.1 + 8), cross = r1 < 0.08 ? "east" : (r1 < 0.16 ? "west" : "two");
         var out = { left: cross !== "east", right: cross !== "west" };
         if (cross === "two" && r3 < 0.5) { if (r3 < 0.25) out.right = false; else out.left = false; }
         return out;
@@ -534,6 +534,13 @@
         }
         var m = (g.t + hash(k + 7) * M_CYCLE) % M_CYCLE;
         if (jn(k).lights === "shared") return m < 10 ? "green" : (m < 12.5 ? "amber" : "red");   // one light for every lane
+        // On some one-way streets nothing comes the other way, so every lane goes at once. After
+        // about 4 to 6 cars' worth of green the turn arrows end and only straight on stays green.
+        if (oneWayAt(junctionAt(k) - 1) && hash(k * 4.3 + n * 1.9 + 6) < 0.65) {
+          var all = (4 + Math.floor(hash(k * 8.7 + n + 3) * 3)) * 1.6, turnOnly = Math.abs(laneCode(k, lane)) === 1;
+          if (turnOnly) return m < all ? "green" : (m < all + 2 ? "amber" : "red");
+          return m < all + 5 ? "green" : (m < all + 7.5 ? "amber" : "red");
+        }
         if (lane === 0 && jn(k).left) return m < 10.5 ? "red" : (m < 15.5 ? "green" : (m < 17.5 ? "amber" : "red"));
         return m < 8 ? "green" : (m < 10.5 ? "amber" : "red");
       }
@@ -899,6 +906,8 @@
         var radius = Math.max(6, turnRadius(k, dir) - (start - (junctionAt(k) - TURN_LEAD))), lanesNew = lanesAfter(k);
         g.turning = { k: k, dir: dir, start: start, len: radius * Math.PI / 2, lane: Math.min(nearestLane(), lanesNew - 1) }; g.turns++;
         if (g.centring) g.lane = Math.min(g.lane, lanesNew - 1);
+        // Self-driving turns into the nearest lane of the new road: the right lane after a right turn, the left lane after a left turn.
+        if (selfDriving() && g.centring) { g.lane = dir > 0 ? lanesNew - 1 : 0; g.turning.lane = g.lane; g.laneWait = Math.max(g.laneWait || 0, g.turning.len / 6 + 3); }     // and stays in it for a moment after
         // Turning onto a road with fewer lanes, you have to move over as you go round. The cars beside
         // you in that lane carry straight on instead of turning with you, so the lane is yours.
         if (nearestLane() > lanesNew - 1) g.cars.forEach(function (c) { if (c.lane >= lanesNew - 1 && Math.abs(c.s - g.s) < 32) placeCar(c, 300, 430); });
@@ -1168,7 +1177,7 @@
         if (navOn() && g.acc && g.centring) {
           var nav = nextMajor(g.s + 2.3), needLane = laneFor(nav.k, nav.want, g.lane);
           g.navNear = nav.stop - g.s < 260;
-          if (nav.stop - g.s < 860 && g.lane !== needLane && Math.abs(g.x - LANES[g.lane]) < 0.3 && !solidAt(g.s)) {
+          if (!g.turning && nav.stop - g.s < 860 && g.lane !== needLane && Math.abs(g.x - LANES[g.lane]) < 0.3 && !solidAt(g.s)) {
             var side = needLane > g.lane ? 1 : -1, target = g.lane + side, room = true;
             g.cars.forEach(function (c) {
               var d = c.s - g.s;
@@ -1745,7 +1754,7 @@
         var signs = [12];
         for (var sk = k0; sk < k0 + 4; sk++) signs.push(junctionAt(sk) + halfOf(sk) + 16);
         signs.forEach(function (s) { if (s > s0 + 2 && s < sEnd - 2) things.push({ at: onRoad(s, roadHalfAt(s) + 1.7), limit: limitShown(s), na: set.region === "na", unit: set.unit, th: poseAt(s).th }); });
-        g.cars.forEach(function (c) { if (c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, c.x), car: c, th: poseAt(c.s).th - (c.turning || 0) * (c.yaw || 0), braking: c.v < c.base * 0.6, locked: c === g.lead && g.acc }); });
+        g.cars.forEach(function (c) { if (c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, c.x), car: c, th: poseAt(c.s).th + (c.turning || 0) * (c.yaw || 0), braking: c.v < c.base * 0.6, locked: c === g.lead && g.acc }); });
         g.onc.forEach(function (c) { if (!c.gone && c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, OPP_LANES[c.lane]), car: c, front: true, th: poseAt(c.s).th + Math.PI }); });
         if (sink) {
           // The 3D view takes it from here: it places every thing in the scene and draws your car.
