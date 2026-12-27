@@ -357,8 +357,9 @@
         envScene.add(new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), new THREE.MeshBasicMaterial({ map: dome, side: THREE.BackSide })));
         var bright = new THREE.Mesh(new THREE.SphereGeometry(6, 16, 12), new THREE.MeshBasicMaterial({ color: look.lightColour || 0xffffff })); bright.position.set(-14, 22, -28); envScene.add(bright);
         pmrem = new THREE.PMREMGenerator(gl); env = pmrem.fromScene(envScene, 0.03); scene.environment = env.texture;   // so shiny things reflect the room
-        var cam = new THREE.PerspectiveCamera(view === "front" ? 58 : 70, pxW / pxH, 2, 14000);
-        if (view === "front") { cam.position.set(0, 64, 150); cam.lookAt(0, 52, -130); } else { cam.position.set(0, 120, 95); cam.lookAt(0, 0, -17); }
+        var cam = new THREE.PerspectiveCamera(view === "stand" ? 74 : (view === "front" ? 58 : 70), pxW / pxH, 2, 14000);
+        if (view === "stand") { cam.position.set(0, 118, 235); cam.lookAt(0, 92, -130); }      // standing in the room at eye height, looking straight across it
+        else if (view === "front") { cam.position.set(0, 64, 150); cam.lookAt(0, 52, -130); } else { cam.position.set(0, 120, 95); cam.lookAt(0, 0, -17); }
         cam.updateMatrixWorld();
         gl.render(scene, cam);
         var c = out.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = "high";

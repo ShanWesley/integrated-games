@@ -481,10 +481,9 @@ var WALL_NEXT = null;                                    // set by the level pag
       if (!st) build3d();
       if (!st) return false;
       var col = api.col, dark = window.Stage3D.dark(), dt = st.dt;
-      st.backdrop(g.scenery ? null : col.paper);
-      // You are standing up, so your eyes are above the wall: you look down on it a little and see its top.
-      st.view({ pos: [0, 175, 400], look: [0, 42, 0], fov: 37, upright: true });
-      v3.ledge.material = st.mat(col.line, "rough");
+      st.backdrop(g.scenery ? null : col.paper, g.scenery);
+      st.view(null);                                       // the wall floats in the air in front of you, facing you
+      v3.ledge.material = st.mat(col.line, "rough"); v3.ledge.visible = !g.scenery;      // the imagined wall floats: no ledge under it
       var ox = WX + (WW - g.cols * BS) / 2 - viewShift(), oy = WY + (WH - g.rows * BS) / 2;
       var exact = g.strength / 100 * g.blocks, shown = Math.ceil(exact - 1e-9);
       var shaking = g.inZone && !api.reduceMotion && !g.cleared;
@@ -504,8 +503,8 @@ var WALL_NEXT = null;                                    // set by the level pag
         if (!here) continue;
         v3.grow[idx] = Math.min(1, v3.grow[idx] + dt * 4);
         var lastOne = i === shown - 1, k = (0.35 + 0.65 * v3.grow[idx]) * (lastOne ? 0.6 + 0.4 * Math.max(0, exact - (shown - 1)) : 1);
-        m.scale.set((BS - 3) * k, (BS - 3) * k, 18 * k);
-        m.material = st.mat(brickColour(idx), lastOne && g.inZone ? "glow" : "rough", g.scenery ? 0.86 : 1);     // the wall is imagined: you can just see your room through it
+        m.scale.set((BS - (g.scenery ? 7 : 3)) * k, (BS - (g.scenery ? 7 : 3)) * k, (g.scenery ? 8 : 18) * k);     // in a room the bricks float apart as thin tiles, so you see the room between them
+        m.material = st.mat(brickColour(idx), lastOne && g.inZone ? "glow" : "rough", g.scenery ? 0.92 : 1);     // the wall is imagined: you can just see your room through it
         st.put(m, bx + sx, by + sy, lastOne && g.inZone ? 3 : 0);
       }
       var zc = zoneCentre(), zw = zoneHalf();
@@ -692,7 +691,8 @@ var WALL_NEXT = null;                                    // set by the level pag
     // the wall slides the other way.
     function handRest() { return { x: shop.hand === "left" ? 52 : 208, y: H + 6 }; }
     function handAim(pos) { g.reach = true; g.aim = { x: Math.max(WX + 8, Math.min(WX + WW - 8, pos.x)), y: Math.max(WY + 6, Math.min(H - 30, pos.y)) }; }
-    function viewShift() { return (g.spot || 0) * 24; }
+    var WALK = 46, WALL_Z = 300;                           // how far you can step to each side, and how far in front of you the wall floats
+    function viewShift() { return (g.spot || 0) * WALK * 250 / WALL_Z; }
     function handStep(dt) {
       var to = g.aim || handRest(), k = Math.min(1, dt * 12);
       if (!g.hand) g.hand = handRest();
@@ -722,6 +722,105 @@ var WALL_NEXT = null;                                    // set by the level pag
       ctx.beginPath(); ctx.moveTo(-side * 16, 6); ctx.lineTo(-side * 29, -6); ctx.stroke();
       ctx.restore();
       if (g.holding) { ctx.strokeStyle = g.inZone ? api.col.go : api.col.signal; ctx.globalAlpha = 0.7; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx, hy + 4, 34 + 3 * Math.sin(Date.now() / 90), 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
+    }
+    // ---- The place you are standing in, drawn with real depth: the floor runs away from you to a back
+    // wall, with walls at the sides and a ceiling above, all seen from eye height. Things nearer to you
+    // slide further as you walk (camX), the way they do in a real room.
+    function room(ctx, id, camX, bob, dark) {
+      var F = 250, HOR = 150 + bob, EYE = 150, HW = 330, HT = 330, NEAR = 60;
+      var kind = id.indexOf("balcony") === 0 ? "balcony" : (id.indexOf("bedroom") === 0 ? "bedroom" : "home"), winter = id.indexOf("winter") > 0;
+      var FAR = kind === "home" ? 620 : (kind === "bedroom" ? 540 : 430);
+      function P(x, y, z) { return [160 + (x - camX) * F / z, HOR + (EYE - y) * F / z]; }
+      function quad(fill, a, b, c, d) { ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fill(); }
+      function line(stroke, w, a, b) { ctx.strokeStyle = stroke; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+      // A box standing on the floor: front face, top, and the side that faces you.
+      function box(x0, x1, y0, y1, z0, z1, front, top, side) {
+        quad(top, P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1));
+        if (x0 > camX) quad(side, P(x0, y0, z0), P(x0, y1, z0), P(x0, y1, z1), P(x0, y0, z1));
+        if (x1 < camX) quad(side, P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1));
+        quad(front, P(x0, y0, z0), P(x1, y0, z0), P(x1, y1, z0), P(x0, y1, z0));
+      }
+      function floor(base, seam, step) {
+        quad(base, P(-HW * 3, 0, NEAR), P(HW * 3, 0, NEAR), P(HW * 3, 0, FAR), P(-HW * 3, 0, FAR));
+        for (var x = -HW; x <= HW; x += step) line(seam, 1, P(x, 0, NEAR), P(x, 0, FAR));
+        for (var z = 120; z < FAR; z += 100) line(seam, 0.7, P(-HW, 0, z), P(HW, 0, z));
+      }
+      function lamp(x, z, shade) {
+        line("#2a2a2a", 1.2, P(x, HT, z), P(x, 262, z));
+        var a = P(x - 9, 262, z), b = P(x + 9, 262, z), c = P(x + 30, 236, z), d = P(x - 30, 236, z); quad(shade, a, b, c, d);
+        ctx.fillStyle = "rgba(255,236,170,0.9)"; ctx.beginPath(); ctx.ellipse((c[0] + d[0]) / 2, c[1], (c[0] - d[0]) / 2, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      function plant(x, z, s) {
+        box(x - 14 * s, x + 14 * s, 0, 30 * s, z, z + 24 * s, "#c9c3b8", "#a9a295", "#b5aea2");
+        var b = P(x, 30 * s, z + 12 * s); ctx.strokeStyle = winter && kind === "balcony" ? "#6f8f7a" : "#3f9a62"; ctx.lineWidth = 3.2 * s * F / z; ctx.lineCap = "round";
+        [-1.1, -0.55, 0, 0.55, 1.1].forEach(function (t) { var e = P(x + t * 34 * s, (30 + 62 - Math.abs(t) * 22) * s, z + 12 * s); ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.quadraticCurveTo(b[0], e[1], e[0], e[1]); ctx.stroke(); });
+        ctx.lineCap = "butt";
+      }
+      ctx.save();
+      if (kind === "balcony") {
+        // Open air: sky, the town far away, then the balcony floor and its railing.
+        var sky = ctx.createLinearGradient(0, 0, 0, HOR + 20);
+        if (winter) { sky.addColorStop(0, "#9fb0c2"); sky.addColorStop(1, "#dfe6ee"); } else { sky.addColorStop(0, "#6fb6ee"); sky.addColorStop(1, "#d8eefc"); }
+        ctx.fillStyle = sky; ctx.fillRect(-40, -40, 400, 400);
+        if (!winter) { ctx.fillStyle = "rgba(255,244,190,0.95)"; ctx.beginPath(); ctx.arc(250 - camX * 0.02, 62 + bob, 13, 0, Math.PI * 2); ctx.fill(); }
+        quad(winter ? "#e9eef2" : "#8fbf86", P(-9000, 0, 3000), P(9000, 0, 3000), P(9000, -400, 700), P(-9000, -400, 700));
+        var towers = [[-2600, 520, 300], [-2150, 760, 260], [-1700, 430, 340], [-1200, 900, 240], [-800, 560, 300], [-300, 700, 280], [150, 470, 360], [650, 840, 250], [1050, 600, 300], [1500, 950, 260], [1950, 520, 330], [2400, 700, 280]];
+        towers.forEach(function (t, i) {
+          box(t[0], t[0] + t[2], -400, t[1], 3000, 3200, winter ? ["#aab4c0", "#98a4b2", "#b6bfca"][i % 3] : ["#9fb4c8", "#8aa3ba", "#b3c4d4"][i % 3], "#c9d4de", "#7f95aa");
+          ctx.fillStyle = "rgba(255,255,255,0.35)"; for (var wy = 80; wy < t[1] - 60; wy += 110) for (var wx = 40; wx < t[2] - 40; wx += 80) { var w0 = P(t[0] + wx, wy + 50, 3000), w1 = P(t[0] + wx + 36, wy, 3000); ctx.fillRect(w0[0], w0[1], w1[0] - w0[0], w1[1] - w0[1]); }
+        });
+        floor(winter ? "#c9cdd2" : "#c8b79f", winter ? "#aeb4ba" : "#a8977f", 110);
+        quad("#d9d2c6", P(-HW, 0, NEAR), P(-HW, 210, NEAR), P(-HW, 210, FAR), P(-HW, 0, FAR)); quad("#cfc8bb", P(HW, 0, NEAR), P(HW, 210, NEAR), P(HW, 210, FAR), P(HW, 0, FAR));
+        plant(-250, 330, 1.5); plant(245, 350, 1.2);
+        box(110, 210, 0, 62, 250, 320, "#8a6a4a", "#a5805c", "#7a5c40");                 // a small table, with a cup
+        box(150, 166, 62, 78, 276, 290, "#f2f2ee", "#ffffff", "#dcdcd6");
+        quad("rgba(200,230,245,0.28)", P(-HW, 12, FAR), P(HW, 12, FAR), P(HW, 100, FAR), P(-HW, 100, FAR));     // the glass under the rail
+        for (var rx = -HW; rx <= HW; rx += 110) line("#3c4650", 2.2, P(rx, 0, FAR), P(rx, 106, FAR));
+        line("#2f3840", 4, P(-HW, 106, FAR), P(HW, 106, FAR)); line("#3c4650", 2, P(-HW, 12, FAR), P(HW, 12, FAR));
+        if (winter) { line("#ffffff", 2.4, P(-HW, 110, FAR), P(HW, 110, FAR)); ctx.fillStyle = "rgba(255,255,255,0.85)"; for (var sn = 0; sn < 26; sn++) ctx.fillRect((sn * 53 + (Date.now() / 60) * (api.reduceMotion ? 0 : 1) * (0.2 + sn % 3 * 0.1)) % 320, (sn * 97 + (api.reduceMotion ? 0 : Date.now() / 22)) % 300, 1.6, 1.6); }
+      } else {
+        var bed = kind === "bedroom";
+        var wallBack = bed ? (winter ? "#c9b9b0" : "#d9e2dc") : "#c7beb2", wallL = bed ? (winter ? "#b9a89f" : "#c6d1ca") : "#b0a69a", wallR = bed ? (winter ? "#c0afa6" : "#cfd9d3") : "#b8aea2";
+        quad(bed ? "#ece8e1" : "#5b5d60", P(-HW, HT, NEAR), P(HW, HT, NEAR), P(HW, HT, FAR), P(-HW, HT, FAR));              // ceiling
+        if (!bed) { for (var bz = 140; bz < FAR; bz += 120) line("#3f4144", 3 * F / bz * 2, P(-HW, HT, bz), P(HW, HT, bz)); quad("#8e9296", P(-90, HT - 4, NEAR), P(-50, HT - 4, NEAR), P(-50, HT - 4, FAR), P(-90, HT - 4, FAR)); quad("#74787c", P(-90, HT - 4, NEAR), P(-90, HT - 30, NEAR), P(-90, HT - 30, FAR), P(-90, HT - 4, FAR)); quad("#a3a7ab", P(-90, HT - 30, NEAR), P(-50, HT - 30, NEAR), P(-50, HT - 30, FAR), P(-90, HT - 30, FAR)); }
+        floor(bed ? "#b9926b" : "#a8743f", bed ? "#9c7a57" : "#8c5f31", 55);
+        quad(wallBack, P(-HW, 0, FAR), P(HW, 0, FAR), P(HW, HT, FAR), P(-HW, HT, FAR));
+        if (!bed) { for (var by = 14; by < HT; by += 14) line("rgba(120,108,96,0.35)", 0.6, P(-HW, by, FAR), P(HW, by, FAR)); quad("#4a4038", P(-HW, 232, FAR), P(HW, 232, FAR), P(HW, HT, FAR), P(-HW, HT, FAR)); }
+        quad(wallL, P(-HW, 0, NEAR), P(-HW, HT, NEAR), P(-HW, HT, FAR), P(-HW, 0, FAR)); quad(wallR, P(HW, 0, NEAR), P(HW, HT, NEAR), P(HW, HT, FAR), P(HW, 0, FAR));
+        var glass = bed && winter ? "#2c3a5c" : "#cfe9f7";
+        if (bed) {                                         // a window on the back wall, with curtains
+          quad("#ffffff", P(-105, 95, FAR), P(105, 95, FAR), P(105, 255, FAR), P(-105, 255, FAR)); quad(glass, P(-97, 103, FAR), P(97, 103, FAR), P(97, 247, FAR), P(-97, 247, FAR));
+          if (!winter) quad("#8cc58f", P(-97, 103, FAR), P(97, 103, FAR), P(97, 150, FAR), P(-97, 150, FAR)); else { ctx.fillStyle = "#f4f0d8"; var mo = P(50, 215, FAR); ctx.beginPath(); ctx.arc(mo[0], mo[1], 5, 0, Math.PI * 2); ctx.fill(); }
+          line("#ffffff", 2, P(0, 103, FAR), P(0, 247, FAR)); line("#ffffff", 2, P(-97, 175, FAR), P(97, 175, FAR));
+          quad(winter ? "#9c5a4a" : "#e6b86a", P(-140, 80, FAR - 6), P(-92, 80, FAR - 6), P(-100, 268, FAR - 6), P(-140, 268, FAR - 6)); quad(winter ? "#9c5a4a" : "#e6b86a", P(92, 80, FAR - 6), P(140, 80, FAR - 6), P(140, 268, FAR - 6), P(100, 268, FAR - 6));
+          quad(winter ? "#a8503f" : "#7fb0c9", P(-170, 0.5, 200), P(170, 0.5, 200), P(170, 0.5, 350), P(-170, 0.5, 350));      // rug
+          box(190, HW, 0, 250, 380, FAR, "#8d6b4d", "#a17d5c", "#7a5b40"); line("#5f4631", 1, P(190 + 70, 0, 380), P(190 + 70, 250, 380));     // wardrobe
+          box(-150, 150, 0, 120, FAR - 14, FAR, "#7a5b40", "#8d6b4d", "#6b4f37");                                       // headboard
+          box(-140, 140, 0, 52, 370, FAR - 14, winter ? "#b9483c" : "#f1efe9", winter ? "#cf5a4c" : "#fbfaf6", winter ? "#a03d33" : "#dedbd2");
+          box(-120, -20, 52, 68, FAR - 70, FAR - 18, "#ffffff", "#ffffff", "#e4e4e0"); box(20, 120, 52, 68, FAR - 70, FAR - 18, "#ffffff", "#ffffff", "#e4e4e0");
+          box(-240, -175, 0, 58, FAR - 60, FAR, "#8d6b4d", "#a17d5c", "#7a5b40");                                     // bedside table and its lamp
+          box(-213, -203, 58, 88, FAR - 34, FAR - 26, "#444", "#555", "#333"); quad(winter ? "#ffd98a" : "#f1e6c8", P(-226, 88, FAR - 30), P(-190, 88, FAR - 30), P(-198, 118, FAR - 30), P(-218, 118, FAR - 30));
+          if (winter) { var gl = P(-208, 100, FAR - 30), gr = ctx.createRadialGradient(gl[0], gl[1], 2, gl[0], gl[1], 70); gr.addColorStop(0, "rgba(255,214,130,0.5)"); gr.addColorStop(1, "rgba(255,214,130,0)"); ctx.fillStyle = gr; ctx.fillRect(gl[0] - 70, gl[1] - 70, 140, 140); }
+          plant(250, 300, 1.2);
+        } else {
+          [[-250, -150], [-90, 10], [90, 190]].forEach(function (w, i) { if (i === 1) return; quad("#e9f3f7", P(w[0], 110, FAR), P(w[1], 110, FAR), P(w[1], 215, FAR), P(w[0], 215, FAR)); line("#4a4038", 1, P((w[0] + w[1]) / 2, 110, FAR), P((w[0] + w[1]) / 2, 215, FAR)); });
+          [[170, 290], [340, 460]].forEach(function (w) { quad("#3b3f43", P(-HW, 95, w[0]), P(-HW, 250, w[0]), P(-HW, 250, w[1]), P(-HW, 95, w[1])); quad("#d6ecf6", P(-HW, 103, w[0] + 8), P(-HW, 242, w[0] + 8), P(-HW, 242, w[1] - 8), P(-HW, 103, w[1] - 8)); line("#3b3f43", 1.2, P(-HW, 172, w[0]), P(-HW, 172, w[1])); });
+          quad("#6f5a46", P(HW, 0, 380), P(HW, 215, 380), P(HW, 215, 470), P(HW, 0, 470));                                // a door on the right
+          box(-HW, -HW + 46, 0, 190, 480, 600, "#7d6248", "#96785a", "#6a523c");                                          // shelves at the back on the left
+          [48, 96, 144].forEach(function (sy) { line("#5a4532", 1, P(-HW + 46, sy, 480), P(-HW + 46, sy, 600)); });
+          [-200, 200].forEach(function (cx) { box(cx - 9, cx + 9, 0, HT, 470, 488, "#2d2f31", "#2d2f31", "#232526"); });    // two posts
+          box(-HW + 120, HW - 120, 0, 74, FAR - 44, FAR - 6, "#d7d2c8", "#ebe7de", "#bcb6aa");                           // a counter along the back wall
+          box(60, 84, 74, 100, FAR - 34, FAR - 16, "#b9bcc0", "#d5d8db", "#9da1a5"); plant(-120, FAR - 40, 0.55);
+          lamp(-150, 400, "#3f8f86"); lamp(150, 400, "#3f8f86");
+          var TZ0 = 250, TZ1 = 400, TX = 190;                                                                             // the long table, and two stools
+          [[-TX + 8, TZ1 - 8], [TX - 8, TZ1 - 8], [-TX + 8, TZ0 + 8], [TX - 8, TZ0 + 8]].forEach(function (l) { box(l[0] - 4, l[0] + 4, 0, 72, l[1] - 4, l[1] + 4, "#2f7d5b", "#2f7d5b", "#27694c"); });
+          box(-TX, TX, 72, 79, TZ0, TZ1, "#b98a55", "#d9ad77", "#a57a49");
+          box(-120, -70, 79, 83, 290, 330, "#f4f4f0", "#ffffff", "#deded8"); box(40, 110, 79, 81, 300, 350, "#3a3d41", "#4a4e53", "#2c2f32");
+          [-95, 95].forEach(function (sx) { [[-14, -10], [14, -10], [-14, 10], [14, 10]].forEach(function (l) { line("#2a2c2e", 1.6, P(sx + l[0], 0, 200 + l[1]), P(sx + l[0] * 0.6, 46, 200 + l[1] * 0.6)); }); box(sx - 17, sx + 17, 46, 50, 188, 212, "#3a3d41", "#55595e", "#2c2f32"); });
+        }
+      }
+      ctx.restore();
+      ctx.fillStyle = dark ? "rgba(6,10,26,0.5)" : "rgba(0,0,0,0.1)"; ctx.fillRect(0, 0, 320, H);           // kept a little dim, so the wall in front stands out
     }
     // The bar on the right: the track, the red top, the zone with its yellow ends, and where you are now.
     // It is drawn flat on the glass in front of you, so it stays upright however you look at the wall.
@@ -823,9 +922,8 @@ var WALL_NEXT = null;                                    // set by the level pag
       draw: function (ctx) {
         var scenes = window.SlimeScenes;
         var onPlay = g.screen === "play", bob = onPlay && g.walking && !api.reduceMotion ? Math.sin(Date.now() / 70) * 1.5 : 0;
-        ctx.save(); ctx.translate(160 - (onPlay ? (g.spot || 0) * 46 : 0), 190 + bob * 2); ctx.scale(3, 3); ctx.translate(-160, -190);     // you are standing in the room, so it fills your view: three times the size
-        g.scenery = !!(shop.bg !== "plain" && scenes && scenes.backdrop && scenes.backdrop(ctx, shop.bg, 320, H, !!(window.Stage3D && window.Stage3D.dark())));
-        ctx.restore();
+        g.scenery = shop.bg !== "plain";
+        if (g.scenery) room(ctx, shop.bg, onPlay ? (g.spot || 0) * WALK : 0, bob, !!(window.Stage3D && window.Stage3D.dark()));
         if (draw3d(ctx)) { if (g.screen === "play") gauge2d(ctx); words(ctx); topBar(ctx); if (g.shopOpen) drawShop(ctx); return; }
         var col = api.col, gap = 3;
         var ox = WX + (WW - g.cols * BS) / 2 - viewShift(), oy = WY + (WH - g.rows * BS) / 2;

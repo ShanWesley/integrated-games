@@ -267,13 +267,13 @@
     next: function (id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[(i + 1) % LIST.length].id; return LIST[0].id; },
     has: function (id) { return !!PAINT[id]; },
     // A place as a backdrop for another game, seen from the front. Photographed once and reused.
-    backdrop: function (ctx, id, W, H, dark) {
+    backdrop: function (ctx, id, W, H, dark, view) {
       if (!PAINT[id]) return false;
-      var scale = ctx.getTransform ? ctx.getTransform().a : 1, key = id + "|" + W + "|" + scale.toFixed(3) + "|" + (dark ? 1 : 0);
+      var scale = ctx.getTransform ? ctx.getTransform().a : 1, key = id + "|" + W + "|" + scale.toFixed(3) + "|" + (dark ? 1 : 0) + "|" + (view || "front");
       if (back.key !== key) {
         var cv = back.canvas || (back.canvas = document.createElement("canvas"));
         cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
-        var rooms = window.SlimeRooms, shot = rooms && rooms.ready() && rooms.has(id) ? rooms.shoot(cv, id, cv.width, cv.height, W, H, "front") : null;
+        var rooms = window.SlimeRooms, shot = rooms && rooms.ready() && rooms.has(id) ? rooms.shoot(cv, id, cv.width, cv.height, W, H, view || "front") : null;
         var c = cv.getContext("2d");
         if (!shot) { c.setTransform(cv.width / 320, 0, 0, cv.width / 320, 0, 0); PAINT[id](c, 320, 370); }
         c.setTransform(scale, 0, 0, scale, 0, 0);

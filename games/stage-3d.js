@@ -131,7 +131,8 @@
         group: function () { var gp = new THREE.Group(); scene.add(gp); return gp; },
         // The wall or table behind everything: a colour, or null for see-through with only the
         // shadows showing, so a picture already painted underneath shows through.
-        backdrop: function (css) { back.material = css ? mat(css) : (shadowOnly || (shadowOnly = new THREE.ShadowMaterial({ opacity: 0.32 }))); },
+        backdrop: function (css, bare) { back.visible = !bare;     // bare: nothing behind at all, not even shadows
+          back.material = css ? mat(css) : (shadowOnly || (shadowOnly = new THREE.ShadowMaterial({ opacity: 0.32 }))); },
         toss: toss,
         // Where you look from. null: straight down from above. Otherwise { pos: [x, y, z],
         // look: [x, y, z], fov }, measured from the middle of the game with z as height.
