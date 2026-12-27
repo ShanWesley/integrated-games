@@ -264,6 +264,8 @@
       draw();
     },
     isDark: function () { return dark; },
+    // The theme has just been switched: take the new colours and redraw now, not at the next check.
+    refresh: function () { readTheme(); draw(); },
     // The app slows the backdrop down while a game is being played, and stops it for a game
     // that draws a whole scene of its own, so the game itself stays smooth.
     rate: function (perSecond) { rate = perSecond; }

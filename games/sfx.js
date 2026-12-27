@@ -43,6 +43,9 @@
     rebuild: function () { tone(180, 260, 0.08, 0.07, "triangle"); },
     whoosh:  function () { puff("bandpass", 1800, 200, 0.4, 0.2); tone(300, 80, 0.35, 0.1); },
     crumble: function () { for (var i = 0; i < 5; i++) { puff("bandpass", 1300 - i * 150, 300, 0.14, 0.22, i * 0.07); } tone(90, 45, 0.5, 0.2); },
+    // your own shoes: on a hard floor, and in snow
+    step:    function () { tone(105, 52, 0.07, 0.2); puff("bandpass", 1700, 700, 0.035, 0.13); puff("lowpass", 300, 120, 0.06, 0.12, 0.01); },
+    snowstep:function () { puff("bandpass", 900, 380, 0.2, 0.26); puff("highpass", 2600, 3800, 0.09, 0.07, 0.03); puff("lowpass", 260, 110, 0.12, 0.16, 0.02); },
     // picking up and putting down
     pick:    function () { tone(520, 700, 0.05, 0.07, "triangle"); },
     thud:    function () { tone(150, 60, 0.13, 0.3); puff("lowpass", 500, 150, 0.09, 0.2); },
@@ -81,12 +84,41 @@
       lastAt[name] = now; counts[name] = (counts[name] || 0) + 1;
       try { SOUNDS[name](); } catch (e) {}
     },
-    set: function (v) { on = !!v; },
+    set: function (v) { on = !!v; if (!on) quiet(); else air(); },
+    // A quiet sound that keeps going for a place: "snow" (out in falling snow), "snow-in" (snow
+    // and wind heard from indoors), or nothing. Ask as often as you like; it only changes when the name does.
+    ambient: function (name) { if (name === want) { if (name && !bed) air(); return; } want = name || null; quiet(); air(); },
     isOn: function () { return on; },
-    wake: function () { if (on) ready(); },
+    wake: function () { if (on) { ready(); air(); } },
+    ambientNow: function () { return bed ? want : null; },
     counts: function () { return counts; }
   };
   var counts = {};
+  // The long, soft sound of snow and wind: hiss through a low filter that slowly swells and fades,
+  // with a higher, thinner layer for the snow itself.
+  var want = null, bed = null;
+  function quiet() {
+    if (!bed) return;
+    var b = bed; bed = null;
+    try { b.gain.gain.cancelScheduledValues(ac.currentTime); b.gain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.15); } catch (e) {}
+    setTimeout(function () { b.parts.forEach(function (p) { try { p.stop(); } catch (e) {} }); try { b.gain.disconnect(); } catch (e) {} }, 700);
+  }
+  function air() {
+    if (bed || !want || !on || !ac || ac.state !== "running" || document.hidden) return;
+    try {
+      var inside = want === "snow-in", t = ac.currentTime, gain = ac.createGain(), parts = [];
+      gain.gain.setValueAtTime(0.0001, t); gain.gain.setTargetAtTime(inside ? 0.5 : 1, t, 0.8); gain.connect(out);
+      [[inside ? 260 : 420, 0.5, inside ? 0.11 : 0.16, 0.09], [inside ? 700 : 2600, 0.8, inside ? 0.02 : 0.05, 0.23]].forEach(function (layer) {
+        var src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), swell = ac.createOscillator(), depth = ac.createGain();
+        src.buffer = hiss; src.loop = true; f.type = "bandpass"; f.frequency.value = layer[0]; f.Q.value = layer[1]; g.gain.value = layer[2];
+        swell.frequency.value = layer[3]; depth.gain.value = layer[2] * 0.6; swell.connect(depth); depth.connect(g.gain);      // the gust: louder, softer, louder
+        src.connect(f); f.connect(g); g.connect(gain); src.start(t, Math.random() * 0.5); swell.start(t);
+        parts.push(src, swell);
+      });
+      bed = { gain: gain, parts: parts };
+    } catch (e) { bed = null; }
+  }
+  document.addEventListener("visibilitychange", function () { if (document.hidden) quiet(); else air(); });
   // Browsers only allow sound once you have touched the page, so the first tap or key wakes it.
   ["pointerdown", "keydown"].forEach(function (ev) { document.addEventListener(ev, function () { window.Sfx.wake(); }, true); });
 })();
