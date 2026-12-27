@@ -256,7 +256,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     // While playing: time, the two power-ups and the i button. On the home page: coins on the
     // left, the i button and the Shop on the right, and a big play button in the middle.
     var B_BACK = { x: 6, y: 5, w: 26, h: 26 }, B_TIME = { x: 36, y: 5, w: 44, h: 26 }, B_BREAK = { x: 84, y: 5, w: 98, h: 26 }, B_FREEZE = { x: 186, y: 5, w: 98, h: 26 }, B_INFO = { x: 288, y: 5, w: 26, h: 26 };
-    var B_COINS = { x: 6, y: 5, w: 70, h: 26 }, B_INFO_HOME = { x: 218, y: 5, w: 26, h: 26 }, B_SHOP = { x: 250, y: 5, w: 64, h: 26 }, PLAY = { x: 160, y: 158, r: 38 }, B_HAND = { x: 100, y: 222, w: 120, h: 28 };
+    var B_COINS = { x: 6, y: 5, w: 70, h: 26 }, B_INFO_HOME = { x: 218, y: 5, w: 26, h: 26 }, B_SHOP = { x: 250, y: 5, w: 64, h: 26 }, PLAY = { x: 160, y: 158, r: 38 }, B_HAND = { x: 88, y: 222, w: 112, h: 28 }, B_HAND_INFO = { x: 208, y: 223, w: 26, h: 26 };
     var RULES = [
       "Press and hold to raise the bar on the right. Let go to lower it. Holding Space works too.",
       "Keep the bar inside the green zone to break bricks. Its two yellow ends break them at half the rate. Outside it the wall slowly rebuilds, and hitting the red top rebuilds 10% of it.",
@@ -425,6 +425,15 @@ var WALL_NEXT = null;                                    // set by the level pag
       ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
       ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(PLAY.x - 11, PLAY.y - 18); ctx.lineTo(PLAY.x + 20, PLAY.y); ctx.lineTo(PLAY.x - 11, PLAY.y + 18); ctx.closePath(); ctx.fill();
       tile(ctx, B_HAND, "Hand: " + (shop.hand === "left" ? "left" : "right"), "line", true);
+      infoButton(ctx, B_HAND_INFO);
+      if (g.handNote) {                                    // what the Hand button means, on a small card above it
+        var lines = ["This is the hand you push the wall with.", "Tap the button to switch between your", "left and right hand. It is only for looks:", "the game plays the same with either,", "and your choice is remembered."];
+        var cardH = 16 + lines.length * 15, cardY = B_HAND.y - cardH - 8;
+        ctx.globalAlpha = 0.97; ctx.fillStyle = col.card; ctx.fillRect(34, cardY, 252, cardH); ctx.globalAlpha = 1;
+        ctx.strokeStyle = "#1f7ae0"; ctx.lineWidth = 2; ctx.strokeRect(34, cardY, 252, cardH);
+        ctx.fillStyle = col.ink; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.font = "12.5" + font;
+        lines.forEach(function (t, i) { ctx.fillText(t, 160, cardY + 20 + i * 15); });
+      }
       if (g.infoOpen) drawInfo(ctx);
     }
     // The rules card scrolls: drag it up and down (or use the arrow keys); Done closes it.
@@ -931,8 +940,10 @@ var WALL_NEXT = null;                                    // set by the level pag
         if (g.shopOpen) { shopTap(pos); return; }
         if (g.infoOpen) { if (hit(pos, DONE)) { g.infoOpen = false; sfx("tap"); } else g.drag = pos.y; return; }
         if (g.screen === "home") {
-          if (hit(pos, B_SHOP)) { g.shopOpen = true; sfx("tap"); }
+          if (g.handNote) { g.handNote = false; sfx("tap"); }      // any tap closes the note about the Hand button
+          else if (hit(pos, B_SHOP)) { g.shopOpen = true; sfx("tap"); }
           else if (hit(pos, B_INFO_HOME)) { g.infoOpen = true; g.infoY = 0; sfx("tap"); }
+          else if (hit(pos, B_HAND_INFO)) { g.handNote = true; sfx("tap"); }
           else if (hit(pos, B_HAND)) { shop.hand = shop.hand === "left" ? "right" : "left"; keep(); sfx("tap"); }
           else if (Math.pow(pos.x - PLAY.x, 2) + Math.pow(pos.y - PLAY.y, 2) < Math.pow(PLAY.r + 8, 2)) { g.screen = "modes"; sfx("confirm"); }
           return;
