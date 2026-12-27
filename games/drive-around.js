@@ -916,7 +916,7 @@
         // is steering. The car follows a set path round the corner (see turnPath), so it arrives in
         // that lane instead of sliding over to it afterwards.
         var from = nearestLane(), into = dir > 0 ? lanesNew - 1 : 0;
-        g.turning = { k: k, dir: dir, start: start, len: radius * Math.PI / 2, lane: into, x0: g.x }; g.turns++;
+        g.turning = { k: k, dir: dir, start: start, len: radius * Math.PI / 2, lane: into, x0: g.x, lanesFrom: lanesAt(g.s) }; g.turns++;
         if (g.centring) g.lane = Math.min(g.lane, lanesNew - 1);
         // Self-driving turns into the nearest lane of the new road: the right lane after a right turn, the left lane after a left turn.
         if (selfDriving() && g.centring) { g.lane = dir > 0 ? into : 0; g.turning.lane = g.lane; g.laneWait = Math.max(g.laneWait || 0, g.turning.len / 6 + 3); }     // and stays in it for a moment after
@@ -940,17 +940,25 @@
       // Where across the road the car should be at this point of the corner it is taking.
       // A real car turns in at once and stays close to the inside of the corner all the way
       // round, straight into the nearest lane; it does not swing wide first and come back in.
-      // The inside kerb of a junction is a quarter of an ellipse, so the car's path is one too:
-      // it starts where the car was and ends in the middle of the lane it is turning into. On a
-      // right turn it also tucks in a little at the middle of the corner, as drivers do.
-      function turnPath() {
-        var T = g.turning, p = clamp((g.s - T.start) / T.len, 0, 1), x1 = LANES[T.lane];
-        var R = T.len / (Math.PI / 2), a = R - T.dir * T.x0, b = R - T.dir * x1;      // how far the car is from the middle of the corner's curve, going in and coming out
-        if (a < 3 || b < 3) return T.x0 + (x1 - T.x0) * p * p * (3 - 2 * p);       // a very tight corner: simply ease across
-        var f = p * Math.PI / 2, rho = a * b / Math.sqrt(Math.pow(b * Math.cos(f), 2) + Math.pow(a * Math.sin(f), 2));
-        return T.dir * (R - rho) + (T.dir > 0 ? TUCK * Math.sin(Math.PI * p) : 0);
+      // So on a right turn the path is measured from the inside edge of the corner itself (a
+      // quarter of an ellipse, as it is drawn): the car keeps its distance from that edge, easing
+      // from where it started to the middle of the right-hand lane, and tucks in a little closer
+      // at the middle of the corner, as drivers do. Every right turn has the same shape that way.
+      var TUCK = 0.55;                                      // metres closer to the inside edge at the middle of a right turn
+      function quarter(from, to, R, p) {                    // from "from" to "to" along a quarter ellipse about the middle of the corner's curve
+        var a = R - from, b = R - to, f = p * Math.PI / 2;
+        if (Math.abs(a - b) < 0.01) return from;
+        return from + (to - from) * (a - a * b / Math.sqrt(Math.pow(b * Math.cos(f), 2) + Math.pow(a * Math.sin(f), 2))) / (a - b);
       }
-      var TUCK = 0.6;                                       // metres closer to the inside kerb at the middle of a right turn
+      function turnPath() {
+        var T = g.turning, p = clamp((g.s - T.start) / T.len, 0, 1), x1 = LANES[T.lane], R = T.len / (Math.PI / 2);
+        if (T.dir < 0) return -quarter(-T.x0, -x1, Math.max(R, 4 - x1, 4 - T.x0), p);      // a left turn: one smooth curve into the left-hand lane
+        var edge0 = rhOf(T.lanesFrom), edge1 = rhOf(lanesAfter(T.k));
+        var edge = quarter(edge0, edge1, Math.max(R, edge0 + 4, edge1 + 4), p);            // the inside edge of the corner, here
+        var gap0 = edge0 - T.x0, gap1 = edge1 - x1;
+        return edge - (gap0 + (gap1 - gap0) * p * p * (3 - 2 * p)) + TUCK * Math.pow(Math.sin(Math.PI * p), 2);
+      }
+      function followTurn(dt) { var to = turnPath(); g.x += clamp(to - g.x, -12 * dt, 12 * dt); }     // the car is on the path, not chasing it
       function routeCheck(k, took) {                        // took: -1 turned left, 0 straight on, 1 turned right
         if (g.free) say(["Turned left", "Straight on", "Turned right"][took + 1], 2);
         else if (took === wantedAt(k)) say(["Turned left", "Straight on", "Turned right"][took + 1] + ": on route", 2.2);
@@ -1229,7 +1237,7 @@
           say(selfDriving() ? "You took over: Self-driving off" : (both ? "You steered: lane centring and ACC off" : "You steered: lane centring off, ACC still on"), 3);
           chime("off");
         }
-        if (g.centring && g.turning && g.turning.x0 !== undefined && g.lane === g.turning.lane && g.s - g.turning.start < g.turning.len + 14) g.x += clamp(8 * (turnPath() - g.x), -8, 8) * dt;      // round a corner, along the set path
+        if (g.centring && g.turning && g.turning.x0 !== undefined && g.lane === g.turning.lane && g.s - g.turning.start < g.turning.len + 14) followTurn(dt);      // round a corner, along the set path
         else if (g.centring) g.x += clamp(2.6 * (LANES[g.lane] - g.x), -2.1, 2.1) * dt * Math.min(1, speed / 4 + 0.15);
         else {
           // Steering yourself: the bends push the car outwards, more so when gravity (and so grip) is low.
@@ -1248,7 +1256,7 @@
             // the new road, and the wheel comes back by itself, gradually, as it straightens up.
             // There is no need to keep holding. Steering the other way takes the car off that path.
             if (g.turning.x0 !== undefined && sinceTurn < g.turning.len + 12 && steerNow * g.turning.dir >= 0) {
-              g.x += clamp(8 * (turnPath() - g.x), -8, 8) * dt;
+              followTurn(dt);
               steerNow = 0; cornering = 0;
             }
           }
