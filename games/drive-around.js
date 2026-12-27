@@ -911,10 +911,11 @@
       function beginTurn(k, dir, start) {
         // Starting the turn late makes it tighter, so that it still comes out on the side road's own lanes.
         var radius = Math.max(6, turnRadius(k, dir) - (start - (junctionAt(k) - TURN_LEAD))), lanesNew = lanesAfter(k);
-        // A right turn comes out in the nearest lane of the new road: its right-hand lane, however
-        // many lanes it has. That holds whoever is steering. The car follows a set path round the
-        // corner (see turnPath), so it arrives in that lane instead of sliding over to it afterwards.
-        var from = nearestLane(), into = dir > 0 ? lanesNew - 1 : Math.min(from, lanesNew - 1);
+        // A turn comes out in the nearest lane of the new road: its right-hand lane after a right
+        // turn, its left-hand lane after a left turn, however many lanes it has. That holds whoever
+        // is steering. The car follows a set path round the corner (see turnPath), so it arrives in
+        // that lane instead of sliding over to it afterwards.
+        var from = nearestLane(), into = dir > 0 ? lanesNew - 1 : 0;
         g.turning = { k: k, dir: dir, start: start, len: radius * Math.PI / 2, lane: into, x0: g.x }; g.turns++;
         if (g.centring) g.lane = Math.min(g.lane, lanesNew - 1);
         // Self-driving turns into the nearest lane of the new road: the right lane after a right turn, the left lane after a left turn.
@@ -1208,7 +1209,7 @@
             else if (!room) g.navWait = true;                    // no room yet: ease off a little to let a gap open
           }
         }
-        var hand = g.steer + (keys.right ? 1 : 0) - (keys.left ? 1 : 0), speed = Math.abs(g.v);
+        var hand = g.steer + (keys.right ? 1 : 0) - (keys.left ? 1 : 0), speed = Math.abs(g.v), xWas = g.x;
         for (var id in pointers) { if (pointers[id].name === "laneL") hand -= 1; if (pointers[id].name === "laneR") hand += 1; }
         // Steering by hand always wins. It switches lane centring off, and the setting
         // "Steering yourself turns off" says whether cruise stays on or goes off with it.
@@ -1234,11 +1235,14 @@
           if (!g.turning && laneWay !== 0 && toCornerNow > 0 && toCornerNow < 45 && steerNow * laneWay > 0) steerNow = 0;
           if (g.turning) {
             var sinceTurn = g.s - g.turning.start;
-            if (cornering && steerNow * g.turning.dir > 0) {
-              // Holding the wheel into the corner: the car follows it round, staying in its lane.
+            // You turned the wheel into the corner, and that starts the whole turn, as in a real car:
+            // the front wheels stay turned, the car goes round in one move into the nearest lane of
+            // the new road, and the wheel comes back by itself, gradually, as it straightens up.
+            // There is no need to keep holding. Steering the other way takes the car off that path.
+            if (g.turning.x0 !== undefined && sinceTurn < g.turning.len + 12 && steerNow * g.turning.dir >= 0) {
               g.x += clamp(8 * (turnPath() - g.x), -8, 8) * dt;
               steerNow = 0; cornering = 0;
-            } else if (!cornering && sinceTurn < g.turning.len + 12 && steerNow * g.turning.dir > 0) { steerNow = 0; if (g.turning.x0 !== undefined) g.x += clamp(8 * (turnPath() - g.x), -8, 8) * dt; }   // just out of the corner: straightening up into the lane, so a late release does no harm
+            }
           }
           if (g.departBack) steerNow = 0;                     // lane departure has the wheel until the car is back in the middle
           g.x += steerNow * 2.3 * Math.min(1, speed / 8) * dt;
@@ -1283,6 +1287,17 @@
           if (g.departPush >= DEPART_HOLD) { g.departYield = g.departSide; g.departYieldT = 5; g.departBack = 0; g.departing = 0; g.departPush = 0; say("Lane departure: you held the wheel, so it lets you through", 2.4); chime("off"); }
         } else if (handWay !== g.departSide || !(g.departCool > 0)) g.departPush = 0;
         g.departWas = g.departing;
+        // How the car looks while it steers. The body points the way it is really moving, so it
+        // swings into a lane change or a corner instead of sliding sideways. The front wheels turn
+        // further than the body, quickly on the way in, and come back gradually as it straightens.
+        var slideV = clamp((g.x - xWas) / Math.max(dt, 0.001), -8, 8), bendNow = turnTerm(g.s), ahead = g.v < -0.2 ? -1 : 1;
+        var headTo = speed > 0.2 ? clamp(ahead * Math.atan2(slideV, Math.max(speed, 3)) + bendNow * 0.12, -0.6, 0.6) : 0;
+        var wheelTo = speed > 0.2 ? clamp(headTo * 1.5 + bendNow * 0.3, -0.62, 0.62) : clamp((g.centring ? 0 : clamp(hand, -1, 1)) * 0.5, -0.62, 0.62);
+        if (bendNow && speed > 0.2) wheelTo = bendNow * Math.max(0.3, bendNow * wheelTo);      // going round a corner, the front wheels are always turned into it
+        if (g.wheelAng === undefined) { g.wheelAng = 0; g.bodyYaw = 0; }
+        var wheelRate = (Math.abs(wheelTo) > Math.abs(g.wheelAng) || wheelTo * g.wheelAng < 0 ? 2.6 : 0.6) * dt;
+        g.wheelAng += clamp(wheelTo - g.wheelAng, -wheelRate, wheelRate);
+        g.bodyYaw += (headTo - g.bodyYaw) * Math.min(1, dt * (Math.abs(headTo) > Math.abs(g.bodyYaw) ? 7 : 2.2));
         // Crossing into another lane over a solid line while steering yourself is a traffic violation.
         var laneNow = nearestLane();
         if (laneNow !== g.wasLane) {
@@ -1815,7 +1830,7 @@
           // The 3D view takes it from here: it places every thing in the scene and draws your car.
           var blinking = hazardOn() ? [-1, 1] : (g.signal ? [g.signal] : []);
           sink.done(things, {
-            colour: col.signal, braking: g.braking || g.aeb, lean: turnTerm(g.s) * 0.12,
+            colour: col.signal, braking: g.braking || g.aeb, lean: g.bodyYaw || 0, wheel: g.wheelAng || 0,
             lift: 0,
             sides: blinking, blink: blinking.length > 0 && Math.floor((hazardOn() ? g.t : g.signalT) / 0.35) % 2 === 0,
             faded: g.safe > 0 && Math.floor(g.t / 0.12) % 2 === 0

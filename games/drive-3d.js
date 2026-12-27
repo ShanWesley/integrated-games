@@ -127,10 +127,11 @@
         u.tail = new THREE.MeshBasicMaterial({ color: 0x8f2019, fog: false });
         u.head = new THREE.MeshBasicMaterial({ color: 0xf4f1dc, fog: false });
         car.add(new THREE.Mesh(shellShape, u.body)); car.add(new THREE.Mesh(cabinShape, glass)); car.add(new THREE.Mesh(roofShape, u.body)); car.add(new THREE.Mesh(pillarShape, u.body));
+        u.front = [];                                       // the two front wheels, which turn when the car steers
         [[-0.85, 1.4], [0.85, 1.4], [-0.85, -1.42], [0.85, -1.42]].forEach(function (w) {
-          var wheel = new THREE.Mesh(wheelShape, tyre); wheel.position.set(w[0], 0.36, w[1]); car.add(wheel);
-          var disc = new THREE.Mesh(rimShape, rim); disc.position.set(w[0], 0.36, w[1]); car.add(disc);
-          var hub = new THREE.Mesh(hubShape, trim); hub.position.set(w[0], 0.36, w[1]); car.add(hub);
+          var whole = new THREE.Group(); whole.position.set(w[0], 0.36, w[1]);
+          whole.add(new THREE.Mesh(wheelShape, tyre)); whole.add(new THREE.Mesh(rimShape, rim)); whole.add(new THREE.Mesh(hubShape, trim));
+          car.add(whole); if (w[1] < 0) u.front.push(whole);
         });
         // Rear: wide lamps joined by a slim strip, a dark lower bumper, twin tailpipes and a number plate.
         car.add(box(0.62, 0.15, 0.08, u.tail, -0.6, 0.9, 2.46)); car.add(box(0.62, 0.15, 0.08, u.tail, 0.6, 0.9, 2.46));
@@ -497,6 +498,12 @@
           [cars, trees, poleLights, gantries, signs, arrows, people, oneWays, cacti, towers, palms, shops, lamps, houses].forEach(function (p) { p.finish(); });
           // Your own car, at the middle of everything.
           me.position.set(0, mine.lift, 0); me.rotation.y = -mine.lean;
+          me.userData.front.forEach(function (w) { w.rotation.y = -(mine.wheel || 0); });
+          // The camera stays behind the car as the car swings into a corner or a lane change, so
+          // it is the road that turns in front of you, as it does from the driving seat.
+          var camTurn = (mine.lean || 0) * 0.7;
+          camera.position.set(-Math.sin(camTurn) * 9, 5, Math.cos(camTurn) * 9);
+          camera.rotation.order = "YXZ"; camera.rotation.set(-0.192, -camTurn, 0);
           dressCar(me, mine.colour, mine.braking, dark, 0);
           me.userData.blinkL.visible = mine.blink && mine.sides.indexOf(-1) >= 0; me.userData.blinkR.visible = mine.blink && mine.sides.indexOf(1) >= 0;
           me.traverse(function (o) { if (o.material && o.material.opacity !== undefined && o !== me.userData.frame) { o.material.transparent = mine.faded; o.material.opacity = mine.faded ? 0.45 : 1; } });
