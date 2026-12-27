@@ -1,19 +1,20 @@
-// Pressure wall with yourself in the picture, drawn with three.js.
+// Pressure wall seen through your own eyes, drawn with three.js.
 //
-// You are standing in a room (your home, a bedroom or a balcony), pushing on a wall of tiles that
-// floats in the air at arm's length. The view is pulled back behind your pushing shoulder, so you
-// see all of yourself: your head, shirt, trousers and shoes, and the arm that runs from your
-// shoulder to the hand on the wall. The room has real furniture in it: a beige cloth sofa, a
-// television with no frame round its screen, and a clock in the wall that shows the real time.
+// You are standing in a room (your home, a bedroom or a balcony). A small wall of tiles floats in
+// the air at arm's length. Your body is really there: your arm runs from your shoulder to the
+// squared, game-style hand that pushes on the wall, and you cast your own shadow. The room has
+// real furniture in it: a beige cloth sofa, a television with no frame round its screen, and a
+// clock in the wall that shows the real time.
 //
 // Sizes are in centimetres. x is left and right, y is up, and you look towards minus z.
 // The game asks for one picture at a time: WallPOV.get(320, 296).draw(ctx, whatToShow).
 (function () {
   var WALL_Z = -50;         // how far in front of you the tiles float
-  var PITCH = 21;           // from the middle of one tile to the middle of the next
-  var TILE = 17;            // the size of one tile
-  var WALL_Y = 138;         // the height of the middle of the wall: about chest height
-  var STEP = 42;            // how far you can walk to each side
+  var EYE = 160;            // how high your eyes are
+  var PITCH = 6.33;         // from the middle of one tile to the middle of the next
+  var TILE = 4.9;           // the size of one tile
+  var WALL_Y = 152;         // the height of the middle of the wall: a little below your eyes
+  var STEP = 8;             // how far you can walk to each side
   var one = null;
 
   // ---- A repeatable "random" number maker, so every texture looks the same each time.
@@ -131,8 +132,8 @@
     var THREE = window.THREE;
     var gl = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: false });
     gl.outputEncoding = THREE.sRGBEncoding; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
-    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(47, W / H, 3, 14000);
-    camera.setViewOffset(W, H, 20, -16, W, H);            // the bar of buttons is on top and the pressure bar on the right: the middle of the picture is a little left and low
+    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, W / H, 3, 14000);
+    camera.setViewOffset(W, H, 23, -18, W, H);            // the bar of buttons is on top and the pressure bar on the right: straight ahead is a little left and low
     camera.rotation.order = "YXZ";
     var hemi = new THREE.HemisphereLight(0xffffff, 0xb9ad9a, 0.8), sun = new THREE.DirectionalLight(0xffffff, 0.55), lamp = new THREE.PointLight(0xffd9a0, 0, 900, 1.4);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0015; sun.shadow.normalBias = 1.2;
@@ -274,7 +275,7 @@
     var nail = M("#e9c4a8", { rough: 0.35 }), shirt = M("#5d7f96", { tex: "knit", rx: 6, ry: 6, rough: 1 }), jeans = M("#ffffff", { tex: "denim", rx: 4, ry: 10, rough: 1 });
     var shoeTop = M("#4d5a6a", { tex: "knit", rx: 3, ry: 3, rough: 0.9 }), sole = M("#f4f4f1", { rough: 0.7 }), lace = M("#e9e9e6");
     var me = new THREE.Group(); scene.add(me);
-    // Your head, seen from behind: hair over the top and back, ears, and your neck.
+    // Your head (it is behind your eyes, so you only ever see its shadow): hair, ears, and your neck.
     var hair = M("#2a1c14", { tex: "knit", rx: 5, ry: 5, rough: 1 });
     var head = mesh(SPH, skinFine, me); head.scale.set(8.8, 10.8, 9.8); head.position.set(0, 163, 9);
     var hairCap = mesh(SPH, hair, me); hairCap.scale.set(9.3, 10.6, 10.2); hairCap.position.set(0, 165.4, 10.8);
@@ -384,12 +385,9 @@
           }
           // Where you stand, and where you look.
           var camX = s.spot * STEP, amp = s.walk || 0, ph = s.phase || 0, bob = s.reduce ? 0 : Math.abs(Math.sin(ph)) * 1.1 * amp;
-          // The view is pulled back behind your pushing shoulder, so all of you is in the picture
-          // with the wall in front of you. It follows you a little as you walk.
-          var side = s.hand === "left" ? -1 : 1, follow = camX * 0.45;
-          var V = window.WallPOV.view;
-          if (camera.fov !== V.fov) { camera.fov = V.fov; camera.updateProjectionMatrix(); }
-          camera.position.set(side * V.pos[0] + follow, V.pos[1], V.pos[2]); camera.lookAt(side * V.look[0] + follow, V.look[1], V.look[2]); camera.updateMatrixWorld();
+          // You see through your own eyes, looking straight ahead at the wall.
+          var side = s.hand === "left" ? -1 : 1;
+          camera.position.set(camX, EYE + bob, 0); camera.rotation.set(0, 0, 0); camera.updateMatrixWorld();
           me.position.set(camX, bob, 0);
           sun.position.set(camX * 0 + room.sunAt[0], room.sunAt[1], room.sunAt[2]); sun.target.position.set(0, 0, -150); sun.target.updateMatrixWorld();
           legs.forEach(function (l) {
@@ -409,13 +407,10 @@
             }
           } else { aimKey = ""; aimAt = null; }
           var push = s.push || 0;
-          // Where you should stand to push there: the game walks you towards it.
-          this.reach = aimAt ? Math.max(-1, Math.min(1, (aimAt.x - side * 17) / STEP)) : null;
-          var canReach = aimAt && Math.abs(aimAt.x - camX - side * 19) < 56;      // too far along the wall: your arm comes down until you are near again
-          if (canReach) target.set(aimAt.x - camX - side * 0.6, aimAt.y - 8.6, WALL_Z + 3.2 + (1 - push) * 6); else target.set(side * 23, 86, 6);
+          if (aimAt) target.set(aimAt.x - camX - side * 0.6, aimAt.y - 8.6, WALL_Z + 2.4 + (1 - push) * 5.5); else target.set(side * 15, 131, -36);
           var ease = Math.min(1, dt * 12);
-          arm.wrist.lerp(target, ease); arm.k += ((canReach ? 1 : 0) - arm.k) * ease;
-          qT.copy(qHang[side]).slerp(qAim[side], arm.k);
+          arm.wrist.lerp(target, ease); arm.k += ((aimAt ? 1 : 0) - arm.k) * ease;
+          qT.copy(qRest[side]).slerp(qAim[side], arm.k);
           shoulder.set(side * 19, 141, 5); pole.set(side * 0.75, -1, 0.25);
           poseArm(arm, shoulder, arm.wrist, pole, qT);
           // Your other arm hangs by your side.
@@ -431,19 +426,19 @@
             var info = s.tiles[idx], m = tiles[idx], c = idx % s.cols, r = Math.floor(idx / s.cols);
             var x = (c - (s.cols - 1) / 2) * PITCH, y = WALL_Y + ((s.rows - 1) / 2 - r) * PITCH, on = !!(info && info.on);
             if (!first && was[idx] && !on && loose.length < 40) {          // this tile has just broken off: it is knocked towards you and falls
-              var lm = mesh(BOX, m.material, wall); lm.scale.set(TILE, TILE, 2); lm.position.set(x, y, WALL_Z);
-              loose.push({ m: lm, v: [(Math.random() - 0.5) * 90, 20 + Math.random() * 60, -40 - Math.random() * 80], spin: [(Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9], life: 1.5 });
+              var lm = mesh(BOX, m.material, wall); lm.scale.set(TILE, TILE, 0.9); lm.position.set(x, y, WALL_Z);
+              loose.push({ m: lm, v: [(Math.random() - 0.5) * 50, 10 + Math.random() * 30, -20 - Math.random() * 40], spin: [(Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9], life: 1.5 });
             }
             was[idx] = on; m.visible = on;
             if (!on) continue;
-            var k = info.k; m.material = tileMat(info.css, info.glow); m.scale.set(TILE * k, TILE * k, 2 * k);
+            var k = info.k; m.material = tileMat(info.css, info.glow); m.scale.set(TILE * k, TILE * k, 0.9 * k);
             m.position.set(x + (s.shakeX || 0), y + (s.shakeY || 0), WALL_Z + (info.glow ? 0.4 : 0));
           }
           for (var li = loose.length - 1; li >= 0; li--) {
             var o = loose[li]; o.life -= dt; o.v[1] -= 520 * dt;
             o.m.position.x += o.v[0] * dt; o.m.position.y += o.v[1] * dt; o.m.position.z += o.v[2] * dt; o.m.rotation.x += o.spin[0] * dt; o.m.rotation.z += o.spin[1] * dt;
             if (o.m.position.y < TILE / 2 && o.v[1] < 0) { o.m.position.y = TILE / 2; o.v[1] *= -0.35; o.v[0] *= 0.6; o.v[2] *= 0.6; o.spin[0] *= 0.5; o.spin[1] *= 0.5; }
-            var f = Math.min(1, o.life / 0.3); o.m.scale.set(TILE * f, TILE * f, 2 * f);
+            var f = Math.min(1, o.life / 0.3); o.m.scale.set(TILE * f, TILE * f, 0.9 * f);
             if (o.life <= 0) { wall.remove(o.m); loose.splice(li, 1); }
           }
           // The picture is made as sharp as the screen needs, up to a limit that keeps it smooth.
@@ -469,9 +464,6 @@
       return one;
     },
     failed: false,
-    // Where the picture is taken from (for a right-handed player; mirrored for the left hand): behind
-    // your pushing shoulder and above your head, looking down a little at you and the wall.
-    view: { pos: [158, 212, 205], look: [14, 108, -45], fov: 47 },
     STEP: STEP
   };
 })();
