@@ -136,10 +136,10 @@
         // Where you look from. null: straight down from above. Otherwise { pos: [x, y, z],
         // look: [x, y, z], fov }, measured from the middle of the game with z as height.
         view: function (v) {
-          var key = v ? v.pos.join() + "|" + v.look.join() + "|" + v.fov : "";
+          var key = v ? v.pos.join() + "|" + v.look.join() + "|" + v.fov + "|" + (v.upright ? 1 : 0) : "";
           if (key === viewKey) return;
           viewKey = key;
-          if (v) { camHome.set(v.pos[0], v.pos[1], v.pos[2]); camLook = new THREE.Vector3(v.look[0], v.look[1], v.look[2]); camera.up.set(0, 0, 1); camera.fov = v.fov; }
+          if (v) { camHome.set(v.pos[0], v.pos[1], v.pos[2]); camLook = new THREE.Vector3(v.look[0], v.look[1], v.look[2]); camera.up.set(0, v.upright ? 1 : 0, v.upright ? 0 : 1); camera.fov = v.fov; }     // upright: for a scene that stands up in front of you
           else { camHome.set(0, 0, DIST); camLook = null; camera.up.set(0, 1, 0); camera.rotation.set(0, 0, 0); camera.fov = topFov; }
           camera.position.copy(camHome); if (camLook) camera.lookAt(camLook);
           camera.updateProjectionMatrix(); camera.updateMatrixWorld();

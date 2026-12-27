@@ -482,6 +482,8 @@ var WALL_NEXT = null;                                    // set by the level pag
       if (!st) return false;
       var col = api.col, dark = window.Stage3D.dark(), dt = st.dt;
       st.backdrop(g.scenery ? null : col.paper);
+      // You are standing up, so your eyes are above the wall: you look down on it a little and see its top.
+      st.view({ pos: [0, 175, 400], look: [0, 42, 0], fov: 37, upright: true });
       v3.ledge.material = st.mat(col.line, "rough");
       var ox = WX + (WW - g.cols * BS) / 2 - viewShift(), oy = WY + (WH - g.rows * BS) / 2;
       var exact = g.strength / 100 * g.blocks, shown = Math.ceil(exact - 1e-9);
@@ -515,6 +517,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         st.put(tail, GX + GWID / 2, GY + GHT * (1 - (zc + (ti ? 1 : -1) * zw * (1 - TAIL / 2))), -1);
       });
       v3.bar.material = st.mat(col.ink, "shiny"); st.put(v3.bar, GX + GWID / 2, GY + GHT * (1 - g.p), 8);
+      v3.track.visible = v3.cap.visible = v3.zone.visible = v3.bar.visible = false; v3.tails.forEach(function (tail) { tail.visible = false; });     // the bar is drawn flat instead (gauge2d)
       if (!st.render(ctx, dark, api.reduceMotion)) { v3.failed = true; return false; }
       return true;
     }
@@ -720,6 +723,20 @@ var WALL_NEXT = null;                                    // set by the level pag
       ctx.restore();
       if (g.holding) { ctx.strokeStyle = g.inZone ? api.col.go : api.col.signal; ctx.globalAlpha = 0.7; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx, hy + 4, 34 + 3 * Math.sin(Date.now() / 90), 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
     }
+    // The bar on the right: the track, the red top, the zone with its yellow ends, and where you are now.
+    // It is drawn flat on the glass in front of you, so it stays upright however you look at the wall.
+    function gauge2d(ctx) {
+      var col = api.col, zc = zoneCentre(), zw = zoneHalf();
+      ctx.globalAlpha = 0.95; ctx.fillStyle = col.card; ctx.fillRect(GX, GY, GWID, GHT); ctx.globalAlpha = 1;
+      ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.strokeRect(GX, GY, GWID, GHT);
+      ctx.fillStyle = col.signal; ctx.fillRect(GX, GY, GWID, 5);
+      ctx.globalAlpha = g.inZone ? 0.95 : 0.6;
+      ctx.fillStyle = col.go; ctx.fillRect(GX, GY + GHT * (1 - (zc + zw * (1 - TAIL))), GWID, GHT * 2 * zw * (1 - TAIL));
+      ctx.fillStyle = YELLOW;                                // the half-rate tails at both ends
+      ctx.fillRect(GX, GY + GHT * (1 - (zc + zw)), GWID, GHT * zw * TAIL); ctx.fillRect(GX, GY + GHT * (1 - (zc - zw * (1 - TAIL))), GWID, GHT * zw * TAIL);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = col.ink; ctx.fillRect(GX - 5, GY + GHT * (1 - g.p) - 2.5, GWID + 10, 5);
+    }
     function words(ctx) {
       var cx = WX + WW / 2, cy = WY + WH / 2;
       if (g.screen === "play" && !g.cleared && !g.over) drawHand(ctx);
@@ -809,7 +826,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         ctx.save(); ctx.translate(160 - (onPlay ? (g.spot || 0) * 46 : 0), 190 + bob * 2); ctx.scale(3, 3); ctx.translate(-160, -190);     // you are standing in the room, so it fills your view: three times the size
         g.scenery = !!(shop.bg !== "plain" && scenes && scenes.backdrop && scenes.backdrop(ctx, shop.bg, 320, H, !!(window.Stage3D && window.Stage3D.dark())));
         ctx.restore();
-        if (draw3d(ctx)) { words(ctx); topBar(ctx); if (g.shopOpen) drawShop(ctx); return; }
+        if (draw3d(ctx)) { if (g.screen === "play") gauge2d(ctx); words(ctx); topBar(ctx); if (g.shopOpen) drawShop(ctx); return; }
         var col = api.col, gap = 3;
         var ox = WX + (WW - g.cols * BS) / 2 - viewShift(), oy = WY + (WH - g.rows * BS) / 2;
         // Wall: bricks fall away as the strength drops, and come back when it rebuilds.
@@ -827,20 +844,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         }
         ctx.globalAlpha = 1;
 
-        // Gauge: track, danger cap at the top, the zone, and the pressure bar.
-        ctx.fillStyle = col.line;
-        ctx.fillRect(GX, GY, GWID, GHT);
-        ctx.fillStyle = col.signal;
-        ctx.fillRect(GX, GY, GWID, 5);
-        var zc = zoneCentre(), zw = zoneHalf();
-        ctx.globalAlpha = g.inZone ? 0.95 : 0.5;
-        ctx.fillStyle = col.go;
-        ctx.fillRect(GX, GY + GHT * (1 - (zc + zw)), GWID, GHT * 2 * zw);
-        ctx.fillStyle = YELLOW;                                // the half-rate tails at both ends
-        ctx.fillRect(GX, GY + GHT * (1 - (zc + zw)), GWID, GHT * zw * TAIL); ctx.fillRect(GX, GY + GHT * (1 - (zc - zw * (1 - TAIL))), GWID, GHT * zw * TAIL);
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = col.ink;
-        ctx.fillRect(GX - 5, GY + GHT * (1 - g.p) - 2.5, GWID + 10, 5);
+        gauge2d(ctx);
 
         words(ctx); topBar(ctx); if (g.shopOpen) drawShop(ctx);
       },
