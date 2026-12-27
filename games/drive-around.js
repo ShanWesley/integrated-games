@@ -937,12 +937,20 @@
         g.street = { from: start + g.turning.len - 6, one: jn(k).cross !== "two", before: oneWayAt(g.s) };
         if (g.street.one) { g.onc.length = 0; say((g.note ? g.note + ". " : "") + "One-way street", 3.2); }
       }
-      // Where across the road the car should be at this point of the corner it is taking: it
-      // starts where it was and ends in the middle of the lane it is turning into.
+      // Where across the road the car should be at this point of the corner it is taking.
+      // A real car turns in at once and stays close to the inside of the corner all the way
+      // round, straight into the nearest lane; it does not swing wide first and come back in.
+      // The inside kerb of a junction is a quarter of an ellipse, so the car's path is one too:
+      // it starts where the car was and ends in the middle of the lane it is turning into. On a
+      // right turn it also tucks in a little at the middle of the corner, as drivers do.
       function turnPath() {
-        var T = g.turning, p = clamp((g.s - T.start) / T.len, 0, 1);
-        return T.x0 + (LANES[T.lane] - T.x0) * p * p * (3 - 2 * p);
+        var T = g.turning, p = clamp((g.s - T.start) / T.len, 0, 1), x1 = LANES[T.lane];
+        var R = T.len / (Math.PI / 2), a = R - T.dir * T.x0, b = R - T.dir * x1;      // how far the car is from the middle of the corner's curve, going in and coming out
+        if (a < 3 || b < 3) return T.x0 + (x1 - T.x0) * p * p * (3 - 2 * p);       // a very tight corner: simply ease across
+        var f = p * Math.PI / 2, rho = a * b / Math.sqrt(Math.pow(b * Math.cos(f), 2) + Math.pow(a * Math.sin(f), 2));
+        return T.dir * (R - rho) + (T.dir > 0 ? TUCK * Math.sin(Math.PI * p) : 0);
       }
+      var TUCK = 0.6;                                       // metres closer to the inside kerb at the middle of a right turn
       function routeCheck(k, took) {                        // took: -1 turned left, 0 straight on, 1 turned right
         if (g.free) say(["Turned left", "Straight on", "Turned right"][took + 1], 2);
         else if (took === wantedAt(k)) say(["Turned left", "Straight on", "Turned right"][took + 1] + ": on route", 2.2);
@@ -1339,7 +1347,9 @@
         if (g.offRoad && speed > 3 && g.noteT <= 0) { say("Edge of the road: steer back", 1.2); chime("warn"); }
         // More than half the car over the edge line: you have left the road, and the drive is over.
         if (!cornerNow && speed > 0.5 && (g.x > rightEdge + 0.15 || (oneWay && g.x < leftEdge - 0.15))) gameOver("You drove off the road");
-        g.x = clamp(g.x, leftEdge - (oneWay ? 1.2 : 2), rightEdge + 2.5);
+        // Going round a corner onto a wider road, the car is already heading for that road's lanes.
+        var turnEdge = g.turning && g.s < g.turning.start + g.turning.len + 10 ? Math.max(rightEdge, rhOf(lanesAfter(g.turning.k))) : rightEdge;
+        g.x = clamp(g.x, leftEdge - (oneWay ? 1.2 : 2), turnEdge + 2.5);
         // Crossing the double centre line puts you on the wrong side of the road: a traffic violation.
         var over = !oneWay && g.x < CENTRE + 0.85 && !inJunction(g.s);
         if (over && !g.overCentre && speed > 1) { g.solids++; gameOver("You crossed the double centre line"); }
