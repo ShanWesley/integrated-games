@@ -106,7 +106,8 @@ var WALL_NEXT = null;                                    // set by the level pag
     // The clock: 30% less than the original allowance on every level.
     // Medium and hard keep this share of the easy clock: 40% on levels 1 to 5, rising a step a level to 50% from level 9 on.
     function tight(l) { return 0.4 + 0.025 * Math.max(0, Math.min(4, l - 4)); }
-    function limitOf(l) { return Math.round((Math.min(8, 4 + l) * Math.min(7, 3 + l) / 3.4 * Math.max(2.6, 5 - 0.3 * l) + 12) * 0.7); }
+    var COLS = 6, ROWS = 5;                                // every level has the same wall: 30 bricks. Only the clock and the zone get tighter
+    function limitOf(l) { return Math.round((COLS * ROWS / 3.4 * Math.max(2.6, 5 - 0.3 * l) + 12) * 0.7); }
     // A level passed before scores were kept: if its best time beat the clock, the whole wall
     // must have been broken, so it is 100%; otherwise all that is known is the pass mark.
     function accOf(l) {
@@ -270,7 +271,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     var THROWBACK = 10;                                  // percent of the wall rebuilt at the top
 
     var g = {
-      cols: Math.min(8, 4 + api.level), rows: Math.min(7, 3 + api.level), blocks: 0,
+      cols: COLS, rows: ROWS, blocks: 0,
       strength: 100, p: 0, v: 0, ph1: 0, ph2: 0,
       holding: false, started: false, inZone: false,
       slips: 0, cleared: false, note: "", noteT: 0, order: [],
@@ -805,7 +806,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       draw: function (ctx) {
         var scenes = window.SlimeScenes;
         var onPlay = g.screen === "play", bob = onPlay && g.walking && !api.reduceMotion ? Math.sin(Date.now() / 70) * 1.5 : 0;
-        ctx.save(); ctx.translate(160 - (onPlay ? (g.spot || 0) * 11 : 0), H / 2 + bob); ctx.scale(1.09, 1.09); ctx.translate(-160, -H / 2);     // the room is far behind the wall: it slides less
+        ctx.save(); ctx.translate(160 - (onPlay ? (g.spot || 0) * 46 : 0), 190 + bob * 2); ctx.scale(3, 3); ctx.translate(-160, -190);     // you are standing in the room, so it fills your view: three times the size
         g.scenery = !!(shop.bg !== "plain" && scenes && scenes.backdrop && scenes.backdrop(ctx, shop.bg, 320, H, !!(window.Stage3D && window.Stage3D.dark())));
         ctx.restore();
         if (draw3d(ctx)) { words(ctx); topBar(ctx); if (g.shopOpen) drawShop(ctx); return; }
