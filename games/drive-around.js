@@ -911,10 +911,16 @@
       function beginTurn(k, dir, start) {
         // Starting the turn late makes it tighter, so that it still comes out on the side road's own lanes.
         var radius = Math.max(6, turnRadius(k, dir) - (start - (junctionAt(k) - TURN_LEAD))), lanesNew = lanesAfter(k);
-        g.turning = { k: k, dir: dir, start: start, len: radius * Math.PI / 2, lane: Math.min(nearestLane(), lanesNew - 1) }; g.turns++;
+        // A right turn comes out in the nearest lane of the new road: its right-hand lane, however
+        // many lanes it has. That holds whoever is steering. The car follows a set path round the
+        // corner (see turnPath), so it arrives in that lane instead of sliding over to it afterwards.
+        var from = nearestLane(), into = dir > 0 ? lanesNew - 1 : Math.min(from, lanesNew - 1);
+        g.turning = { k: k, dir: dir, start: start, len: radius * Math.PI / 2, lane: into, x0: g.x }; g.turns++;
         if (g.centring) g.lane = Math.min(g.lane, lanesNew - 1);
         // Self-driving turns into the nearest lane of the new road: the right lane after a right turn, the left lane after a left turn.
-        if (selfDriving() && g.centring) { g.lane = dir > 0 ? lanesNew - 1 : 0; g.turning.lane = g.lane; g.laneWait = Math.max(g.laneWait || 0, g.turning.len / 6 + 3); }     // and stays in it for a moment after
+        if (selfDriving() && g.centring) { g.lane = dir > 0 ? into : 0; g.turning.lane = g.lane; g.laneWait = Math.max(g.laneWait || 0, g.turning.len / 6 + 3); }     // and stays in it for a moment after
+        // The lanes it swings across on the way belong to the new road: nobody is alongside in them yet.
+        if (dir > 0 && into > from) g.cars.forEach(function (c) { if (c.lane > from && c.lane <= into && c.s - g.s > -14 && c.s - g.s < g.turning.len + 24) placeCar(c, 300, 430); });
         // Turning onto a road with fewer lanes, you have to move over as you go round. The cars beside
         // you in that lane carry straight on instead of turning with you, so the lane is yours.
         if (nearestLane() > lanesNew - 1) g.cars.forEach(function (c) { if (c.lane >= lanesNew - 1 && Math.abs(c.s - g.s) < 32) placeCar(c, 300, 430); });
@@ -929,6 +935,12 @@
         // your way, nothing coming towards you, until you turn off it.
         g.street = { from: start + g.turning.len - 6, one: jn(k).cross !== "two", before: oneWayAt(g.s) };
         if (g.street.one) { g.onc.length = 0; say((g.note ? g.note + ". " : "") + "One-way street", 3.2); }
+      }
+      // Where across the road the car should be at this point of the corner it is taking: it
+      // starts where it was and ends in the middle of the lane it is turning into.
+      function turnPath() {
+        var T = g.turning, p = clamp((g.s - T.start) / T.len, 0, 1);
+        return T.x0 + (LANES[T.lane] - T.x0) * p * p * (3 - 2 * p);
       }
       function routeCheck(k, took) {                        // took: -1 turned left, 0 straight on, 1 turned right
         if (g.free) say(["Turned left", "Straight on", "Turned right"][took + 1], 2);
@@ -1208,21 +1220,25 @@
           say(selfDriving() ? "You took over: Self-driving off" : (both ? "You steered: lane centring and ACC off" : "You steered: lane centring off, ACC still on"), 3);
           chime("off");
         }
-        if (g.centring) g.x += clamp(2.6 * (LANES[g.lane] - g.x), -2.1, 2.1) * dt * Math.min(1, speed / 4 + 0.15);
+        if (g.centring && g.turning && g.turning.x0 !== undefined && g.lane === g.turning.lane && g.s - g.turning.start < g.turning.len + 14) g.x += clamp(8 * (turnPath() - g.x), -8, 8) * dt;      // round a corner, along the set path
+        else if (g.centring) g.x += clamp(2.6 * (LANES[g.lane] - g.x), -2.1, 2.1) * dt * Math.min(1, speed / 4 + 0.15);
         else {
           // Steering yourself: the bends push the car outwards, more so when gravity (and so grip) is low.
           var cornering = turnTerm(g.s), steerNow = clamp(hand, -1, 1);
           // Coming up to a corner in a turn lane, steering towards the turn early does no harm: the
           // car keeps its lane until the junction, and then takes the turn because you are steering.
-          var nextCorner = nextMajor(g.s + 2.3), toCornerNow = nextCorner.stop + stopBack(nextCorner.k) - TURN_LEAD - g.s, laneWay = turnOf(nextCorner.k, nearestLane());
+          var nextCorner = nextMajor(g.s + 2.3);
+          // Past the stop line of a wide junction the corner itself is still ahead: it is that corner you are steering for.
+          if (nextCorner.k - 2 >= 1 && junctionAt(nextCorner.k - 2) - TURN_LEAD > g.s) nextCorner = { k: nextCorner.k - 2 };
+          var toCornerNow = junctionAt(nextCorner.k) - TURN_LEAD - g.s, laneWay = turnOf(nextCorner.k, nearestLane());
           if (!g.turning && laneWay !== 0 && toCornerNow > 0 && toCornerNow < 45 && steerNow * laneWay > 0) steerNow = 0;
           if (g.turning) {
             var sinceTurn = g.s - g.turning.start;
             if (cornering && steerNow * g.turning.dir > 0) {
               // Holding the wheel into the corner: the car follows it round, staying in its lane.
-              g.x += clamp(LANES[g.turning.lane] - g.x, -2.2, 2.2) * dt;
+              g.x += clamp(8 * (turnPath() - g.x), -8, 8) * dt;
               steerNow = 0; cornering = 0;
-            } else if (!cornering && sinceTurn < g.turning.len + 12 && steerNow * g.turning.dir > 0) steerNow = 0;   // just out of the corner: straightening up, so a late release does no harm
+            } else if (!cornering && sinceTurn < g.turning.len + 12 && steerNow * g.turning.dir > 0) { steerNow = 0; if (g.turning.x0 !== undefined) g.x += clamp(8 * (turnPath() - g.x), -8, 8) * dt; }   // just out of the corner: straightening up into the lane, so a late release does no harm
           }
           if (g.departBack) steerNow = 0;                     // lane departure has the wheel until the car is back in the middle
           g.x += steerNow * 2.3 * Math.min(1, speed / 8) * dt;
