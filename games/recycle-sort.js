@@ -1,8 +1,8 @@
 // Game 4: Recycle sort.
 // You stand in a recycling centre. A fetching machine in the middle brings out one piece of
 // rubbish at a time. Walk to it, pick the item up, carry it to the right one of ten labelled
-// bins and drop it in. Everything must be sorted before the clock runs out, and three wrong
-// bins end the level. The levels never end.
+// bins and drop it in. Everything must be binned before the clock runs out. A wrong bin keeps
+// the item and tells you where it belonged; three wrong bins end the level. The levels never end.
 // Blue, yellow and brown are Hong Kong's paper, metal and plastic bin colours. The other
 // seven colours are this game's own choice.
 var RECYCLE_NEXT = null;                                 // set by the round buttons: start playing at once
@@ -10,9 +10,10 @@ var RECYCLE_NEXT = null;                                 // set by the round but
   id: "recycle-sort",
   name: "Recycle sort",
   tagline: "Walk the recycling centre and bin everything before the clock runs out.",
-  how: "Tap the play button to start. You are standing in a recycling centre, looking at a fetching machine with five labelled bins on each side of it. The machine brings out one item at a time. Tap the machine to walk over and pick the item up, then tap the bin it belongs in to carry it there and drop it. Tap the floor to walk without doing anything, or use the left and right arrow keys. The number keys 1 to 9 and 0 choose a bin and M or Space chooses the machine. The ten bins are paper, metal, plastic, glass, cartons, food waste, batteries, electricals, lamps and other waste. Everything must be sorted before the time at the top runs out. A wrong bin gives you a tip and the item stays in your hands; three wrong bins and the level is over. Each level has more items and less time for each one, and the levels never end. The i button shows the rules, and the back arrow leaves the level.",
+  how: "Tap the play button to start. You are standing in a recycling centre, looking at a fetching machine with five labelled bins on each side of it. The machine brings out one item at a time. Tap the machine to walk over and pick the item up, then tap the bin it belongs in to carry it there and drop it. Tap the floor to walk without doing anything. The four arrow buttons under the picture do the same job, and so do the arrow keys: left and right walk, up picks the item up when you are at the machine, and down puts it in the bin you are standing in front of, which has a dashed white frame. The number keys 1 to 9 and 0 choose a bin and M or Space chooses the machine. The ten bins are paper, metal, plastic, glass, cartons, food waste, batteries, electricals, lamps and other waste. Everything must be sorted before the time at the top runs out. A wrong bin still takes the item: it counts as one wrong, you are told which bin it should have gone in, and you carry on with the next item. Three wrong bins and the level is over. Each level has more items and less time for each one, and the levels never end. The i button shows the rules, and the back arrow leaves the level.",
   width: 320,
   height: 370,
+  pad: { left: "walk left", up: "pick up", down: "put in bin", right: "walk right" },      // four arrow buttons under the picture
   playAfterWin: true, ownButtons: true,                                    // the round buttons still work after a win
   icon: {
     bg: "#1c8fa3",
@@ -35,7 +36,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
     ];
     // hard: true marks the tricky ones, which only appear from level 2.
     // Each name says what the thing is made of, so the right bin can be worked out.
-    // tip: shown after a wrong bin. Items without one get a plain "goes in the ... bin" tip.
+    // tip: why the item belongs where it does (kept for reference; a wrong bin now names the right bin for every item).
     var ITEMS = [
       { n: "Newspaper",         e: "\uD83D\uDCF0", bin: "paper" },
       { n: "Cardboard box",     e: "\uD83D\uDCE6", bin: "paper" },
@@ -84,7 +85,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       screen: RECYCLE_NEXT ? "play" : "home", info: false,
       queue: queue.slice(0, COUNT), sorted: 0, mistakes: 0, tray: 0, fetch: FETCH, hold: null,
       px: 0, target: null, intent: null, walk: 0, keyDir: 0,
-      left: LIMIT, flash: -1, flashT: 0, note: "", noteT: 0,
+      left: LIMIT, flash: -1, flashT: 0, bad: -1, note: "", noteT: 0,
       started: false, done: false, over: ""
     };
     RECYCLE_NEXT = null;
@@ -101,13 +102,34 @@ var RECYCLE_NEXT = null;                                 // set by the round but
     function say(text) { g.note = text; g.noteT = 2.4; }
     function dropInto(i) {
       if (!g.hold) { say("Pick an item up from the machine first"); return; }
-      if (BINS[i].key === g.hold.bin) {
-        g.sorted++; g.flash = i; g.flashT = 0.5; g.noteT = 0; sfx(BINS[i].key); g.hold = null;
-        if (g.sorted >= g.queue.length) { g.done = true; api.win(); }
+      var it = g.hold; g.hold = null;                      // right or wrong, the item goes into the bin and you move on
+      if (BINS[i].key === it.bin) { g.sorted++; g.flash = i; g.flashT = 0.5; g.bad = -1; g.noteT = 0; sfx(BINS[i].key); }
+      else {
+        g.mistakes++; g.bad = i; g.flash = binOf(it.bin); g.flashT = 3.2; sfx("buzz");      // the wrong bin shows red, the right one green
+        g.note = "Wrong bin. " + it.n + " should go in: " + labelOf(it.bin); g.noteT = 3.2;
+        if (g.mistakes >= MAX_WRONG) { g.over = "Three wrong bins"; return; }
+      }
+      if (g.sorted + g.mistakes >= g.queue.length) { g.done = true; api.win(); }
+    }
+    function binOf(key) { for (var i = 0; i < BINS.length; i++) if (BINS[i].key === key) return i; return -1; }
+    // What you are standing in front of: the machine, a bin, or nothing.
+    function facing() {
+      if (Math.abs(g.px) <= 65) return { kind: "machine" };
+      var best = -1, far = 55;
+      for (var i = 0; i < BINS.length; i++) if (Math.abs(g.px - binX(i)) <= far) { far = Math.abs(g.px - binX(i)); best = i; }
+      return best >= 0 ? { kind: "bin", i: best } : null;
+    }
+    // The up arrow picks up from the machine and the down arrow puts the item in the bin in front of you.
+    function arrow(up) {
+      var f = facing();
+      if (up) {
+        if (g.hold) { say("Your hands are full: walk to a bin and press \u2B07\uFE0F"); return; }
+        if (!f || f.kind !== "machine") { say("Walk to the machine first, then press \u2B06\uFE0F"); return; }
+        goTo("machine");
       } else {
-        g.mistakes++; sfx("buzz");
-        say(g.hold.tip || (g.hold.n + " goes in: " + labelOf(g.hold.bin).toLowerCase()));
-        if (g.mistakes >= MAX_WRONG) { g.over = "Three wrong bins"; g.hold = null; }
+        if (!g.hold) { say("Pick an item up at the machine first, with \u2B06\uFE0F"); return; }
+        if (!f || f.kind !== "bin") { say("Walk in front of a bin first, then press \u2B07\uFE0F"); return; }
+        goTo("bin", f.i);
       }
     }
     function goTo(kind, i) { begin(); g.intent = { kind: kind, i: i }; g.target = kind === "machine" ? 0 : binX(i); }
@@ -144,9 +166,9 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       "Tap the machine to walk over and pick the item up.",
       "Tap a bin to carry the item there and drop it in. Every bin shows its name and an example.",
       "Sort everything before the time runs out.",
-      "A wrong bin gives a tip and the item stays in your hands. Three wrong bins end the level.",
+      "A wrong bin still takes the item: you are told where it should have gone, and you move on. Three wrong bins end the level.",
       "Each level has more items and less time for each one. The levels never end.",
-      "Keys: 1 to 9 and 0 choose a bin, M or Space the machine, arrow keys walk."
+      "Arrows under the picture: left and right walk, up picks up at the machine, down puts the item in the bin in front of you."
     ];
     function drawInfo(ctx) {
       var col = api.col, y = 62;
@@ -198,6 +220,11 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       ctx.fillStyle = b.text; ctx.font = "700 12" + FONT; ctx.fillText(b.label, x, top + 50, w - 14);
       ctx.font = "22" + EMOJI; ctx.fillText(SAMPLE[b.key], x, top + 78);
       if (lit) { ctx.strokeStyle = api.col.go; ctx.lineWidth = 4; ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); }
+      else if (i === g.bad && g.flashT > 0) { ctx.strokeStyle = api.col.signal; ctx.lineWidth = 4; ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); }
+      else if (g.hold && g.screen === "play" && !g.done && !g.over) {
+        var f = facing();
+        if (f && f.kind === "bin" && f.i === i) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.setLineDash([7, 5]); ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); ctx.setLineDash([]); }
+      }
     }
     function drawMachine(ctx) {
       var x = sx(0), it = trayItem(), f = it ? Math.max(0, g.fetch) / FETCH : 0, down = it ? Math.sin(Math.min(1, (1 - f) * 1.25) * Math.PI / 2) : 0;
@@ -236,10 +263,21 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       var secs = Math.ceil(g.left), low = secs <= 10;
       tile(ctx, B_BACK, "\u25C0", "line", true);
       tile(ctx, { x: 36, y: 5, w: 62, h: 26 }, secs + "s", low ? "signal" : "line", true);
-      tile(ctx, { x: 102, y: 5, w: 92, h: 26 }, (g.queue.length - g.sorted) + " to sort", "line");
+      tile(ctx, { x: 102, y: 5, w: 92, h: 26 }, (g.queue.length - g.sorted - g.mistakes) + " to sort", "line");
       tile(ctx, { x: 198, y: 5, w: 86, h: 26 }, "Wrong " + g.mistakes + " of " + MAX_WRONG, g.mistakes ? "signal" : "line");
       ctx.fillStyle = "#1f6fd1"; ctx.beginPath(); ctx.arc(B_INFO.x + 13, B_INFO.y + 13, 13, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.font = "italic 700 17px Georgia, serif"; ctx.fillText("i", B_INFO.x + 13, B_INFO.y + 19);
+    }
+    // A message for the player; a long one is split over two lines so it always fits.
+    function noteCard(ctx, y) {
+      ctx.font = "700 14" + FONT;
+      var cut = g.note.indexOf(". ");
+      if (cut < 0 || ctx.measureText(g.note).width <= 290) { api.plate(ctx, g.note, 160, y, "signal"); return; }
+      var a = g.note.slice(0, cut + 1), b = g.note.slice(cut + 2), wide = Math.min(308, Math.max(ctx.measureText(a).width, ctx.measureText(b).width) + 20);
+      ctx.globalAlpha = 0.95; ctx.fillStyle = api.col.card; ctx.fillRect(160 - wide / 2, y - 18, wide, 44); ctx.globalAlpha = 1;
+      ctx.strokeStyle = api.col.signal; ctx.lineWidth = 2; ctx.strokeRect(160 - wide / 2, y - 18, wide, 44);
+      ctx.textAlign = "center"; ctx.fillStyle = api.col.signal; ctx.fillText(a, 160, y, wide - 10);
+      ctx.fillStyle = api.col.ink; ctx.fillText(b, 160, y + 18, wide - 10);
     }
     function endButtons(ctx) {
       END.forEach(function (b) {
@@ -293,14 +331,15 @@ var RECYCLE_NEXT = null;                                 // set by the round but
         if (g.done || g.over) {
           ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 34, W, H - 34);
           ctx.fillStyle = col.card; ctx.fillRect(60, 120, 200, 44);
-          if (g.done) { api.big(ctx, "All sorted", 160, 150, "go"); api.plate(ctx, Math.ceil(g.left) + " seconds to spare, " + g.mistakes + " wrong", 160, 186, "ink"); }
-          else { api.big(ctx, "Game over", 160, 150, "signal"); api.plate(ctx, g.over + ": " + g.sorted + " of " + g.queue.length + " sorted", 160, 186, "ink"); }
+          if (g.done) { api.big(ctx, g.mistakes ? "Level done" : "All sorted", 160, 150, "go"); api.plate(ctx, Math.ceil(g.left) + " seconds to spare, " + g.mistakes + " wrong", 160, 186, "ink"); }
+          else { api.big(ctx, "Game over", 160, 150, "signal"); api.plate(ctx, g.over + ": " + g.sorted + " of " + g.queue.length + " sorted right", 160, 186, "ink"); }
           endButtons(ctx);
-          if (g.noteT > 0) api.plate(ctx, g.note, 160, 300, "signal");
+          if (g.noteT > 0) noteCard(ctx, 300);
         }
-        else if (g.noteT > 0) api.plate(ctx, g.note, 160, 56, "signal");
+        else if (g.noteT > 0) noteCard(ctx, 56);
         else if (!g.started) api.plate(ctx, "Tap the machine to pick up the item", 160, 56, "ink");
         else if (g.hold && !g.walk) api.plate(ctx, "Tap the bin it belongs in", 160, 56, "ink");
+        else if (!g.hold && !g.walk && trayItem() && g.fetch <= 0 && Math.abs(g.px) > 60) api.plate(ctx, "Go back to the machine for the next item", 160, 56, "ink");
         if (g.info) drawInfo(ctx);
       },
 
@@ -317,8 +356,9 @@ var RECYCLE_NEXT = null;                                 // set by the round but
         if (pos.y < 36) return;
         var wx = g.px + (pos.x - 160), best = -1, far = 46;
         for (var i = 0; i < BINS.length; i++) if (Math.abs(wx - binX(i)) < far) { far = Math.abs(wx - binX(i)); best = i; }
+        if (pos.y > BASE + 12) { if (Math.abs(pos.x - 160) > 40) { begin(); g.intent = null; g.target = api.clamp(wx, -560, 560); } return; }   // the floor: walk only. A tap on what you carry does nothing.
         if (Math.abs(wx) < 64) goTo("machine");
-        else if (best >= 0) goTo("bin", best);
+        else if (best >= 0 && pos.y >= 90) goTo("bin", best);
         else { begin(); g.intent = null; g.target = api.clamp(wx, -560, 560); }
       },
       up: function () {},
@@ -328,6 +368,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
         if (g.screen === "home") { if (isDown && (key === "Enter" || key === " ")) { g.screen = "play"; return true; } return false; }
         if (key === "ArrowLeft" || key === "ArrowRight") { var dir = key === "ArrowLeft" ? -1 : 1; if (isDown) { begin(); g.keyDir = dir; } else if (g.keyDir === dir) g.keyDir = 0; return true; }
         if (!isDown || (e && e.repeat) || g.done || g.over) return false;
+        if (key === "ArrowUp" || key === "ArrowDown") { begin(); arrow(key === "ArrowUp"); return true; }
         if (key === "m" || key === "M" || key === " ") { goTo("machine"); return true; }
         if (key.length === 1 && key >= "0" && key <= "9") { goTo("bin", key === "0" ? 9 : Number(key) - 1); return true; }
         return false;
@@ -335,7 +376,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       status: function () {
         if (g.screen === "home") return ["Tap play to start", "Level " + (api.level + 1)];
         if (g.over) return [g.over, "Home, play again or next level"];
-        return [g.sorted + " of " + g.queue.length + " sorted", g.mistakes + " of " + MAX_WRONG + " wrong bins"];
+        return [g.sorted + " of " + g.queue.length + " sorted right", g.mistakes + " of " + MAX_WRONG + " wrong bins"];
       }
     };
   }

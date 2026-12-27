@@ -179,6 +179,24 @@ h2 {
   background: transparent; color: var(--ink); font-weight: 700;
 }
 .btn.primary { background: var(--go); border-color: var(--go); color: var(--paper); }
+/* Four arrow buttons under the picture, for games that are walked around in. */
+.pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 420px; margin: 0 auto; touch-action: none; }
+.pad button {
+  min-height: 62px; padding: 4px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-size: 26px; line-height: 1; touch-action: none; cursor: pointer;
+}
+.pad button small { font-size: 12px; font-weight: 700; line-height: 1.1; }
+.pad button.held { border-color: var(--go); box-shadow: inset 0 0 0 2px var(--go); }
+@media (min-width: 700px) {            /* a tablet: bigger buttons, further apart */
+  .pad { max-width: 640px; gap: 10px; }
+  .pad button { min-height: 76px; font-size: 32px; }
+  .pad button small { font-size: 15px; }
+}
+.pad [data-key="ArrowUp"] { grid-column: 2; grid-row: 1; }
+.pad [data-key="ArrowLeft"] { grid-column: 1; grid-row: 2; }
+.pad [data-key="ArrowDown"] { grid-column: 2; grid-row: 2; }
+.pad [data-key="ArrowRight"] { grid-column: 3; grid-row: 2; }
 .result {
   background: var(--card);
   border-left: 6px solid var(--go);
@@ -236,6 +254,12 @@ h2 {
       </div>
     </div>
     <canvas id="game" tabindex="0" role="img" aria-labelledby="gameName" aria-describedby="gameHelp"></canvas>
+    <div class="pad" id="pad" role="group" aria-label="Arrow buttons" hidden>
+      <button type="button" tabindex="-1" data-key="ArrowUp" data-side="up"><span aria-hidden="true">&#11014;&#65039;</span><small></small></button>
+      <button type="button" tabindex="-1" data-key="ArrowLeft" data-side="left"><span aria-hidden="true">&#11013;&#65039;</span><small></small></button>
+      <button type="button" tabindex="-1" data-key="ArrowDown" data-side="down"><span aria-hidden="true">&#11015;&#65039;</span><small></small></button>
+      <button type="button" tabindex="-1" data-key="ArrowRight" data-side="right"><span aria-hidden="true">&#10145;&#65039;</span><small></small></button>
+    </div>
     <div class="status">
       <span id="statLeft"></span>
       <span id="statRight"></span>
@@ -448,11 +472,12 @@ h2 {
     // a computer it fills the height of the window.
     var pageW = document.documentElement.clientWidth, pageH = window.innerHeight, shape = cur.game.width / cur.game.height;
     var topOfGame = canvas.getBoundingClientRect().top + window.scrollY;
-    var roomW = Math.min(pageW - 40, 2200), roomH = Math.max(240, pageH - topOfGame - 92);
+    var padH = cur.game.pad ? (pageW >= 700 ? 182 : 148) : 0;      // room for the arrow buttons under the picture
+    var roomW = Math.min(pageW - 40, 2200), roomH = Math.max(240, pageH - topOfGame - 92 - padH);
     // A tablet is held further away than a phone, so there the game takes the whole height of the
     // screen (the page scrolls down to it) instead of sharing the height with the lines above and below.
     var tablet = pageW >= 700 && (navigator.maxTouchPoints || 0) > 0;
-    if (tablet) roomH = Math.max(roomH, pageH - 16);
+    if (tablet) roomH = Math.max(roomH, pageH - 16 - padH);
     var fit = Math.max(Math.min(400, roomW), Math.min(roomW, roomH * shape));   // never smaller than the old fixed size, even in a short window
     mainEl.style.maxWidth = Math.max(440, Math.round(fit) + 40) + "px";
     canvas.style.width = Math.round(fit) + "px";
@@ -479,6 +504,9 @@ h2 {
     level = game.ownLevels ? Math.max(0, level) : Math.min(p.top, Math.max(0, level));     // a game with its own level page decides which levels are open
     var round = { game: game, level: level, started: false, won: false, elapsed: 0, inst: null, shown: "" };
     document.getElementById("restartRow").hidden = !!game.ownButtons;      // a game with its own restart button in the picture needs none under it
+    var padBox = document.getElementById("pad");
+    padBox.hidden = !game.pad;                             // arrow buttons, with the game's own word under each one
+    if (game.pad) [].forEach.call(padBox.querySelectorAll("button"), function (b) { var word = game.pad[b.getAttribute("data-side")] || ""; b.querySelector("small").textContent = word; b.setAttribute("aria-label", word); });
     var api = {
       level: level,                                     // 0 for level 1, with no top level
       top: p.top,                                       // the highest level unlocked so far
@@ -631,6 +659,20 @@ h2 {
   ["contextmenu", "selectstart", "dragstart"].forEach(function (name) { document.addEventListener(name, function (e) { e.preventDefault(); }); });   // nothing on the page answers a long press
   canvas.addEventListener("touchstart", function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });   // and holding a game button never starts a text selection
   document.addEventListener("visibilitychange", function () { if (document.hidden) cancelInput(); });
+  // The arrow buttons under the picture act as the arrow keys: held down while a finger is on them.
+  var padEl = document.getElementById("pad");
+  [].forEach.call(padEl.querySelectorAll("button"), function (b) {
+    var key = b.getAttribute("data-key"), held = false;
+    function press(isDown) {
+      if (held === isDown) return;
+      held = isDown; b.classList.toggle("held", isDown);
+      if (cur && cur.inst.key && !(cur.won && !cur.game.playAfterWin)) cur.inst.key(key, isDown, null);
+    }
+    b.addEventListener("pointerdown", function (e) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (err) {} press(true); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (name) { b.addEventListener(name, function () { press(false); }); });
+    b.addEventListener("mousedown", function (e) { e.preventDefault(); });                                  // the button never takes the keyboard away from the game
+    b.addEventListener("touchstart", function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  });
   function sendKey(e, isDown) {
     if (!cur || (cur.won && !cur.game.playAfterWin) || !cur.inst.key) return;
     if (cur.inst.key(e.key, isDown, e)) e.preventDefault();
