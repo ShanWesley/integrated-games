@@ -13,7 +13,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
   how: "Tap the play button to start. You are standing in a recycling centre, looking at a fetching machine with five labelled bins on each side of it. The machine brings out one item at a time. Tap the machine to walk over and pick the item up, then tap the bin it belongs in to carry it there and drop it. Tap the floor to walk without doing anything, or use the left and right arrow keys. The number keys 1 to 9 and 0 choose a bin and M or Space chooses the machine. The ten bins are paper, metal, plastic, glass, cartons, food waste, batteries, electricals, lamps and other waste. Everything must be sorted before the time at the top runs out. A wrong bin gives you a tip and the item stays in your hands; three wrong bins and the level is over. Each level has more items and less time for each one, and the levels never end. The i button shows the rules, and the back arrow leaves the level.",
   width: 320,
   height: 370,
-  playAfterWin: true,                                    // the round buttons still work after a win
+  playAfterWin: true, ownButtons: true,                                    // the round buttons still work after a win
   icon: {
     bg: "#1c8fa3",
     svg: '<g fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"><path d="M24 9a15 15 0 0 1 13 7.5"/><path d="M24 9a15 15 0 0 1 13 7.5" transform="rotate(120 24 24)"/><path d="M24 9a15 15 0 0 1 13 7.5" transform="rotate(240 24 24)"/></g><g fill="#fff"><path d="M40.5 9.5l-1 10-8.5-4z"/><path d="M40.5 9.5l-1 10-8.5-4z" transform="rotate(120 24 24)"/><path d="M40.5 9.5l-1 10-8.5-4z" transform="rotate(240 24 24)"/></g>'

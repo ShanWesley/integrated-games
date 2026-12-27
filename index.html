@@ -244,7 +244,7 @@ h2 {
     <div class="result" id="result" hidden>
       <h3 id="resultTitle"></h3>
       <p id="resultBody"></p>
-      <div class="row">
+      <div class="row" id="resultRow">
         <button type="button" class="btn primary" id="nextBtn">Next level</button>
         <button type="button" class="btn" id="againBtn">Play again</button>
       </div>
@@ -536,7 +536,11 @@ h2 {
     if (round.game.autoNext) {
       // Some games move straight on: after a short pause the next level starts by itself.
       setTimeout(function () { if (cur === round) startRound(round.game, round.level + 1); }, 1500);
-    } else result.hidden = false;
+    } else {
+      // A game with its own home, again and next buttons in the picture needs none under it.
+      document.getElementById("resultRow").hidden = !!round.game.ownButtons;
+      result.hidden = false;
+    }
   }
 
   // ---- Which screen? The link's #name picks the game; anything else is the menu.
