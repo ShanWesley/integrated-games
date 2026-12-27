@@ -9,7 +9,7 @@ var WALL_NEXT = null;                                    // set by the level pag
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium and hard have 60% less time on levels 1 to 5, easing to 50% less from level 9 on. In hard, each level tile shows the level's score on top and its gate check's score below, and the Official run replays both. Hard also has a gate check before each next level opens: the same wall with no power-ups, and a green zone that jumps instead of gliding. Its clock turns red for the last 3 seconds. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 40 coins at most; coins earned over that are lost. Coins: 4 for 80% to 99%, and 8 for the whole wall. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either an Official run (it counts: up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or a Warm-up (for fun: no coins, unlimited). You elect a level for it, once every 48 hours. For the next 24 hours Training opens to that level only, and its tutorial must be finished in that time; then the run opens. If the tutorial is not finished in time, the run is lost and still counts as your one in 48 hours. Training is the first choice on the mode page: it has no clock and four steps that teach accuracy and speed, on any level you like. The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium and hard have 60% less time on levels 1 to 5, easing to 50% less from level 9 on. In hard, each level tile shows the level's score on top and its gate check's score below, and the Official run replays both. Hard also has a gate check before each next level opens: the same wall with no power-ups, and a green zone that jumps instead of gliding. Its clock turns red for the last 3 seconds. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. You see the wall through your own eyes: your hand goes to where you tap and pushes there, and reaching across the wall makes you step sideways. The Hand button on the home page chooses your left or right hand. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 40 coins at most; coins earned over that are lost. Coins: 4 for 80% to 99%, and 8 for the whole wall. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either an Official run (it counts: up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or a Warm-up (for fun: no coins, unlimited). You elect a level for it, once every 48 hours. For the next 24 hours Training opens to that level only, and its tutorial must be finished in that time; then the run opens. If the tutorial is not finished in time, the run is lost and still counts as your one in 48 hours. Training is the first choice on the mode page: it has no clock and four steps that teach accuracy and speed, on any level you like. The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   playAfterWin: true,                                  // the home, again and next buttons still work after a win
   height: 296,
@@ -29,7 +29,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     var GX = 274, GY = 20 + TOP, GWID = 30, GHT = 220;   // pressure gauge
     // ---- Coins, power-ups and backdrops, remembered between visits.
     var SHOP_KEY = "relaxing-wall-shop-v1";
-    var shop = { coins: 0, breaks: 1, freezes: 1, owned: ["plain"], bg: "plain", acc: {}, was: {}, open: {}, redoAt: 0, train: {}, apply: null, diff: "easy", m: { acc: {}, was: {}, open: {} }, h: { acc: {}, was: {}, open: {}, gate: {} } };     // open: locked levels bought with coins   // acc: the accuracy each level was passed with     // you start with one of each power-up to try
+    var shop = { coins: 0, breaks: 1, freezes: 1, owned: ["plain"], bg: "plain", acc: {}, was: {}, open: {}, redoAt: 0, train: {}, apply: null, hand: "right", diff: "easy", m: { acc: {}, was: {}, open: {} }, h: { acc: {}, was: {}, open: {}, gate: {} } };     // open: locked levels bought with coins   // acc: the accuracy each level was passed with     // you start with one of each power-up to try
     (function () {
       try {
         var saved = JSON.parse((window.Store ? window.Store.get(SHOP_KEY) : localStorage.getItem(SHOP_KEY)) || "null");
@@ -42,6 +42,7 @@ var WALL_NEXT = null;                                    // set by the level pag
           if (shop.owned.indexOf(saved.bg) >= 0) shop.bg = saved.bg;
           if (saved.acc && typeof saved.acc === "object") for (var lv in saved.acc) if (saved.acc[lv] >= 0) shop.acc[lv] = Math.min(100, Math.floor(saved.acc[lv]));
           if (saved.redoAt > 0) shop.redoAt = saved.redoAt;
+          if (saved.hand === "left") shop.hand = "left";
           if (saved.train && typeof saved.train === "object") for (var lt in saved.train) if (saved.train[lt] > 0) shop.train[lt] = saved.train[lt];     // when each level's training was last finished
           if (saved.apply && saved.apply.level >= 0 && /^(easy|medium|hard)$/.test(saved.apply.diff)) shop.apply = { diff: saved.apply.diff, level: Math.floor(saved.apply.level), at: saved.apply.at > 0 ? saved.apply.at : (saved.redoAt || Date.now()) };
           if (saved.missed && saved.missed.level >= 0) shop.missed = { diff: String(saved.missed.diff), level: Math.floor(saved.missed.level) };
@@ -251,7 +252,7 @@ var WALL_NEXT = null;                                    // set by the level pag
     // While playing: time, the two power-ups and the i button. On the home page: coins on the
     // left, the i button and the Shop on the right, and a big play button in the middle.
     var B_BACK = { x: 6, y: 5, w: 26, h: 26 }, B_TIME = { x: 36, y: 5, w: 44, h: 26 }, B_BREAK = { x: 84, y: 5, w: 98, h: 26 }, B_FREEZE = { x: 186, y: 5, w: 98, h: 26 }, B_INFO = { x: 288, y: 5, w: 26, h: 26 };
-    var B_COINS = { x: 6, y: 5, w: 70, h: 26 }, B_INFO_HOME = { x: 218, y: 5, w: 26, h: 26 }, B_SHOP = { x: 250, y: 5, w: 64, h: 26 }, PLAY = { x: 160, y: 158, r: 38 };
+    var B_COINS = { x: 6, y: 5, w: 70, h: 26 }, B_INFO_HOME = { x: 218, y: 5, w: 26, h: 26 }, B_SHOP = { x: 250, y: 5, w: 64, h: 26 }, PLAY = { x: 160, y: 158, r: 38 }, B_HAND = { x: 100, y: 222, w: 120, h: 28 };
     var RULES = [
       "Press and hold to raise the bar on the right. Let go to lower it. Holding Space works too.",
       "Keep the bar inside the green zone to break bricks. Its two yellow ends break them at half the rate. Outside it the wall slowly rebuilds, and hitting the red top rebuilds 10% of it.",
@@ -418,6 +419,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       ctx.fillStyle = col.go; ctx.beginPath(); ctx.arc(PLAY.x, PLAY.y, PLAY.r, 0, Math.PI * 2); ctx.fill();          // the play button
       ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
       ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(PLAY.x - 11, PLAY.y - 18); ctx.lineTo(PLAY.x + 20, PLAY.y); ctx.lineTo(PLAY.x - 11, PLAY.y + 18); ctx.closePath(); ctx.fill();
+      tile(ctx, B_HAND, "Hand: " + (shop.hand === "left" ? "left" : "right"), "line", true);
       if (g.infoOpen) drawInfo(ctx);
     }
     // The rules card scrolls: drag it up and down (or use the arrow keys); Done closes it.
@@ -477,7 +479,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       var col = api.col, dark = window.Stage3D.dark(), dt = st.dt;
       st.backdrop(g.scenery ? null : col.paper);
       v3.ledge.material = st.mat(col.line, "rough");
-      var ox = WX + (WW - g.cols * BS) / 2, oy = WY + (WH - g.rows * BS) / 2;
+      var ox = WX + (WW - g.cols * BS) / 2 - viewShift(), oy = WY + (WH - g.rows * BS) / 2;
       var exact = g.strength / 100 * g.blocks, shown = Math.ceil(exact - 1e-9);
       var shaking = g.inZone && !api.reduceMotion && !g.cleared;
       var sx = shaking ? (Math.random() - 0.5) * 2.4 : 0, sy = shaking ? (Math.random() - 0.5) * 2.4 : 0;
@@ -678,8 +680,40 @@ var WALL_NEXT = null;                                    // set by the level pag
         g.screen = "map"; g.page = Math.min(pages() - 1, Math.floor(highest() / 12)); sfx("confirm"); return;
       }
     }
+    // ---- You see the wall through your own eyes. Your hand (left or right, chosen on the home page)
+    // goes to where you tap and pushes there. Reaching across the wall makes you step sideways, so
+    // the wall slides the other way.
+    function handRest() { return { x: shop.hand === "left" ? 52 : 208, y: H + 6 }; }
+    function handAim(pos) { g.aim = { x: Math.max(WX + 8, Math.min(WX + WW - 8, pos.x)), y: Math.max(WY + 6, Math.min(H - 30, pos.y)) }; }
+    function viewShift() { return (g.spot || 0) * 18; }
+    function handStep(dt) {
+      var to = g.aim || handRest(), k = Math.min(1, dt * 12);
+      if (!g.hand) g.hand = handRest();
+      g.hand.x += (to.x - g.hand.x) * k; g.hand.y += (to.y - g.hand.y) * k;
+      var want = g.aim ? (g.aim.x - (WX + WW / 2)) / (WW / 2) : 0;
+      g.spot = (g.spot || 0) + (want - (g.spot || 0)) * Math.min(1, dt * 3);       // you step across more slowly than your hand moves
+      g.pushT = g.holding ? Math.min(1, (g.pushT || 0) + dt * 10) : Math.max(0, (g.pushT || 0) - dt * 8);
+    }
+    function drawHand(ctx) {
+      if (!g.hand) return;
+      var left = shop.hand === "left", side = left ? -1 : 1, skin = "#e8b48c", edge = "#b98360";
+      var hx = g.hand.x, hy = g.hand.y + 10 * (1 - (g.pushT || 0)), sc = 1 - 0.1 * (g.pushT || 0);      // pulled back a little until it pushes
+      var ex = left ? -24 : 244 + 20, ey = H + 40;                              // the elbow, below the bottom corner on that side
+      ctx.save(); ctx.lineCap = "round";
+      ctx.strokeStyle = edge; ctx.lineWidth = 34; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(hx + side * 4, hy + 22); ctx.stroke();
+      ctx.strokeStyle = skin; ctx.lineWidth = 30; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(hx + side * 4, hy + 22); ctx.stroke();
+      ctx.translate(hx, hy); ctx.scale(sc, sc);
+      ctx.strokeStyle = edge; ctx.lineWidth = 11; [-13.5, -4.5, 4.5, 13.5].forEach(function (fx, i) { var len = [20, 25, 24, 18][left ? 3 - i : i]; ctx.beginPath(); ctx.moveTo(fx, -8); ctx.lineTo(fx * 1.12, -8 - len); ctx.stroke(); });
+      ctx.beginPath(); ctx.moveTo(-side * 17, 6); ctx.lineTo(-side * 29, -6); ctx.stroke();                                   // the thumb, on the inside
+      ctx.fillStyle = skin; ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 6, 20, 19, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = skin; ctx.lineWidth = 8; [-13.5, -4.5, 4.5, 13.5].forEach(function (fx, i) { var len = [20, 25, 24, 18][left ? 3 - i : i]; ctx.beginPath(); ctx.moveTo(fx, -6); ctx.lineTo(fx * 1.12, -8 - len); ctx.stroke(); });
+      ctx.beginPath(); ctx.moveTo(-side * 16, 6); ctx.lineTo(-side * 29, -6); ctx.stroke();
+      ctx.restore();
+      if (g.holding) { ctx.strokeStyle = g.inZone ? api.col.go : api.col.signal; ctx.globalAlpha = 0.7; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx, hy + 4, 34 + 3 * Math.sin(Date.now() / 90), 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
+    }
     function words(ctx) {
       var cx = WX + WW / 2, cy = WY + WH / 2;
+      if (g.screen === "play" && !g.cleared && !g.over) drawHand(ctx);
       if (g.offer) {
         api.plate(ctx, "Time is up: " + broken() + "% broken, " + passMark() + "% needed", cx, cy - 24, "signal");
         tile(ctx, O_BUY, "+" + g.extra + "s for " + EXTRA_COST + " coins", "go", true); tile(ctx, O_STOP, "Stop", "line");
@@ -710,6 +744,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       shop: shop, buttons: { B_BREAK: B_BREAK, B_FREEZE: B_FREEZE, B_SHOP: B_SHOP, rowBox: rowBox, DONE: DONE },
       step: function (dt) {
         if (g.shopNoteT > 0) g.shopNoteT -= dt;
+        if (g.screen === "play") handStep(dt);
         if ((g.screen === "map" || g.cleared || g.over) && g.noteT > 0) g.noteT -= dt;
         if (g.cleared || g.over || g.offer || g.shopOpen || g.infoOpen || g.pauseOpen || g.screen !== "play") return;     // the home page, the Shop and the rules pause the game
         if (g.started && g.mode !== "train") {             // the clock, unless it is frozen; training has none
@@ -764,7 +799,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         g.scenery = !!(shop.bg !== "plain" && scenes && scenes.backdrop && scenes.backdrop(ctx, shop.bg, 320, H, !!(window.Stage3D && window.Stage3D.dark())));
         if (draw3d(ctx)) { words(ctx); topBar(ctx); if (g.shopOpen) drawShop(ctx); return; }
         var col = api.col, gap = 3;
-        var ox = WX + (WW - g.cols * BS) / 2, oy = WY + (WH - g.rows * BS) / 2;
+        var ox = WX + (WW - g.cols * BS) / 2 - viewShift(), oy = WY + (WH - g.rows * BS) / 2;
         // Wall: bricks fall away as the strength drops, and come back when it rebuilds.
         var exact = g.strength / 100 * g.blocks;
         var shown = Math.ceil(exact - 1e-9);
@@ -804,6 +839,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         if (g.screen === "home") {
           if (hit(pos, B_SHOP)) { g.shopOpen = true; sfx("tap"); }
           else if (hit(pos, B_INFO_HOME)) { g.infoOpen = true; g.infoY = 0; sfx("tap"); }
+          else if (hit(pos, B_HAND)) { shop.hand = shop.hand === "left" ? "right" : "left"; keep(); sfx("tap"); }
           else if (Math.pow(pos.x - PLAY.x, 2) + Math.pow(pos.y - PLAY.y, 2) < Math.pow(PLAY.r + 8, 2)) { g.screen = "modes"; sfx("confirm"); }
           return;
         }
@@ -817,9 +853,9 @@ var WALL_NEXT = null;                                    // set by the level pag
         if (hit(pos, B_BREAK)) { useBreak(); return; }
         if (hit(pos, B_FREEZE)) { useFreeze(); return; }
         if (pos.y < TOP) return;
-        press();
+        handAim(pos); press();
       },
-      move: function (pos) { if (g.infoOpen && g.drag !== null) { g.infoY = Math.max(0, Math.min(g.infoMax, g.infoY - (pos.y - g.drag))); g.drag = pos.y; } },
+      move: function (pos) { if (g.holding && g.screen === "play" && !g.infoOpen) handAim(pos); if (g.infoOpen && g.drag !== null) { g.infoY = Math.max(0, Math.min(g.infoMax, g.infoY - (pos.y - g.drag))); g.drag = pos.y; } },
       up: function () { g.drag = null; letGo(); },
       cancel: function () { g.drag = null; letGo(); },
       key: function (key, isDown, e) {
