@@ -1,15 +1,19 @@
 // Game 4: Recycle sort.
-// One piece of rubbish at a time. Put it in the right one of ten bins. Nothing is timed,
-// and a wrong bin just gives you a tip and the item back.
+// You stand in a recycling centre. A fetching machine in the middle brings out one piece of
+// rubbish at a time. Walk to it, pick the item up, carry it to the right one of ten labelled
+// bins and drop it in. Everything must be sorted before the clock runs out, and three wrong
+// bins end the level. The levels never end.
 // Blue, yellow and brown are Hong Kong's paper, metal and plastic bin colours. The other
 // seven colours are this game's own choice.
+var RECYCLE_NEXT = null;                                 // set by the round buttons: start playing at once
 (window.WALL_GAMES = window.WALL_GAMES || []).push({
   id: "recycle-sort",
   name: "Recycle sort",
-  tagline: "Put each piece of rubbish in the right one of ten bins.",
-  how: "Drag the item into the bin it belongs in, or just tap the bin. There are ten bins: paper, metal, plastic, glass, cartons, food waste, batteries, electricals, lamps, and other waste for things that can't be recycled. A wrong bin gives you a tip and the item back. Keys 1 to 9 and 0 pick a bin.",
+  tagline: "Walk the recycling centre and bin everything before the clock runs out.",
+  how: "Tap the play button to start. You are standing in a recycling centre, looking at a fetching machine with five labelled bins on each side of it. The machine brings out one item at a time. Tap the machine to walk over and pick the item up, then tap the bin it belongs in to carry it there and drop it. Tap the floor to walk without doing anything, or use the left and right arrow keys. The number keys 1 to 9 and 0 choose a bin and M or Space chooses the machine. The ten bins are paper, metal, plastic, glass, cartons, food waste, batteries, electricals, lamps and other waste. Everything must be sorted before the time at the top runs out. A wrong bin gives you a tip and the item stays in your hands; three wrong bins and the level is over. Each level has more items and less time for each one, and the levels never end. The i button shows the rules, and the back arrow leaves the level.",
   width: 320,
-  height: 334,
+  height: 370,
+  playAfterWin: true,                                    // the round buttons still work after a win
   icon: {
     bg: "#1c8fa3",
     svg: '<g fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"><path d="M24 9a15 15 0 0 1 13 7.5"/><path d="M24 9a15 15 0 0 1 13 7.5" transform="rotate(120 24 24)"/><path d="M24 9a15 15 0 0 1 13 7.5" transform="rotate(240 24 24)"/></g><g fill="#fff"><path d="M40.5 9.5l-1 10-8.5-4z"/><path d="M40.5 9.5l-1 10-8.5-4z" transform="rotate(120 24 24)"/><path d="M40.5 9.5l-1 10-8.5-4z" transform="rotate(240 24 24)"/></g>'
@@ -17,9 +21,6 @@
 
   create: function (api) {
     var W = 320;
-    var HOME = { x: 160, y: 70 };                       // where the item waits
-    var PER_ROW = 5;                                    // ten bins in two rows of five
-    var BIN_W = 60, BIN_H = 62, BIN_GAP = 3, BIN_X = 4, BIN_Y = 194, ROW_GAP = 8;
     var BINS = [
       { key: "paper",   label: "Paper",       colour: "#2f6fc4", text: "#ffffff" },
       { key: "metal",   label: "Metal",       colour: "#e0b21c", text: "#1b1b1b" },
@@ -65,126 +66,276 @@
       { n: "Broken ceramic mug",        e: "\u2615",       bin: "other", tip: "Ceramics are not glass: other waste", hard: true },
       { n: "Dirty takeaway box", e: "\uD83E\uDD61", bin: "other", tip: "Food-soiled boxes can't be recycled", hard: true }
     ];
-    // Two more items each level, with no top level. On long levels the items come round
-    // again, shuffled, never the same one twice in a row.
-    var COUNT = 6 + 2 * api.level;
+    // More items each level (up to 14) and less time for each one (down to 6 seconds).
+    var COUNT = Math.min(14, 5 + api.level), PER_ITEM = Math.max(6, 10 - 0.25 * api.level), LIMIT = Math.round(COUNT * PER_ITEM);
     var pool = ITEMS.filter(function (it) { return api.level > 0 || !it.hard; });
     var queue = [];
     while (queue.length < COUNT) {
       var batch = pool.slice();
-      for (var j = batch.length - 1; j > 0; j--) {       // shuffle
-        var k = api.rand(j + 1), t = batch[j]; batch[j] = batch[k]; batch[k] = t;
-      }
+      for (var j = batch.length - 1; j > 0; j--) { var k = api.rand(j + 1), t = batch[j]; batch[j] = batch[k]; batch[k] = t; }   // shuffle
       if (queue.length && batch[0] === queue[queue.length - 1]) batch.push(batch.shift());
       queue = queue.concat(batch);
     }
+    var H = 370, FLOOR = 200, BASE = 272, SPEED = 260, MAX_WRONG = 3, FETCH = 1.0;
+    var SAMPLE = { paper: "\uD83D\uDCF0", metal: "\uD83E\uDD6B", plastic: "\uD83E\uDDF4", glass: "\uD83C\uDF7E", carton: "\uD83E\uDDC3", food: "\uD83C\uDF4E", battery: "\uD83D\uDD0B", electric: "\uD83D\uDD0C", lamp: "\uD83D\uDCA1", other: "\uD83D\uDDD1\uFE0F" };
+    var EMOJI = "px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif", FONT = "px 'Atkinson Hyperlegible', Arial, sans-serif";
+    function binX(i) { return i < 5 ? -520 + i * 100 : 120 + (i - 5) * 100; }     // five bins each side of the machine, which stands at 0
     var g = {
-      queue: queue.slice(0, COUNT), sorted: 0, mistakes: 0,
-      drag: null, pendingBin: -1,
-      flash: -1, flashT: 0, note: "", noteT: 0,
-      started: false, done: false
+      screen: RECYCLE_NEXT ? "play" : "home", info: false,
+      queue: queue.slice(0, COUNT), sorted: 0, mistakes: 0, tray: 0, fetch: FETCH, hold: null,
+      px: 0, target: null, intent: null, walk: 0, keyDir: 0,
+      left: LIMIT, flash: -1, flashT: 0, note: "", noteT: 0,
+      started: false, done: false, over: ""
     };
-
-    function item() { return g.queue[g.sorted] || null; }
-    function binRect(i) {
-      return { x: BIN_X + (i % PER_ROW) * (BIN_W + BIN_GAP), y: BIN_Y + Math.floor(i / PER_ROW) * (BIN_H + ROW_GAP) };
-    }
-    function binAt(x, y) {
-      if (y < BIN_Y - 14) return -1;
-      var row = y < BIN_Y + BIN_H + ROW_GAP / 2 ? 0 : 1;
-      var c = api.clamp(Math.floor((x - BIN_X) / (BIN_W + BIN_GAP)), 0, PER_ROW - 1);
-      return row * PER_ROW + c;
-    }
+    RECYCLE_NEXT = null;
     function labelOf(key) { for (var i = 0; i < BINS.length; i++) if (BINS[i].key === key) return BINS[i].label; return ""; }
-    function sortInto(i) {
-      var it = item();
-      if (!it || g.done || i < 0 || i >= BINS.length) return;
-      if (!g.started) { g.started = true; api.start(); }
-      if (BINS[i].key === it.bin) {
-        g.sorted++; g.flash = i; g.flashT = 0.45; g.noteT = 0;
-        if (window.Sfx) window.Sfx.play(BINS[i].key);                 // each material lands with its own sound
+    function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
+    function begin() { if (!g.started) { g.started = true; api.start(); } }
+    function trayItem() { return g.tray >= 0 && g.tray < g.queue.length ? g.queue[g.tray] : null; }
+    function pickUp() {
+      if (g.hold) { say("Your hands are full: bin it first"); return; }
+      if (!trayItem()) { say("The machine is empty"); return; }
+      if (g.fetch > 0) { say("Wait: the machine is still fetching"); return; }
+      g.hold = trayItem(); g.tray++; g.fetch = FETCH; sfx("tap");          // and the machine goes for the next one
+    }
+    function say(text) { g.note = text; g.noteT = 2.4; }
+    function dropInto(i) {
+      if (!g.hold) { say("Pick an item up from the machine first"); return; }
+      if (BINS[i].key === g.hold.bin) {
+        g.sorted++; g.flash = i; g.flashT = 0.5; g.noteT = 0; sfx(BINS[i].key); g.hold = null;
         if (g.sorted >= g.queue.length) { g.done = true; api.win(); }
       } else {
-        g.mistakes++; if (window.Sfx) window.Sfx.play("buzz");
-        g.note = it.tip || (it.n + " goes in: " + labelOf(it.bin).toLowerCase());
-        g.noteT = 2.6;
+        g.mistakes++; sfx("buzz");
+        say(g.hold.tip || (g.hold.n + " goes in: " + labelOf(g.hold.bin).toLowerCase()));
+        if (g.mistakes >= MAX_WRONG) { g.over = "Three wrong bins"; g.hold = null; }
       }
+    }
+    function goTo(kind, i) { begin(); g.intent = { kind: kind, i: i }; g.target = kind === "machine" ? 0 : binX(i); }
+    function arrive() {
+      var it = g.intent; g.intent = null; g.target = null;
+      if (!it) return;
+      if (it.kind === "machine") pickUp(); else dropInto(it.i);
+    }
+    // ---- Buttons.
+    var B_BACK = { x: 6, y: 5, w: 26, h: 26 }, B_INFO = { x: 288, y: 5, w: 26, h: 26 }, PLAY = { x: 160, y: 190, r: 40 }, H_INFO = { x: 110, y: 262, w: 100, h: 30 };
+    var END_Y = 250, END = [{ what: "home", sign: "\uD83C\uDFE0", x: 98 }, { what: "again", sign: "\u21BA", x: 160 }, { what: "next", sign: "\u27A1\uFE0F", x: 222 }];
+    function inBox(pos, b) { return pos.x >= b.x - 3 && pos.x <= b.x + b.w + 3 && pos.y >= b.y - 3 && pos.y <= b.y + b.h + 3; }
+    function nextOpen() { return g.done || api.level + 1 <= api.top; }
+    function endTap(pos) {
+      for (var i = 0; i < END.length; i++) {
+        var b = END[i];
+        if (Math.pow(pos.x - b.x, 2) + Math.pow(pos.y - END_Y, 2) > 26 * 26) continue;
+        if (b.what === "home") api.restart();
+        else if (b.what === "again") { RECYCLE_NEXT = true; api.restart(); }
+        else if (!nextOpen()) say("Level " + (api.level + 2) + " is locked: finish this one first");
+        else { RECYCLE_NEXT = true; api.goto(api.level + 1); }
+        return;
+      }
+    }
+    function tile(ctx, b, text, key, bold) {
+      var col = api.col;
+      ctx.globalAlpha = 0.93; ctx.fillStyle = col.card; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.globalAlpha = 1;
+      ctx.strokeStyle = col[key || "line"]; ctx.lineWidth = 1.5; ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = col.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = (bold ? "700 " : "400 ") + "13" + FONT;
+      ctx.fillText(text, b.x + b.w / 2, b.y + b.h / 2 + 1, b.w - 6); ctx.textBaseline = "alphabetic";
+    }
+    var RULES = [
+      "You are in a recycling centre. The fetching machine in the middle brings out one item at a time.",
+      "Tap the machine to walk over and pick the item up.",
+      "Tap a bin to carry the item there and drop it in. Every bin shows its name and an example.",
+      "Sort everything before the time runs out.",
+      "A wrong bin gives a tip and the item stays in your hands. Three wrong bins end the level.",
+      "Each level has more items and less time for each one. The levels never end.",
+      "Keys: 1 to 9 and 0 choose a bin, M or Space the machine, arrow keys walk."
+    ];
+    function drawInfo(ctx) {
+      var col = api.col, y = 62;
+      ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = col.card; ctx.fillRect(12, 28, 296, 318); ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.strokeRect(12, 28, 296, 318);
+      ctx.textAlign = "left"; ctx.fillStyle = col.ink; ctx.font = "700 15" + FONT; ctx.fillText("How to play", 24, 50);
+      ctx.font = "12" + FONT;
+      RULES.forEach(function (rule) {
+        var words = rule.split(" "), line = "\u2022 ";
+        words.forEach(function (wd) { if (ctx.measureText(line + wd).width > 268 && line.length > 2) { ctx.fillText(line, 24, y); y += 15; line = "   "; } line += wd + " "; });
+        ctx.fillText(line, 24, y); y += 21;
+      });
+      ctx.fillStyle = col.muted; ctx.textAlign = "center"; ctx.fillText("Tap anywhere to close", 160, 336);
+    }
+    // ---- The hall, seen from where you stand. Everything slides sideways as you walk.
+    function sx(wx) { return 160 + (wx - g.px); }
+    function drawHall(ctx) {
+      var k, x;
+      ctx.fillStyle = "#d9e3e6"; ctx.fillRect(0, 0, W, FLOOR);                 // back wall
+      ctx.fillStyle = "#c3d0d4"; ctx.fillRect(0, FLOOR - 26, W, 26);           // its lower band
+      ctx.fillStyle = "#9aa7ac"; ctx.fillRect(0, FLOOR, W, H - FLOOR);         // floor
+      ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1.5;
+      for (k = -9; k <= 9; k++) {                                              // floor lines running towards you
+        x = sx(k * 80);
+        ctx.beginPath(); ctx.moveTo(160 + (x - 160) * 0.8, FLOOR); ctx.lineTo(160 + (x - 160) * 2.4, H); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(0, 300); ctx.lineTo(W, 300); ctx.stroke();
+      for (k = -3; k <= 3; k++) {                                              // windows high on the wall, further away so they slide less
+        x = 160 + (k * 190 - g.px) * 0.7;
+        ctx.fillStyle = "#b9d7e6"; ctx.fillRect(x - 34, 40, 68, 40); ctx.strokeStyle = "#8fa3ab"; ctx.lineWidth = 2; ctx.strokeRect(x - 34, 40, 68, 40);
+        ctx.beginPath(); ctx.moveTo(x, 40); ctx.lineTo(x, 80); ctx.stroke();
+      }
+    }
+    function drawBin(ctx, i) {
+      var b = BINS[i], x = sx(binX(i)), w = 78, h = 92, top = BASE - h, lit = i === g.flash && g.flashT > 0;
+      if (x < -60 || x > W + 60) return;
+      ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.beginPath(); ctx.ellipse(x, BASE + 3, w / 2 + 6, 7, 0, 0, Math.PI * 2); ctx.fill();
+      // The sign on the wall above it: what goes in here.
+      ctx.fillStyle = b.colour; ctx.fillRect(x - 44, 96, 88, 46); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.strokeRect(x - 44, 96, 88, 46);
+      ctx.fillStyle = b.text; ctx.textAlign = "center"; ctx.font = "700 12" + FONT; ctx.fillText(b.label, x + 10, 114, 60);
+      ctx.font = "400 10" + FONT; ctx.fillText("bin " + ((i + 1) % 10), x + 10, 130);
+      ctx.font = "20" + EMOJI; ctx.fillText(SAMPLE[b.key], x - 28, 127);
+      ctx.strokeStyle = "#8fa3ab"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, 142); ctx.lineTo(x, top - 8); ctx.stroke();
+      // The bin itself.
+      ctx.fillStyle = b.colour;
+      ctx.beginPath(); ctx.moveTo(x - w / 2, top + 10); ctx.lineTo(x + w / 2, top + 10); ctx.lineTo(x + w / 2 - 7, BASE); ctx.lineTo(x - w / 2 + 7, BASE); ctx.closePath(); ctx.fill();
+      ctx.fillRect(x - w / 2 - 3, top, w + 6, 12);                             // lid
+      ctx.globalAlpha = 0.28; ctx.fillStyle = "#000000"; ctx.fillRect(x - w / 2 - 3, top + 10, w + 6, 3); ctx.fillRect(x - 20, top + 20, 40, 7); ctx.globalAlpha = 1;
+      ctx.fillStyle = b.text; ctx.font = "700 12" + FONT; ctx.fillText(b.label, x, top + 50, w - 14);
+      ctx.font = "22" + EMOJI; ctx.fillText(SAMPLE[b.key], x, top + 78);
+      if (lit) { ctx.strokeStyle = api.col.go; ctx.lineWidth = 4; ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); }
+    }
+    function drawMachine(ctx) {
+      var x = sx(0), it = trayItem(), f = it ? Math.max(0, g.fetch) / FETCH : 0, down = it ? Math.sin(Math.min(1, (1 - f) * 1.25) * Math.PI / 2) : 0;
+      if (x < -90 || x > W + 90) return;
+      var clawY = 92 + 112 * (g.fetch > 0 ? down : 0);                       // the claw comes down with the item, lets go, and goes back up
+      ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.beginPath(); ctx.ellipse(x, BASE + 3, 70, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#5c6a70"; ctx.fillRect(x - 58, 60, 9, BASE - 60); ctx.fillRect(x + 49, 60, 9, BASE - 60);       // the two posts
+      ctx.fillStyle = "#3f4a4f"; ctx.fillRect(x - 62, 52, 124, 12);                                                   // the beam
+      ctx.fillStyle = "#f2b632"; ctx.fillRect(x - 40, 22, 80, 30); ctx.strokeStyle = "#3f4a4f"; ctx.lineWidth = 2; ctx.strokeRect(x - 40, 22, 80, 30);
+      ctx.fillStyle = "#1b1b1b"; ctx.textAlign = "center"; ctx.font = "700 11" + FONT; ctx.fillText("FETCHER", x, 41);
+      ctx.strokeStyle = "#3f4a4f"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, 64); ctx.lineTo(x, clawY); ctx.stroke();  // the cable
+      ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 15, clawY + 16); ctx.lineTo(x - 11, clawY); ctx.lineTo(x + 11, clawY); ctx.lineTo(x + 15, clawY + 16); ctx.stroke();   // the claw
+      ctx.fillStyle = "#3f4a4f"; ctx.fillRect(x - 44, 236, 88, 8); ctx.fillRect(x - 8, 244, 16, BASE - 244);           // the tray on its stand
+      if (it) {
+        var onTray = g.fetch <= FETCH * 0.2, iy = onTray ? 232 : clawY + 34;
+        ctx.font = "34" + EMOJI; ctx.fillStyle = "#1b1b1b"; ctx.fillText(it.e, x, iy);
+        if (onTray && !g.hold) api.plate(ctx, it.n, Math.max(70, Math.min(W - 70, x)), 176, "ink");
+      }
+    }
+    function drawHands(ctx) {
+      var bob = g.walk ? Math.sin(g.walkT * 11) * 5 : 0, y = H - 34 + bob, skin = "#e8b48c", edge = "#b98360";
+      var spread = g.hold ? 44 : 118, lift = g.hold ? 0 : 26;
+      [-1, 1].forEach(function (side) {                                        // two forearms coming up from the bottom corners
+        var hx = 160 + side * spread, hy = y + lift;
+        ctx.strokeStyle = edge; ctx.lineWidth = 30; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(160 + side * (spread + 46), H + 30); ctx.lineTo(hx, hy); ctx.stroke();
+        ctx.strokeStyle = skin; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(160 + side * (spread + 46), H + 30); ctx.lineTo(hx, hy); ctx.stroke();
+        ctx.fillStyle = skin; ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(hx - side * 6, hy - 8, 17, 14, side * 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      });
+      ctx.lineCap = "butt";
+      if (g.hold) {
+        ctx.textAlign = "center"; ctx.font = "50" + EMOJI; ctx.fillStyle = "#1b1b1b"; ctx.fillText(g.hold.e, 160, y - 2);
+        api.plate(ctx, "Carrying: " + g.hold.n, 160, H - 86 + bob * 0.4, "ink");
+      }
+    }
+    function topBar(ctx) {
+      var secs = Math.ceil(g.left), low = secs <= 10;
+      tile(ctx, B_BACK, "\u25C0", "line", true);
+      tile(ctx, { x: 36, y: 5, w: 62, h: 26 }, secs + "s", low ? "signal" : "line", true);
+      tile(ctx, { x: 102, y: 5, w: 92, h: 26 }, (g.queue.length - g.sorted) + " to sort", "line");
+      tile(ctx, { x: 198, y: 5, w: 86, h: 26 }, "Wrong " + g.mistakes + " of " + MAX_WRONG, g.mistakes ? "signal" : "line");
+      ctx.fillStyle = "#1f6fd1"; ctx.beginPath(); ctx.arc(B_INFO.x + 13, B_INFO.y + 13, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.font = "italic 700 17px Georgia, serif"; ctx.fillText("i", B_INFO.x + 13, B_INFO.y + 19);
+    }
+    function endButtons(ctx) {
+      END.forEach(function (b) {
+        var shut = b.what === "next" && !nextOpen();
+        ctx.globalAlpha = shut ? 0.45 : 1; ctx.fillStyle = api.col.card; ctx.beginPath(); ctx.arc(b.x, END_Y, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = api.col.go; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = api.col.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = (b.what === "again" ? "700 26px" : "20px") + " 'Atkinson Hyperlegible', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', Arial, sans-serif";
+        ctx.fillText(b.sign, b.x, END_Y + 1); ctx.globalAlpha = 1; ctx.textBaseline = "alphabetic";
+      });
     }
 
     return {
       state: g,
-      layout: { HOME: HOME, bins: BINS.map(function (b) { return b.key; }), centre: function (i) { var r = binRect(i); return { x: r.x + BIN_W / 2, y: r.y + BIN_H / 2 }; } },
+      layout: { binX: binX, bins: BINS.map(function (b) { return b.key; }), limit: LIMIT, END: END, END_Y: END_Y, PLAY: PLAY },
 
       step: function (dt) {
         if (g.flashT > 0) g.flashT -= dt;
         if (g.noteT > 0) g.noteT -= dt;
+        if (g.screen !== "play" || g.info || g.done || g.over) return;
+        if (g.fetch > 0 && trayItem()) g.fetch -= dt;
+        if (g.started) { g.left -= dt; if (g.left <= 0) { g.left = 0; g.over = "Time is up"; g.hold = null; sfx("buzz"); return; } }
+        // Walking: towards what you tapped, or the way an arrow key is held.
+        var was = g.px;
+        if (g.keyDir) { g.target = null; g.intent = null; g.px = api.clamp(g.px + g.keyDir * SPEED * dt, -560, 560); }
+        else if (g.target !== null) {
+          var d = g.target - g.px, stepBy = SPEED * dt;
+          if (Math.abs(d) <= stepBy) { g.px = g.target; arrive(); } else g.px += d > 0 ? stepBy : -stepBy;
+        }
+        g.walk = g.px !== was; g.walkT = g.walk ? (g.walkT || 0) + dt : 0;
       },
 
       draw: function (ctx) {
-        var col = api.col, it = item();
-        ctx.fillStyle = col.line;                        // the shelf the item waits on
-        ctx.fillRect(60, 122, 200, 4);
-
-        var over = g.drag ? binAt(g.drag.x, g.drag.y - g.drag.lift) : -1;
-        BINS.forEach(function (b, i) {
-          var r = binRect(i);
-          ctx.fillStyle = b.colour;
-          ctx.fillRect(r.x, r.y + 7, BIN_W, BIN_H - 7);          // body
-          ctx.fillRect(r.x - 1, r.y, BIN_W + 2, 9);              // lid
-          ctx.globalAlpha = 0.25; ctx.fillStyle = "#000000";
-          ctx.fillRect(r.x - 1, r.y + 7, BIN_W + 2, 2);          // shadow under the lid
-          ctx.fillRect(r.x + BIN_W / 2 - 13, r.y + 16, 26, 5);   // the slot
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = b.text; ctx.textAlign = "center";
-          ctx.font = "700 10px 'Atkinson Hyperlegible', Arial, sans-serif";
-          ctx.fillText(b.label, r.x + BIN_W / 2, r.y + 40, BIN_W - 4);
-          ctx.font = "400 9.5px 'Atkinson Hyperlegible', Arial, sans-serif";
-          ctx.globalAlpha = 0.8;
-          ctx.fillText(String((i + 1) % 10), r.x + BIN_W / 2, r.y + 54);
-          ctx.globalAlpha = 1;
-          var lit = i === g.flash && g.flashT > 0;
-          if (i === over || lit) {
-            ctx.strokeStyle = lit ? col.go : col.ink; ctx.lineWidth = 3;
-            ctx.strokeRect(r.x - 2, r.y - 2, BIN_W + 4, BIN_H + 4);
-          }
-        });
-
-        if (g.done) { api.big(ctx, "All sorted", W / 2, 100); return; }
-        if (it) {
-          var x = g.drag ? g.drag.x : HOME.x, y = g.drag ? g.drag.y - g.drag.lift : HOME.y;
-          ctx.textAlign = "center"; ctx.fillStyle = col.ink;
-          ctx.font = "44px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
-          ctx.fillText(it.e, x, y + 14);
-          ctx.font = "700 15px 'Atkinson Hyperlegible', Arial, sans-serif";
-          ctx.fillText(it.n, x, y + 40, W - 16);
+        var col = api.col;
+        drawHall(ctx);
+        for (var i = 0; i < BINS.length; i++) drawBin(ctx, i);
+        drawMachine(ctx);
+        if (g.screen === "home") {
+          ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = col.card; ctx.fillRect(50, 48, 220, 44);
+          api.big(ctx, "Recycle sort", 160, 78, "ink");
+          api.plate(ctx, "Level " + (api.level + 1) + ": " + COUNT + " items in " + LIMIT + " seconds", 160, 116, "ink");
+          ctx.fillStyle = col.go; ctx.beginPath(); ctx.arc(PLAY.x, PLAY.y, PLAY.r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
+          ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(PLAY.x - 12, PLAY.y - 19); ctx.lineTo(PLAY.x + 21, PLAY.y); ctx.lineTo(PLAY.x - 12, PLAY.y + 19); ctx.closePath(); ctx.fill();
+          tile(ctx, H_INFO, "\u2139\uFE0F  Rules", "line", true);
+          if (g.info) drawInfo(ctx);
+          return;
         }
-        if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 158, "signal");
-        else if (!g.started) api.plate(ctx, "Drag it to a bin, or tap the bin", W / 2, 158, "ink");
+        drawHands(ctx);
+        topBar(ctx);
+        if (g.done || g.over) {
+          ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 34, W, H - 34);
+          ctx.fillStyle = col.card; ctx.fillRect(60, 120, 200, 44);
+          if (g.done) { api.big(ctx, "All sorted", 160, 150, "go"); api.plate(ctx, Math.ceil(g.left) + " seconds to spare, " + g.mistakes + " wrong", 160, 186, "ink"); }
+          else { api.big(ctx, "Game over", 160, 150, "signal"); api.plate(ctx, g.over + ": " + g.sorted + " of " + g.queue.length + " sorted", 160, 186, "ink"); }
+          endButtons(ctx);
+          if (g.noteT > 0) api.plate(ctx, g.note, 160, 300, "signal");
+        }
+        else if (g.noteT > 0) api.plate(ctx, g.note, 160, 56, "signal");
+        else if (!g.started) api.plate(ctx, "Tap the machine to pick up the item", 160, 56, "ink");
+        else if (g.hold && !g.walk) api.plate(ctx, "Tap the bin it belongs in", 160, 56, "ink");
+        if (g.info) drawInfo(ctx);
       },
 
-      // Start a drag from the item, or remember which bin was tapped.
-      down: function (pos, e) {
-        if (g.done) return;
-        if (pos.y < BIN_Y - 14) g.drag = { x: pos.x, y: pos.y, lift: (e && e.pointerType === "mouse") ? 0 : 34 };
-        else g.pendingBin = binAt(pos.x, pos.y);
+      down: function (pos) {
+        if (g.info) { g.info = false; return; }
+        if (g.screen === "home") {
+          if (inBox(pos, H_INFO)) g.info = true;
+          else if (Math.pow(pos.x - PLAY.x, 2) + Math.pow(pos.y - PLAY.y, 2) < Math.pow(PLAY.r + 8, 2)) { g.screen = "play"; sfx("confirm"); }
+          return;
+        }
+        if (g.done || g.over) { endTap(pos); return; }
+        if (inBox(pos, B_BACK)) { api.restart(); return; }
+        if (inBox(pos, B_INFO)) { g.info = true; return; }
+        if (pos.y < 36) return;
+        var wx = g.px + (pos.x - 160), best = -1, far = 46;
+        for (var i = 0; i < BINS.length; i++) if (Math.abs(wx - binX(i)) < far) { far = Math.abs(wx - binX(i)); best = i; }
+        if (Math.abs(wx) < 64) goTo("machine");
+        else if (best >= 0) goTo("bin", best);
+        else { begin(); g.intent = null; g.target = api.clamp(wx, -560, 560); }
       },
-      move: function (pos) { if (g.drag) { g.drag.x = pos.x; g.drag.y = pos.y; } },
-      up: function (pos) {
-        if (g.drag) {
-          var b = binAt(pos.x, pos.y - g.drag.lift);
-          g.drag = null;
-          if (b >= 0) sortInto(b);
-        } else if (g.pendingBin >= 0 && binAt(pos.x, pos.y) === g.pendingBin) sortInto(g.pendingBin);
-        g.pendingBin = -1;
-      },
-      cancel: function () { g.drag = null; g.pendingBin = -1; },
-      key: function (key, isDown) {
-        if (key.length !== 1 || key < "0" || key > "9") return false;
-        if (isDown) sortInto(key === "0" ? 9 : Number(key) - 1);
-        return true;
+      up: function () {},
+      cancel: function () { g.keyDir = 0; },
+      key: function (key, isDown, e) {
+        if (g.info) { if (isDown) g.info = false; return true; }
+        if (g.screen === "home") { if (isDown && (key === "Enter" || key === " ")) { g.screen = "play"; return true; } return false; }
+        if (key === "ArrowLeft" || key === "ArrowRight") { var dir = key === "ArrowLeft" ? -1 : 1; if (isDown) { begin(); g.keyDir = dir; } else if (g.keyDir === dir) g.keyDir = 0; return true; }
+        if (!isDown || (e && e.repeat) || g.done || g.over) return false;
+        if (key === "m" || key === "M" || key === " ") { goTo("machine"); return true; }
+        if (key.length === 1 && key >= "0" && key <= "9") { goTo("bin", key === "0" ? 9 : Number(key) - 1); return true; }
+        return false;
       },
       status: function () {
-        return [g.sorted + " of " + g.queue.length + " sorted", g.mistakes + (g.mistakes === 1 ? " wrong bin" : " wrong bins")];
+        if (g.screen === "home") return ["Tap play to start", "Level " + (api.level + 1)];
+        if (g.over) return [g.over, "Home, play again or next level"];
+        return [g.sorted + " of " + g.queue.length + " sorted", g.mistakes + " of " + MAX_WRONG + " wrong bins"];
       }
     };
   }
