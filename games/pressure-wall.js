@@ -311,7 +311,8 @@ var WALL_NEXT = null;                                    // set by the level pag
 
     // The zone gets narrower as the wall weakens, so the last stretch is the hardest.
     // It is also 2% shorter with each level (never less than 40% of its first size, so it stays hittable).
-    function zoneHalf() { return (0.07 + 0.06 * g.strength / 100) * Math.max(0.4, Math.pow(0.98, api.level)); }
+    // The zone gets 2% shorter each level, except in training, which always has the standard full-size zone.
+    function zoneHalf() { return (0.07 + 0.06 * g.strength / 100) * (g.mode === "train" ? 1 : Math.max(0.4, Math.pow(0.98, api.level))); }
     function zoneCentre() {
       var w = zoneHalf();
       var c = g.mode === "gate" ? g.gc : 0.5 + 0.28 * Math.sin(g.ph1) + 0.05 * Math.sin(g.ph2 + 1.7);
