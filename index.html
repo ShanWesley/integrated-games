@@ -249,7 +249,7 @@ h2 {
         <button type="button" class="btn" id="againBtn">Play again</button>
       </div>
     </div>
-    <div class="row">
+    <div class="row" id="restartRow">
       <button type="button" class="btn" id="restartBtn">Restart</button>
     </div>
     <p class="hint" id="gameHelp" tabindex="0" aria-label="How to play. This text scrolls."></p>
@@ -478,6 +478,7 @@ h2 {
     var p = prog(game.id);
     level = game.ownLevels ? Math.max(0, level) : Math.min(p.top, Math.max(0, level));     // a game with its own level page decides which levels are open
     var round = { game: game, level: level, started: false, won: false, elapsed: 0, inst: null, shown: "" };
+    document.getElementById("restartRow").hidden = !!game.ownButtons;      // a game with its own restart button in the picture needs none under it
     var api = {
       level: level,                                     // 0 for level 1, with no top level
       top: p.top,                                       // the highest level unlocked so far
