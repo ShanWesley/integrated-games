@@ -12,7 +12,7 @@
 //     getting into the right lane before each major junction and taking the turn.
 // Safety features:
 //   Emergency braking: brakes hard by itself when you are about to hit the car in front.
-//   Lane departure: above 50 km/h, warns you or steers you back if you drift over a line
+//   Lane departure: from 50 km/h (30 mph), warns you or forces you back if you drift over a line
 //     without signalling. It is not needed, and is greyed out, while lane centring is on.
 //   Turn signals tell the car you mean to change lane, so lane departure stays quiet.
 // Other settings: how much traffic there is.
@@ -81,7 +81,7 @@
     ownLevels: true,                                      // levels are chosen on the game's own Career page
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 10%, ACC with lane centring by 20% and Self-driving by 50%, and each minor costs 10 coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or speeding. Changing lane or turning without the turn signal on that side is a minor. The fifth minor ends the drive too, and so does the third minor for the same mistake. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Some narrow two-way roads are residential streets, with houses and parks, no centre line and the lowest speed limit. Lane centring cannot work there: in Driving assistance it switches off with a take-over alarm and you steer yourself (ACC keeps the speed), and it comes back when the lines do. Self-driving keeps driving. Settings also has traffic, sound, a guide to the lights, and whether ACC starts at the speed limit or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 10%, ACC with lane centring by 20% and Self-driving by 50%, and each minor costs 5 coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or speeding. Minors are counted in four areas: no turn signal (turning or changing lane without the signal on that side), lane change too close (a car less than a Gap 2 distance ahead or behind in the lane you move into), lane departure (each time it has to warn you or force you back) and emergency braking (each time the car brakes by itself to avoid a crash). The tenth minor ends the drive too, and so does the third minor in the same area. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Some narrow two-way roads are residential streets, with houses and parks, no centre line and the lowest speed limit. Lane centring cannot work there: in Driving assistance it switches off with a take-over alarm and you steer yourself (ACC keeps the speed), and it comes back when the lines do. Self-driving keeps driving. Settings also has traffic, sound, a guide to the lights, and whether ACC starts at the speed limit or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
     playAfterWin: true, ownButtons: true,                                  // the home, again and next buttons still work after a win
     height: 470,
@@ -238,9 +238,9 @@
         });
       }
       function again() { if (!g.free) DRIVE_NEXT = { free: false }; api.restart(); }      // a failed level starts again at once; a free ride goes back to the menu
-      // Coins for a finished level: 50, less a discount for the driver aids you used, less 10 for each minor.
+      // Coins for a finished level: 50, less a discount for the driver aids you used, less 5 for each minor.
       // A level pays 50 coins, or 75 in the second half of each page of twelve levels (levels 7 to 12, 19 to 24, ...).
-      var BASE_PAY = api.level % 12 >= 6 ? 75 : 50, MINOR_COST = 10, WEATHER_BONUS = 10;
+      var BASE_PAY = api.level % 12 >= 6 ? 75 : 50, MINOR_COST = 5, WEATHER_BONUS = 10;      // up to nine minors can be carried to the finish, so each costs 5
       function payOut() {
         var cut = g.usedSelf ? 0.5 : (g.usedCentring ? 0.2 : (g.usedAcc ? 0.1 : 0));
         var bonus = bank.weather === "sunny" ? 0 : WEATHER_BONUS;      // fog and rain are harder: a finished level pays a little more
@@ -388,9 +388,16 @@
       }
       function quietWhenHidden() { if (sound) { try { if (document.hidden) sound.ac.suspend(); else if (set.sound) sound.ac.resume(); } catch (e) {} } }
       document.addEventListener("visibilitychange", quietWhenHidden);
-      // Minors: small faults, as in a driving test. Changing lane or turning without the turn signal
-      // on that side is one minor. You are allowed four; the fifth ends the drive.
-      var MINOR_LIMIT = 5, SAME_LIMIT = 3;
+      // Minors: small faults, as in a driving test, counted in four areas:
+      //   no turn signal:       turning, or changing lane, without the turn signal on that side
+      //   lane change too close: changing lane with a car less than a Gap 2 distance ahead or behind in that lane
+      //   lane departure:       each time lane departure has to warn you or steer you back
+      //   emergency braking:    each time the car has to brake by itself to avoid a crash
+      // The tenth minor ends the drive, and so does the third in the same area.
+      var MINOR_LIMIT = 10, SAME_LIMIT = 3;
+      var NO_SIGNAL = "no turn signal", TOO_CLOSE = "lane change too close", DEPARTED = "lane departure", EMERGENCY = "emergency braking";
+      function departSpeed() { return (mph() ? 30 * MILE : 50) / KMH - 0.02; }      // lane departure works from 50 km/h, or 30 mph
+      function gap2() { return Math.max(8, Math.abs(g.v) * (0.6 + 0.3 * 2)); }      // the distance Gap 2 keeps at this speed, in metres
       function minorList() {                                // the minors so far, by kind: "2 \u00d7 turn without a signal, 1 \u00d7 ..."
         var out = [];
         for (var why in g.minorKinds) out.push(g.minorKinds[why] + " \u00d7 " + why);
@@ -398,9 +405,9 @@
       }
       function addMinor(why) {
         g.minors++; g.minorKinds[why] = (g.minorKinds[why] || 0) + 1;
-        // Five minors of any kind fail the level, and so do three of the same mistake.
-        if (g.minorKinds[why] >= SAME_LIMIT) { gameOver("Three minors for the same mistake: " + why); return; }
-        if (g.minors >= MINOR_LIMIT) { gameOver("Five minors. The last one: " + why); return; }
+        // Ten minors in all fail the level, and so do three in the same area.
+        if (g.minorKinds[why] >= SAME_LIMIT) { gameOver("Three minors in the same area: " + why); return; }
+        if (g.minors >= MINOR_LIMIT) { gameOver("Ten minors. The last one: " + why); return; }
         say("Minor " + g.minors + " of " + MINOR_LIMIT + ": " + why + (g.minorKinds[why] === SAME_LIMIT - 1 ? " (once more fails)" : ""), 3.2); chime("warn");
       }
       // Any crash or traffic violation ends the drive at once. Tap to try the level again.
@@ -915,7 +922,7 @@
         if (dir < 0 && jn(k).lights === "shared" && !(selfDriving() && g.centring) && !leftClear(k)) { gameOver("You turned left across oncoming traffic"); return; }
         if (g.signal !== dir) {
           if (selfDriving() && g.centring) { g.signal = dir; g.signalT = 0; g.signalTurn = true; }   // Self-driving signals for itself
-          else addMinor("turn without a signal");
+          else addMinor(NO_SIGNAL);
         }
         routeCheck(k, dir);
         // You are now on the side road. If it is one-way it stays one-way: every lane going
@@ -969,7 +976,7 @@
           g.acc = false; chime("off");
           say(selfDriving() ? "Self-driving off: you braked" : "ACC off: you braked" + (g.centringWanted ? ". You steer now" : ""));
         }
-        syncCentring(); g.aeb = false;
+        syncCentring(); g.aebWas = g.aeb; g.aeb = false;
 
         if (g.gear === "P") { g.v = 0; a = 0; if (go && g.noteT <= 0) say("Choose D to drive"); }
         else if (g.gear === "R" || g.gear === "N" || g.v < 0) {
@@ -1141,6 +1148,8 @@
         else wantRpm = 1300 + fast * 18;                                           // cruising: low and quiet
         g.rpm += (wantRpm - g.rpm) * Math.min(1, dt / (wantRpm > g.rpm ? 0.3 : 0.7));
         // Brake lights: while slowing, and also while the car is held at a stop by ACC, by AVH or by the brake pedal.
+        if (g.aeb && !g.aebWas && !(g.aebCool > 0)) addMinor(EMERGENCY);      // each time emergency braking has to step in is one minor
+        if (g.aeb) g.aebCool = 3; else if (g.aebCool > 0) g.aebCool -= dt;
         g.braking = a < -0.6 || (Math.abs(g.v) < 0.3 && g.gear !== "P" && g.gear !== "N" && g.started && (g.acc || g.hold || brake) && !go);
         g.s += g.v * dt;
 
@@ -1215,30 +1224,47 @@
               steerNow = 0; cornering = 0;
             } else if (!cornering && sinceTurn < g.turning.len + 12 && steerNow * g.turning.dir > 0) steerNow = 0;   // just out of the corner: straightening up, so a late release does no harm
           }
+          if (g.departBack) steerNow = 0;                     // lane departure has the wheel until the car is back in the middle
           g.x += steerNow * 2.3 * Math.min(1, speed / 8) * dt;
           g.x -= curveAt(g.s) * g.v * g.v * 0.0009 / Math.max(0.35, Math.min(1.5, gr)) * dt;
           g.x -= cornering * 2.3 * Math.min(1, speed / 8) * dt;      // in a corner without steering into it, the car runs wide
         }
-        // Lane departure: above 50 km/h, with lane centring not steering, a wheel is on a line
-        // and you have not signalled that way. Warn, or steer gently back.
+        // Lane departure: at 50 km/h (30 mph) or more, with lane centring not steering, a wheel is on
+        // a line and you have not signalled that way. Warn only warns. Assist takes the wheel and
+        // throws the car back to the middle of its lane. Each time it triggers is one minor.
         g.departing = 0;
         // A turn signal means you are changing lane on purpose, so it stays quiet for the whole
         // change: before the line, and after it while you settle into the new lane.
-        if (!g.centring && set.depart !== "off" && g.v > 50 / KMH && !inJunction(g.s) && !hazardOn() && !g.signal && !turnTerm(g.s)) {
+        var departOk = !g.centring && set.depart !== "off" && !inJunction(g.s) && !hazardOn() && !turnTerm(g.s) && !g.over;
+        if (g.departBack) {                                  // being thrown back: fast, whatever the driver is doing
+          var mid = (g.departLane - 1) * LANE_W;
+          if (!departOk || Math.abs(g.x - mid) < 0.1) g.departBack = 0;
+          else { g.departing = g.departBack; g.x += clamp(9 * (mid - g.x), -6, 6) * dt; }
+        } else if (departOk && g.v >= departSpeed() && !g.signal) {
           var off = g.x - (nearestLane() - 1) * LANE_W;
           if (Math.abs(off) > 0.8) {
             g.departing = off > 0 ? 1 : -1;
-            if (set.depart === "assist") { g.x -= g.departing * 1.0 * dt; if (g.noteT <= 0) { say("Lane departure: steering back", 1.2); chime("warn"); } }
-            else if (g.noteT <= 0) { say("Lane departure! Steer back or signal", 1.2); chime("warn"); }
+            var fresh = !g.departWas && !(g.departCool > 0);
+            if (fresh) addMinor(DEPARTED);
+            if (!g.over) {
+              if (set.depart === "assist") { g.departBack = g.departing; g.departLane = nearestLane(); if (!fresh) { say("Lane departure: forced back to the middle", 1.6); chime("warn"); } }
+              else if (fresh || g.noteT <= 0) { say("Lane departure! Steer back or signal", 1.2); chime("warn"); }
+            }
           }
         }
+        if (g.departing) g.departCool = 1.5; else if (g.departCool > 0) g.departCool -= dt;
+        g.departWas = g.departing;
         // Crossing into another lane over a solid line while steering yourself is a traffic violation.
         var laneNow = nearestLane();
         if (laneNow !== g.wasLane) {
           if (!g.centring && speed > 1 && solidAt(g.s) && !inJunction(g.s)) { g.solids++; gameOver("You crossed a solid line"); }
           // Changing lane without signalling that way is a minor. (Not while going round a corner.)
           // Only when you are steering: a lane change the car steers itself is signalled by the car.
-          else if (!g.centring && speed > 1 && !inJunction(g.s) && !turnTerm(g.s) && g.signal !== (laneNow > g.wasLane ? 1 : -1)) addMinor("lane change without a signal");
+          else if (!g.centring && speed > 1 && !inJunction(g.s) && !turnTerm(g.s)) {
+            if (g.signal !== (laneNow > g.wasLane ? 1 : -1)) addMinor(NO_SIGNAL);
+            // Moving over with a car closer than a Gap 2 distance in front or behind in the new lane is a minor too.
+            if (!g.over && !laneRoom(laneNow, gap2(), gap2())) addMinor(TOO_CLOSE);
+          }
           else if (g.centring && g.lane !== g.wasLane && !g.signal) { g.signal = g.lane > g.wasLane ? 1 : -1; g.signalT = 0; g.signalFrom = g.wasLane; }
           g.wasLane = laneNow;
         }
@@ -1680,7 +1706,7 @@
           along(leftOf(w), CENTRE + 0.05, roadA, function (j) { return !zone[j] && !oneSlice[j] && nOpp[j] === w; });
           along(leftOf(w), leftOf(w) + 0.2, paint, function (j) { return open[j] && !oneSlice[j] && nOpp[j] === w; });
           along(CENTRE, rhOf(w), roadA, function (j) { return !zone[j] && nOwn[j] === w; });
-          along(rhOf(w) - 0.2, rhOf(w), paint, function (j) { return open[j] && nOwn[j] === w; });
+          along(rhOf(w) - 0.44, rhOf(w) - 0.24, paint, function (j) { return open[j] && nOwn[j] === w; });      // the edge line sits as far from the outer lane's middle as a lane line does
         });
         // A two-way street has a double centre line and two oncoming lanes. A one-way street has
         // neither: the road is only your own lanes.
@@ -1688,9 +1714,9 @@
         function twoWay(j) { return open[j] && !oneSlice[j]; }
         function lined(j) { return twoWay(j) && !resSlice[j]; }      // a residential street has no centre line
         function oneOpen(j) { return open[j] && oneSlice[j]; }
-        along(CENTRE - 0.32, CENTRE - 0.16, paintC, lined); along(CENTRE + 0.02, CENTRE + 0.18, paintC, lined);    // double solid centre line
+        along(CENTRE - 0.24, CENTRE - 0.04, paintC, lined); along(CENTRE + 0.24, CENTRE + 0.44, paintC, lined);    // double solid centre line
         [1, 2, 3].forEach(function (w) { along(-5.83 - 3.5 * w, -5.67 - 3.5 * w, paint, function (j) { return twoWay(j) && dash[j] && nOpp[j] > w; }); });   // dashes between the oncoming lanes
-        along(CENTRE, CENTRE + 0.2, paint, oneOpen);                                                      // the left edge line                                  // dashes between the two oncoming lanes
+        along(CENTRE + 0.24, CENTRE + 0.44, paint, oneOpen);                                                      // the left edge line                                  // dashes between the two oncoming lanes
         // Lane lines are dashes, except where they are solid and you may not change lane.
         function laneLine(j) { return open[j] && (dash[j] || solid[j]); }
         [1, 2, 3].forEach(function (w) { along(3.5 * w - 5.34, 3.5 * w - 5.16, paint, function (j) { return laneLine(j) && nOwn[j] > w; }); });
@@ -2308,7 +2334,7 @@
           ctx.textAlign = "center"; ctx.font = "400 10.5" + FONT;
           if (g.mNoteT > 0) { ctx.fillStyle = "#ffd98a"; ctx.font = "700 11.5" + FONT; ctx.fillText(g.mNote, 160, 233, 300); }
           else if (g.free) { ctx.fillStyle = "#ffffff"; ctx.fillText("A free ride pays no coins.", 160, 226); ctx.fillText("It ends if you crash or break a traffic law.", 160, 239); }
-          else { ctx.fillStyle = "#ffffff"; ctx.fillText("Pays " + (g.pick % 12 >= 6 ? 75 : 50) + " coins. Driver aids cut it: ACC \u221210%,", 160, 226, 300); ctx.fillText("ACC + lane centring \u221220%, Self-driving \u221250%. Each minor \u221210.", 160, 239, 300); }
+          else { ctx.fillStyle = "#ffffff"; ctx.fillText("Pays " + (g.pick % 12 >= 6 ? 75 : 50) + " coins. Driver aids cut it: ACC \u221210%,", 160, 226, 300); ctx.fillText("ACC + lane centring \u221220%, Self-driving \u221250%. Each minor \u22125.", 160, 239, 300); }
           mBox(ctx, M.go, "Drive \u25b6", "#ffffff", true, col.go);
         }
         ctx.restore();
@@ -2386,7 +2412,7 @@
           ctx.fillText(routeText, DW / 2, 45.5, 300); ctx.textAlign = "left"; ctx.fillStyle = col.ink;
           // Lane departure lamp, top right: lit when it is watching, dim when it is not.
           if (set.depart !== "off") {
-            var watching = !g.centring && g.v > 50 / KMH;
+            var watching = !g.centring && g.v >= departSpeed();
             var lamp = g.centring ? "Lane departure: centring on" : (watching ? "Lane departure: watching" : "Lane departure: under " + (mph() ? 30 : 50));
             ctx.globalAlpha = 0.85; ctx.fillStyle = col.card; ctx.fillRect(162, 6, 152, 22);
             ctx.globalAlpha = watching ? 1 : 0.5; ctx.fillStyle = g.departing ? col.signal : (watching ? col.go : col.ink);
