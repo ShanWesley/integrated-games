@@ -12,9 +12,10 @@
   var WALL_Z = -50;         // how far in front of you the tiles float
   var EYE = 160;            // how high your eyes are
   var PITCH = 6.33;         // from the middle of one tile to the middle of the next
-  var TILE = 4.9;           // the size of one tile
+  var TILE = 5.3;           // the size of one tile
   var WALL_Y = 152;         // the height of the middle of the wall: a little below your eyes
   var STEP = 8;             // how far you can walk to each side
+  var DEPTH = 3.4;          // how thick a brick is
   var one = null;
 
   // ---- A repeatable "random" number maker, so every texture looks the same each time.
@@ -259,6 +260,9 @@
         ceilingLight(0, 0, 265); R.day = [0.95, 0.6]; R.night = [0.44, 0.14, 0.85]; R.sunAt = [200, 340, -160];
         if (winter) snow(R, [-300, 300, 0, 300, -470, -206], 520, 7);
       }
+      // A window in the wall behind you. You never see it directly: it is what the shiny bricks reflect.
+      if (kind !== "balcony") win(0, 150, 219.2, 200, 140, Math.PI, winter ? "winSnowDay" : "winDay", winter ? "winSnowNight" : "winNight");
+      else win(0, 120, 219.2, 190, 215, Math.PI, "winDay", "winNight");
       return R;
     }
     // Falling snow: many small soft dots inside a box [x0, x1, y0, y1, z0, z1].
@@ -350,8 +354,40 @@
     // ================= The wall of tiles =================
     var wall = new THREE.Group(); scene.add(wall);
     var tiles = [], tileMats = {}, was = null, token = null, loose = [];
-    function tileMat(css, glow) {                         // the tiles are imagined: they keep their own bright colour in any light
-      var id = css + (glow ? "*" : ""); if (!tileMats[id]) { var col = new THREE.Color(css); if (glow) col.lerp(new THREE.Color("#ffffff"), 0.35); tileMats[id] = new THREE.MeshBasicMaterial({ color: col.convertSRGBToLinear() }); }
+    // One brick: a thick block with rounded corners and bevelled edges, one unit across.
+    var sq = new THREE.Shape(), q0 = 0.43, qr = 0.1;
+    sq.moveTo(-q0 + qr, -q0); sq.lineTo(q0 - qr, -q0); sq.quadraticCurveTo(q0, -q0, q0, -q0 + qr); sq.lineTo(q0, q0 - qr); sq.quadraticCurveTo(q0, q0, q0 - qr, q0);
+    sq.lineTo(-q0 + qr, q0); sq.quadraticCurveTo(-q0, q0, -q0, q0 - qr); sq.lineTo(-q0, -q0 + qr); sq.quadraticCurveTo(-q0, -q0, -q0 + qr, -q0);
+    var BRICK = new THREE.ExtrudeGeometry(sq, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.07, bevelSegments: 5, curveSegments: 8 }); BRICK.translate(0, 0, -0.25);
+    // What the bricks reflect: a small all-round picture of the room, taken from where the wall is.
+    var cubeRT = new THREE.WebGLCubeRenderTarget(128, { format: THREE.RGBFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    var cubeCam = new THREE.CubeCamera(5, 12000, cubeRT), pmrem = new THREE.PMREMGenerator(gl), envRT = null, envTex = null, needEnv = true;
+    function bakeEnv() {
+      wall.visible = false; me.visible = false;
+      cubeCam.position.set(0, WALL_Y, WALL_Z + 4); cubeCam.update(gl, scene);
+      var fresh = pmrem.fromCubemap(cubeRT.texture); if (envRT) envRT.dispose(); envRT = fresh; envTex = fresh.texture;
+      wall.visible = true; me.visible = true; needEnv = false;
+      for (var id in tileMats) { tileMats[id].envMap = envTex; tileMats[id].needsUpdate = true; }
+    }
+    // A brick's own colouring is never one flat colour: it shades from light to deep across the face,
+    // with soft clouds in it like glazed tile, and a pale streak of sheen.
+    function brickTex(css) {
+      var cv = document.createElement("canvas"), n = 128; cv.width = cv.height = n;
+      var c = cv.getContext("2d"), base = new THREE.Color(css), r = rnd(css.charCodeAt(1) * 977 + css.charCodeAt(3) * 131 + css.charCodeAt(5));
+      function shade(t) { return "#" + base.clone().lerp(new THREE.Color(t > 0 ? "#ffffff" : "#000000"), Math.abs(t)).getHexString(); }
+      var g = c.createLinearGradient(0, 0, n, n); g.addColorStop(0, shade(0.42)); g.addColorStop(0.45, shade(0.04)); g.addColorStop(1, shade(-0.42)); c.fillStyle = g; c.fillRect(0, 0, n, n);
+      for (var i = 0; i < 16; i++) { var x = r() * n, y = r() * n, rad = 14 + r() * 34, col = new THREE.Color(shade(r() < 0.5 ? 0.3 : -0.3)), rg = c.createRadialGradient(x, y, 0, x, y, rad), rgb = Math.round(col.r * 255) + "," + Math.round(col.g * 255) + "," + Math.round(col.b * 255); rg.addColorStop(0, "rgba(" + rgb + ",0.3)"); rg.addColorStop(1, "rgba(" + rgb + ",0)"); c.fillStyle = rg; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+      var sh = c.createLinearGradient(0, n * 0.2, n * 0.8, n); sh.addColorStop(0.3, "rgba(255,255,255,0)"); sh.addColorStop(0.42, "rgba(255,255,255,0.22)"); sh.addColorStop(0.5, "rgba(255,255,255,0)"); c.fillStyle = sh; c.fillRect(0, 0, n, n);
+      var t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.offset.set(0.5, 0.5); t.anisotropy = 4;
+      return t;
+    }
+    var brickTexs = {};
+    function tileMat(css, glow) {                         // shiny and reflective, with a little light of its own so it still shows at night
+      var id = css + (glow ? "*" : "");
+      if (!tileMats[id]) {
+        var map = brickTexs[css] || (brickTexs[css] = brickTex(css));
+        tileMats[id] = new THREE.MeshStandardMaterial({ map: map, roughness: 0.14, metalness: 0.35, envMap: envTex, envMapIntensity: 1.25, emissive: new THREE.Color(0xffffff), emissiveMap: map, emissiveIntensity: glow ? 0.75 : 0.2 });
+      }
       return tileMats[id];
     }
 
@@ -367,7 +403,7 @@
           if (key !== roomKey) { if (room) scene.remove(room.group); room = buildRoom(s.bg, s.paper); scene.add(room.group); roomKey = key; wasDark = null; }
           // Light or dark: the lights, the windows, the lamps and the sky all change in the same picture.
           if (wasDark !== s.dark) {
-            wasDark = s.dark;
+            wasDark = s.dark; needEnv = true;
             var L = s.dark ? room.night : room.day;
             hemi.intensity = L[0]; sun.intensity = L[1]; lamp.intensity = s.dark ? L[2] : 0;
             hemi.color.set(s.dark ? 0x8f9cc4 : 0xffffff); sun.color.set(s.dark ? 0xaebbe6 : 0xfff6e6);
@@ -407,7 +443,7 @@
             }
           } else { aimKey = ""; aimAt = null; }
           var push = s.push || 0;
-          if (aimAt) target.set(aimAt.x - camX - side * 0.6, aimAt.y - 8.6, WALL_Z + 2.4 + (1 - push) * 5.5); else target.set(side * 15, 131, -36);
+          if (aimAt) target.set(aimAt.x - camX - side * 0.6, aimAt.y - 8.6, WALL_Z + DEPTH / 2 + 1.7 + (1 - push) * 5.5); else target.set(side * 15, 131, -36);
           var ease = Math.min(1, dt * 12);
           arm.wrist.lerp(target, ease); arm.k += ((aimAt ? 1 : 0) - arm.k) * ease;
           qT.copy(qRest[side]).slerp(qAim[side], arm.k);
@@ -419,31 +455,32 @@
           poseArm(other, shoulder, other.wrist, pole, qHang[-side]);
           // The tiles.
           var n = s.cols * s.rows;
-          if (tiles.length !== n) { tiles.forEach(function (m) { wall.remove(m); }); tiles = []; for (var q = 0; q < n; q++) { var tm = mesh(BOX, tileMat("#888888"), wall); tm.receiveShadow = false; tiles.push(tm); } was = null; }
+          if (tiles.length !== n) { tiles.forEach(function (m) { wall.remove(m); }); tiles = []; for (var q = 0; q < n; q++) { var tm = mesh(BRICK, tileMat("#888888"), wall); tm.receiveShadow = false; tiles.push(tm); } was = null; }
           if (token !== s.token) { token = s.token; was = null; loose.forEach(function (o) { wall.remove(o.m); }); loose = []; }
           var first = !was; if (first) was = [];
           for (var idx = 0; idx < n; idx++) {
             var info = s.tiles[idx], m = tiles[idx], c = idx % s.cols, r = Math.floor(idx / s.cols);
             var x = (c - (s.cols - 1) / 2) * PITCH, y = WALL_Y + ((s.rows - 1) / 2 - r) * PITCH, on = !!(info && info.on);
             if (!first && was[idx] && !on && loose.length < 40) {          // this tile has just broken off: it is knocked towards you and falls
-              var lm = mesh(BOX, m.material, wall); lm.scale.set(TILE, TILE, 0.9); lm.position.set(x, y, WALL_Z);
+              var lm = mesh(BRICK, m.material, wall); lm.scale.set(TILE, TILE, DEPTH); lm.position.set(x, y, WALL_Z);
               loose.push({ m: lm, v: [(Math.random() - 0.5) * 50, 10 + Math.random() * 30, -20 - Math.random() * 40], spin: [(Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9], life: 1.5 });
             }
             was[idx] = on; m.visible = on;
             if (!on) continue;
-            var k = info.k; m.material = tileMat(info.css, info.glow); m.scale.set(TILE * k, TILE * k, 0.9 * k);
+            var k = info.k; m.material = tileMat(info.css, info.glow); m.scale.set(TILE * k, TILE * k, DEPTH * k);
             m.position.set(x + (s.shakeX || 0), y + (s.shakeY || 0), WALL_Z + (info.glow ? 0.4 : 0));
           }
           for (var li = loose.length - 1; li >= 0; li--) {
             var o = loose[li]; o.life -= dt; o.v[1] -= 520 * dt;
             o.m.position.x += o.v[0] * dt; o.m.position.y += o.v[1] * dt; o.m.position.z += o.v[2] * dt; o.m.rotation.x += o.spin[0] * dt; o.m.rotation.z += o.spin[1] * dt;
             if (o.m.position.y < TILE / 2 && o.v[1] < 0) { o.m.position.y = TILE / 2; o.v[1] *= -0.35; o.v[0] *= 0.6; o.v[2] *= 0.6; o.spin[0] *= 0.5; o.spin[1] *= 0.5; }
-            var f = Math.min(1, o.life / 0.3); o.m.scale.set(TILE * f, TILE * f, 0.9 * f);
+            var f = Math.min(1, o.life / 0.3); o.m.scale.set(TILE * f, TILE * f, DEPTH * f);
             if (o.life <= 0) { wall.remove(o.m); loose.splice(li, 1); }
           }
           // The picture is made as sharp as the screen needs, up to a limit that keeps it smooth.
           var a = ctx.getTransform ? ctx.getTransform().a : 1, want = Math.max(1, Math.min(3.5, a));
           if (want !== size) { size = want; gl.setPixelRatio(1); gl.setSize(Math.round(W * size), Math.round(H * size), false); }
+          if (needEnv) bakeEnv();
           gl.render(scene, camera);
           ctx.drawImage(gl.domElement, 0, 0, W, H);
           return true;
