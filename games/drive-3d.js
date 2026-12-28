@@ -251,10 +251,12 @@
         });
         // Rear: wide lamps joined by a slim strip, a dark lower bumper, twin tailpipes and a number plate.
         if (mine) {
-          // Your own car's tail lights are a pattern of thin lines of light, running right across
-          // the back from left to right on a dark panel.
+          // Your own car's tail lights are split across the back as 20 : 40 : 20, with a gap between
+          // each part. The middle 40 is three thin lines of light running left to right. The 20 at
+          // each end is a solid lamp with no lines: these are the brake lights, so braking is plain to see.
           car.add(box(1.8, 0.2, 0.05, lampDark, 0, 0.9, 2.44));
-          [0.975, 0.905, 0.835].forEach(function (y) { car.add(box(1.78, 0.032, 0.05, u.tail, 0, y, 2.455)); });
+          [0.975, 0.905, 0.835].forEach(function (y) { car.add(box(0.72, 0.032, 0.05, u.tail, 0, y, 2.455)); });
+          [-0.72, 0.72].forEach(function (x) { car.add(box(0.36, 0.176, 0.05, u.tail, x, 0.905, 2.458)); });
         } else {
           car.add(box(0.62, 0.15, 0.08, u.tail, -0.6, 0.9, 2.46)); car.add(box(0.62, 0.15, 0.08, u.tail, 0.6, 0.9, 2.46));
           car.add(box(0.6, 0.05, 0.06, u.tail, 0, 0.93, 2.47));
@@ -296,7 +298,7 @@
         // and braking takes them to full: exactly double the brightness.
         u.tail.color.set(brake ? 0xff3b2f : (dark ? 0x801e18 : 0x8f2019));
         u.high.color.set(brake ? 0xff3b2f : 0x3a0d0c);
-        u.haze.visible = !!dark; u.haze.material.opacity = brake ? 0.6 : 0.3;
+        u.haze.visible = !!dark || !!brake; u.haze.material.opacity = dark ? (brake ? 0.6 : 0.3) : 0.32;      // by day the brake lights throw a little glow too
         u.head.color.set(dark ? 0xfff6c9 : 0xe9e6d2);
       }
       var bark = new THREE.MeshLambertMaterial({ color: 0x70543a }), leaf = new THREE.MeshLambertMaterial({ color: 0x3f8f55 });
