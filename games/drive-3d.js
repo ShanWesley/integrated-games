@@ -298,7 +298,7 @@
         // and braking takes them to full: exactly double the brightness.
         u.tail.color.set(brake ? 0xff3b2f : (dark ? 0x801e18 : 0x8f2019));
         u.high.color.set(brake ? 0xff3b2f : 0x3a0d0c);
-        u.haze.visible = !!dark || !!brake; u.haze.material.opacity = dark ? (brake ? 0.6 : 0.3) : 0.32;      // by day the brake lights throw a little glow too
+        u.haze.visible = !!dark || !!brake; u.haze.material.opacity = dark ? (brake ? 0.9 : 0.45) : 0.55;      // by day the brake lights throw a little glow too
         u.head.color.set(dark ? 0xfff6c9 : 0xe9e6d2);
       }
       var bark = new THREE.MeshLambertMaterial({ color: 0x70543a }), leaf = new THREE.MeshLambertMaterial({ color: 0x3f8f55 });
@@ -506,7 +506,7 @@
       function lightHead(head, state) {
         head.userData.lamps.forEach(function (lamp) {
           lamp.material.color.set(LAMP[lamp.userData.name]);
-          if (lamp.userData.name !== state) lamp.material.color.multiplyScalar(0.14);
+          if (lamp.userData.name !== state && !(state === "ready" && lamp.userData.name !== "green")) lamp.material.color.multiplyScalar(0.14);      // "ready" lights red and amber together
         });
       }
       function buildPoleLight() {                           // the ordinary junction's light: a pole with one head
@@ -855,10 +855,13 @@
           // it is the road that turns in front of you, as it does from the driving seat.
           var camTurn = (mine.lean || 0) * 0.7;
           camera.position.set(-Math.sin(camTurn) * 9, 5, Math.cos(camTurn) * 9);
-          camera.rotation.order = "YXZ"; camera.rotation.set(-0.192, -camTurn, 0);
+          // A wheel in a pothole dips the car, and the whole picture with it, towards that side.
+          var tilt = mine.tilt || 0;
+          camera.rotation.order = "YXZ"; camera.rotation.set(-0.192, -camTurn, tilt);
+          me.rotation.z = -tilt * 1.3; me.position.y = mine.lift - Math.abs(tilt) * 1.2;
           dressCar(me, mine.colour, mine.braking, dark, 0);
           me.userData.blinkL.visible = mine.blink && mine.sides.indexOf(-1) >= 0; me.userData.blinkR.visible = mine.blink && mine.sides.indexOf(1) >= 0;
-          me.traverse(function (o) { if (o.material && o.material.opacity !== undefined && o !== me.userData.frame) { o.material.transparent = mine.faded; o.material.opacity = mine.faded ? 0.45 : 1; } });
+          me.traverse(function (o) { if (o.material && o.material.opacity !== undefined && o !== me.userData.frame && o !== me.userData.haze) { o.material.transparent = mine.faded; o.material.opacity = mine.faded ? 0.45 : 1; } });
           renderer.render(scene, camera);
           // If this device could not build one of the drawing programs (the ground would be missing),
           // say so, and the game falls back to its own flat drawing instead of showing a broken road.
