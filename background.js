@@ -60,8 +60,60 @@
   }
 
   // ================= Scene 1: Green hills =================
-  // Light mode: rolling green hills, trees, a pale sun and drifting clouds.
+  // Light mode: rolling green hills, trees, people out walking, a pale sun and drifting clouds.
   // Dark mode: the same meadow at night, with a moon, stars and fireflies.
+  //
+  // A tree is a trunk with branches sticking out and oval leaves gathered along them; the tips
+  // of the branches show beyond the leaves. Its shade on the grass is a deeper green.
+  // "size" is the crown's radius on screen, so far-away trees get a simpler drawing.
+  function drawTree(px, py, crown, tall, a, b, trunkCol, leafCols, shadeCol) {
+    ctx.fillStyle = shadeCol;                             // the sun is up on the right: shade falls to the left and towards you
+    ctx.beginPath(); ctx.ellipse(px - crown * 0.95, py + crown * 0.16, crown * 1.55, crown * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+    if (crown < 2.6) {                                    // too far away to see more than a dot of green
+      ctx.fillStyle = trunkCol; ctx.fillRect(px - crown * 0.14, py - tall, crown * 0.28, tall);
+      ctx.fillStyle = leafCols[0]; ctx.beginPath(); ctx.arc(px, py - tall - crown * 0.6, crown, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
+    var topY = py - tall, n = crown > 9 ? 7 : 5, perBranch = crown > 16 ? 5 : (crown > 7 ? 4 : 3), ends = [], q, l;
+    ctx.strokeStyle = trunkCol; ctx.lineCap = "round";
+    ctx.lineWidth = Math.max(1, crown * 0.24); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, topY + crown * 0.1); ctx.stroke();
+    ctx.lineWidth = Math.max(0.8, crown * 0.085); ctx.beginPath();
+    for (q = 0; q < n; q++) {                             // the branches, fanned out from the top of the trunk
+      var ang = -Math.PI / 2 + (q / (n - 1) - 0.5) * 2.7 + (hash(a + q, b) - 0.5) * 0.35, len = crown * (0.95 + 0.5 * hash(a, b + q));
+      var sx = px, sy = topY + crown * 0.3 * hash(a + q * 3, b + 1), ex = px + Math.cos(ang) * len, ey = topY - crown * 0.3 + Math.sin(ang) * len * 0.8;
+      ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ends.push([sx, sy, ex, ey]);
+    }
+    ctx.stroke();
+    for (q = 0; q < n; q++) for (l = 0; l < perBranch; l++) {    // the leaves: ovals, each turned its own way, short of the branch's tip
+      var e = ends[q], along = 0.38 + 0.5 * (l + hash(a + q, b + l)) / perBranch;
+      var lx = e[0] + (e[2] - e[0]) * along + (hash(a + q * 5, b + l * 3) - 0.5) * crown * 0.55, ly = e[1] + (e[3] - e[1]) * along + (hash(a + l * 7, b + q) - 0.5) * crown * 0.5;
+      ctx.fillStyle = leafCols[(q + l) % leafCols.length];
+      ctx.beginPath(); ctx.ellipse(lx, ly, crown * 0.36, crown * 0.17, hash(a + q + l, b + 9) * Math.PI, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // Someone out walking: 165 to 190 cm tall, in dark or khaki trousers, with a shirt of any colour.
+  var TROUSERS = [[43, 51, 64], [31, 35, 41], [59, 74, 99], [75, 59, 47], [52, 80, 122]], KHAKI = [[195, 176, 145], [185, 165, 124], [168, 153, 110]];
+  var SKINS = [[241, 211, 182], [214, 167, 127], [185, 134, 96], [141, 95, 63], [107, 69, 43]], HAIRS = [[28, 23, 20], [58, 42, 29], [107, 74, 44], [176, 138, 79], [140, 140, 140]];
+  function hue(h) {                                       // a clear colour from its place on the colour wheel (0 to 1)
+    function part(o) { var k = (o + h * 12) % 12; return 255 * (0.5 - 0.32 * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }
+    return [part(0), part(8), part(4)];
+  }
+  function drawPerson(px, py, unit, a, b, step, facing, tint, shadeCol) {
+    var cm = 165 + 25 * hash(a + 2, b + 6), tallPx = cm / 100 * 4 * unit;
+    if (tallPx < 3.2) return;
+    function paint(c) { return rgb(tint(c)); }
+    var khaki = hash(a + 4, b + 1) < 0.42, pants = khaki ? KHAKI[Math.floor(hash(a, b + 8) * 3)] : TROUSERS[Math.floor(hash(a, b + 8) * 5)];
+    var shirt = hash(a + 7, b) < 0.1 ? [240, 240, 234] : hue(hash(a + 1, b + 3)), skin = SKINS[Math.floor(hash(a + 5, b + 5) * 5)], hair = HAIRS[Math.floor(hash(a + 6, b + 2) * 5)];
+    var hipY = py - tallPx * 0.5, swing = Math.sin(step) * tallPx * 0.13;
+    ctx.fillStyle = shadeCol; ctx.beginPath(); ctx.ellipse(px - tallPx * 0.3, py + tallPx * 0.02, tallPx * 0.42, tallPx * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.lineCap = "round"; ctx.strokeStyle = paint(pants); ctx.lineWidth = Math.max(1, tallPx * 0.1);
+    ctx.beginPath(); ctx.moveTo(px - tallPx * 0.04, hipY); ctx.lineTo(px - tallPx * 0.04 + swing, py); ctx.moveTo(px + tallPx * 0.04, hipY); ctx.lineTo(px + tallPx * 0.04 - swing, py); ctx.stroke();
+    ctx.strokeStyle = paint(shirt); ctx.lineWidth = Math.max(1, tallPx * 0.075);    // the arms, swinging against the legs
+    ctx.beginPath(); ctx.moveTo(px - tallPx * 0.1, py - tallPx * 0.8); ctx.lineTo(px - tallPx * 0.12 - swing * 0.8, py - tallPx * 0.5); ctx.moveTo(px + tallPx * 0.1, py - tallPx * 0.8); ctx.lineTo(px + tallPx * 0.12 + swing * 0.8, py - tallPx * 0.5); ctx.stroke();
+    ctx.fillStyle = paint(shirt); ctx.fillRect(px - tallPx * 0.105, py - tallPx * 0.85, tallPx * 0.21, tallPx * 0.37);
+    ctx.fillStyle = paint(skin); ctx.beginPath(); ctx.arc(px, py - tallPx * 0.925, tallPx * 0.07, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = paint(hair); ctx.beginPath(); ctx.arc(px - facing * tallPx * 0.012, py - tallPx * 0.94, tallPx * 0.072, Math.PI, 0); ctx.fill();
+  }
   function hillHeight(x, z) {
     return 26 * Math.sin(x * 0.011 + z * 0.007) + 18 * Math.sin(x * 0.023 - z * 0.013 + 1.7) + 12 * Math.sin(z * 0.021 + x * 0.004);
   }
@@ -107,10 +159,12 @@
     for (var i = 0; i < ROWS; i++) zs.push(42 * Math.pow(1.23, i));
     var far = dark ? [38, 74, 62] : [205, 228, 208], near = dark ? [9, 26, 17] : [104, 172, 98];
     var leafNear = dark ? [5, 16, 10] : [52, 128, 74], trunk = dark ? [8, 14, 10] : [112, 84, 58];
+    var leafLight = dark ? [9, 24, 15] : [84, 160, 96], leafDeep = dark ? [3, 11, 7] : [38, 104, 62], shadeGreen = dark ? [4, 14, 9] : [46, 112, 58];
     function groundY(x, z) { return horizon + (camH - hillHeight(x, camZ + z)) / z * f; }
     for (var r = ROWS - 1; r >= 0; r--) {
       var z = zs[r], k = 1 - r / (ROWS - 1);
-      ctx.fillStyle = rgb(mix(far, near, k * k));
+      var rowCol = mix(far, near, k * k);
+      ctx.fillStyle = rgb(rowCol);
       ctx.beginPath(); ctx.moveTo(-20, H);
       for (var sx = -20; sx <= W + 20; sx += Math.max(14, W / 26)) {
         ctx.lineTo(sx, groundY((sx - W / 2) * z / f, z));
@@ -118,9 +172,26 @@
       ctx.lineTo(W + 20, groundY((W + 20 - W / 2) * z / f, z));
       ctx.lineTo(W + 20, H); ctx.closePath(); ctx.fill();
 
-      // Trees standing between this row and the next nearer one.
       var zNear = r > 0 ? zs[r - 1] : 30;
       var CELL = 90, reach = (W / 2 + 80) * z / f;
+      // The grass runs from a light green to a deep one, by the same amount as the leaves of the
+      // trees: patches of each lie across the meadow.
+      for (var gz0 = Math.floor((camZ + zNear) / 28); gz0 <= Math.floor((camZ + z) / 28); gz0++) {
+        for (var gx0 = Math.floor(-reach / 28); gx0 <= Math.floor(reach / 28); gx0++) {
+          var pick = hash(gx0 + 21, gz0 + 4);
+          if (pick > 0.62) continue;
+          var gx = (gx0 + hash(gx0 + 31, gz0 + 3)) * 28, gz = (gz0 + hash(gx0 + 2, gz0 + 41)) * 28 - camZ;
+          if (gz <= zNear || gz > z || gz < 34) continue;
+          var gs = f / gz, gw = (5 + 9 * hash(gx0 + 5, gz0 + 8)) * gs;
+          if (gw < 2) continue;
+          var gpx = W / 2 + gx * gs;
+          if (gpx < -gw || gpx > W + gw) continue;
+          var gfog = clamp(gz / 900, 0, 1), tone = pick < 0.31 ? 1.17 : 0.8;
+          ctx.fillStyle = rgb(mix([Math.min(255, rowCol[0] * tone), Math.min(255, rowCol[1] * tone), Math.min(255, rowCol[2] * tone)], rowCol, gfog * 0.8));
+          ctx.beginPath(); ctx.ellipse(gpx, horizon + (camH - hillHeight(gx, camZ + gz)) * gs + gw * 0.1, gw, Math.max(1, gw * 0.24), 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // Trees standing between this row and the next nearer one.
       for (var cz = Math.floor((camZ + zNear) / CELL); cz <= Math.floor((camZ + z) / CELL); cz++) {
         for (var cxi = Math.floor(-reach / CELL); cxi <= Math.floor(reach / CELL); cxi++) {
           if (hash(cxi, cz) > 0.3) continue;              // most squares of the meadow have no tree
@@ -130,11 +201,25 @@
           var px = W / 2 + tx * scale, py = horizon + (camH - hillHeight(tx, camZ + tz)) * scale;
           var crown = 13 * size * scale, tall = 16 * size * scale;
           if (crown < 1.2 || px < -60 || px > W + 60) continue;
-          var fog = clamp(tz / 900, 0, 1);
-          ctx.fillStyle = rgb(mix(trunk, far, fog));
-          ctx.fillRect(px - crown * 0.14, py - tall, crown * 0.28, tall);
-          ctx.fillStyle = rgb(mix(leafNear, far, fog * 0.85));
-          ctx.beginPath(); ctx.arc(px, py - tall - crown * 0.6, crown, 0, Math.PI * 2); ctx.fill();
+          var fog = clamp(tz / 900, 0, 1), shadeCol = rgb(mix(rowCol, shadeGreen, 0.62 * (1 - fog * 0.6)));
+          drawTree(px, py, crown, tall, cxi, cz, rgb(mix(trunk, far, fog)), [rgb(mix(leafNear, far, fog * 0.85)), rgb(mix(leafLight, far, fog * 0.85)), rgb(mix(leafDeep, far, fog * 0.85))], shadeCol);
+        }
+      }
+      // People between this row and the next nearer one: some squares of the meadow have one
+      // or two, strolling to and fro.
+      var PCELL = 70, preach = (W / 2 + 40) * z / f;
+      if (z < 620) for (var pz = Math.floor((camZ + zNear) / PCELL); pz <= Math.floor((camZ + z) / PCELL); pz++) {
+        for (var pxi = Math.floor(-preach / PCELL); pxi <= Math.floor(preach / PCELL); pxi++) {
+          if (hash(pxi + 31, pz + 17) > 0.2) continue;
+          for (var who = 0; who < (hash(pxi + 3, pz + 41) < 0.45 ? 2 : 1); who++) {
+            var stroll = t * 0.13 + hash(pxi + who, pz) * 6.283;
+            var wx = (pxi + 0.5) * PCELL + who * 4 + Math.sin(stroll) * 20, wz = (pz + hash(pxi + 11, pz + 5)) * PCELL + who * 3 - camZ;
+            if (wz <= zNear || wz > z || wz < 30) continue;
+            var ws = f / wz, wpx = W / 2 + wx * ws, wpy = horizon + (camH - hillHeight(wx, camZ + wz)) * ws, wfog = clamp(wz / 900, 0, 1);
+            if (wpx < -30 || wpx > W + 30) continue;
+            drawPerson(wpx, wpy, ws, pxi * 2 + who, pz, reduceMotion ? 0.6 : wx * 1.1, Math.cos(stroll) >= 0 ? 1 : -1,
+              (function (fogNow) { return function (c) { return mix(dark ? mix(c, [6, 16, 11], 0.82) : c, far, fogNow * 0.8); }; })(wfog), rgb(mix(rowCol, shadeGreen, 0.55 * (1 - wfog * 0.6))));
+          }
         }
       }
     }

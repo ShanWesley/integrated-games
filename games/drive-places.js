@@ -21,6 +21,26 @@
   }
   function hash(a) { var v = Math.sin(a * 127.1 + 11.3) * 43758.5453; return v - Math.floor(v); }
 
+  // The people you see beside the road. One number (a "seed") always gives the same person:
+  // between 165 and 190 cm tall, in dark trousers or khaki trousers, with a shirt of any colour.
+  var TROUSERS = ["#2b3340", "#1f2329", "#3b4a63", "#4a4f57", "#4b3b2f", "#34507a", "#2f3a2f"], KHAKI = ["#c3b091", "#b9a57c", "#a8996e", "#cdbb97"];
+  var SKINS = ["#f1d3b6", "#e8c9a6", "#d6a77f", "#b98660", "#8d5f3f", "#6b452b"], HAIRS = ["#1c1714", "#3a2a1d", "#6b4a2c", "#b08a4f", "#8c8c8c", "#262a33"];
+  function hsl(h, sat, lig) {                              // a colour from its place on the colour wheel (0 to 360), how strong and how light
+    function part(n) { var k = (n + h / 30) % 12, v = lig - sat * Math.min(lig, 1 - lig) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); v = Math.round(v * 255).toString(16); return v.length < 2 ? "0" + v : v; }
+    return "#" + part(0) + part(8) + part(4);
+  }
+  function pick(list, r) { return list[Math.floor(r * list.length) % list.length]; }
+  function person(seed) {
+    var khaki = hash(seed * 2.11 + 7) < 0.42, plain = hash(seed * 5.3 + 2);
+    return {
+      cm: Math.round(165 + 25 * hash(seed * 1.37 + 3)), khaki: khaki,
+      pants: khaki ? pick(KHAKI, hash(seed * 4.1 + 9)) : pick(TROUSERS, hash(seed * 4.1 + 9)),
+      shirt: plain < 0.1 ? "#f2f2ee" : (plain < 0.16 ? "#23272e" : hsl(hash(seed * 3.7 + 1) * 360, 0.5 + 0.35 * hash(seed * 7.9 + 4), 0.42 + 0.2 * hash(seed * 9.1 + 5))),
+      skin: pick(SKINS, hash(seed * 6.7 + 6)), hair: pick(HAIRS, hash(seed * 8.3 + 8)),
+      brolly: hsl(hash(seed * 11.9 + 2) * 360, 0.6, 0.45)
+    };
+  }
+
   var BASE = {
     hills: { skyTop: "#8ec5ea", skyBot: "#e4f2f0", far: "#8fbf8a", far2: "#a9cfa6", grassA: "#79b56f", grassB: "#6fab66", side: "tree", walk: "#b9b6ad" },
     desert: { skyTop: "#7fbbe6", skyBot: "#f4e4c6", far: "#c0744a", far2: "#d79a6a", grassA: "#dcb87a", grassB: "#d3ad6e", side: "cactus", walk: "#c9b99a" },
@@ -33,25 +53,34 @@
     var k;
     for (k in b) if (!(k in L)) L[k] = b[k];
     L.roadA = "#5a5f69"; L.roadB = "#555a64"; L.paint = "#f2f2ee";
-    L.fog = "#dcebe4"; L.fogNear = 140; L.fogFar = 330; L.amb = 0.8; L.sun = 0.7; L.sunCol = "#fff4e0"; L.sunAt = [-45, 70, 30];
-    if (place === "desert") { L.fog = "#f1e4cc"; L.sun = 0.85; }
-    if (place === "city") L.fog = "#dde6ec";
+    // The sun stands ahead of you and a little to the left, so its light glances off the road
+    // towards you. "sheen" is how strongly the tarmac shines back at the sun, "mirror" how much of
+    // the sky it reflects far ahead, where you see it at a shallow angle.
+    L.fog = "#dcebe4"; L.fogNear = 140; L.fogFar = 330; L.amb = 0.8; L.sun = 0.7; L.sunCol = "#fff4e0"; L.sunAt = [-15, 55, -128];
+    L.sheen = 1; L.mirror = 0.34;
+    // What shade does to the ground: grass in shade is a deeper green, not just a greyer one.
+    L.shadeGround = [0.4, 0.6, 0.42]; L.shadeRoad = [0.56, 0.58, 0.65];
+    L.tuft = place === "hills" ? 1 : 0;                   // grass runs from light to deep green, as the leaves of the trees do
+    if (place === "desert") { L.fog = "#f1e4cc"; L.sun = 0.85; L.shadeGround = [0.62, 0.52, 0.45]; }
+    if (place === "city") { L.fog = "#dde6ec"; L.shadeGround = [0.58, 0.6, 0.66]; }
     if (time === "dusk") {                                 // low orange sun
       L.skyTop = "#3e4c80"; L.skyBot = "#f6a765";
       ["far", "far2", "grassA", "grassB", "walk", "roadA", "roadB"].forEach(function (n) { L[n] = mix(mix(L[n], "#e08a4a", 0.22), "#1a1420", 0.28); });
-      L.paint = "#f0dcc4"; L.fog = "#e9b48a"; L.amb = 0.55; L.sun = 0.75; L.sunCol = "#ffb070"; L.sunAt = [-70, 22, -40];
+      L.paint = "#f0dcc4"; L.fog = "#e9b48a"; L.amb = 0.55; L.sun = 0.75; L.sunCol = "#ffb070"; L.sunAt = [-22, 25, -140];
+      L.sheen = 1.5; L.mirror = 0.42;
     }
     if (time === "night") {
       L.skyTop = "#050b14"; L.skyBot = "#16263a";
       ["far", "far2", "grassA", "grassB", "walk"].forEach(function (n) { L[n] = mix(L[n], "#04090f", 0.8); });
       L.roadA = "#2b2f37"; L.roadB = "#272b33"; L.paint = "#d9dde3";
       L.fog = "#04070c"; L.fogNear = 16; L.fogFar = 175; L.amb = 0.3; L.sun = 0.1;
+      L.sheen = 0.12; L.mirror = 0.2;
     }
     if (weather === "fog") {
       var grey = L.dark ? "#1b2027" : (time === "dusk" ? "#c9a892" : "#cdd3d6");
       L.skyTop = mix(L.skyTop, grey, 0.75); L.skyBot = mix(L.skyBot, grey, 0.9);
       L.far = mix(L.far, grey, 0.75); L.far2 = mix(L.far2, grey, 0.85);
-      L.fog = grey; L.fogNear = L.dark ? 8 : 10; L.fogFar = L.dark ? 80 : 105; L.sun *= 0.4; L.amb *= 0.95;
+      L.fog = grey; L.fogNear = L.dark ? 8 : 10; L.fogFar = L.dark ? 80 : 105; L.sun *= 0.4; L.amb *= 0.95; L.sheen *= 0.2;
     }
     if (weather === "rain") {
       var cloud = L.dark ? "#0b1017" : (time === "dusk" ? "#6d5a5e" : "#7d8791");
@@ -61,6 +90,7 @@
       L.roadA = mix(L.roadA, "#14181d", 0.4); L.roadB = mix(L.roadB, "#14181d", 0.4);      // a wet road is darker
       if (!L.dark) { L.fog = mix(cloud, "#ffffff", 0.3); L.fogNear = 50; L.fogFar = 230; }
       L.sun *= 0.35; L.amb *= 0.9;
+      L.sheen *= 0.5; L.mirror = Math.min(0.75, L.mirror * 1.9);      // a wet road mirrors the sky
     }
     return L;
   }
@@ -155,5 +185,5 @@
     }
   }
 
-  window.DrivePlaces = { places: PLACES, times: TIMES, weathers: WEATHER, look: look, sky: sky, weather: weather, mix: mix };
+  window.DrivePlaces = { places: PLACES, times: TIMES, weathers: WEATHER, look: look, sky: sky, weather: weather, mix: mix, person: person };
 })();

@@ -81,7 +81,7 @@
     ownLevels: true,                                      // levels are chosen on the game's own Career page
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). Driver aids cut what a level pays: ACC by 10%, ACC with lane centring by 20% and Self-driving by 50%, and each minor costs 10 coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or speeding. Minors are counted in four areas: no turn signal (turning or changing lane without the signal on that side), lane change too close (a car less than a Gap 2 distance ahead or behind in the lane you move into), lane departure (each time it has to warn you or force you back) and emergency braking (each time the car brakes by itself to avoid a crash). The fifth minor ends the drive too, and so does the third minor in the same area. Lane departure on Assist throws the car back to the middle of its lane before a wheel reaches the line; in an emergency, keep holding the steering for a second and a half and it lets you through. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Some narrow two-way roads are residential streets, with houses and parks, no centre line and the lowest speed limit. Lane centring cannot work there: in Driving assistance it switches off with a take-over alarm and you steer yourself (ACC keeps the speed), and it comes back when the lines do. Self-driving keeps driving. Settings also has traffic, sound, a guide to the lights, and whether ACC starts at the speed limit or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). ACC on its own costs nothing; ACC with lane centring and Self-driving each make a level pay 20% less. Minors cost no coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or speeding. Minors are counted in four areas: no turn signal (turning or changing lane without the signal on that side), lane change too close (a car less than a Gap 2 distance ahead or behind in the lane you move into), lane departure (each time it has to warn you or force you back) and emergency braking (each time the car brakes by itself to avoid a crash). The tenth minor ends the drive too. Lane departure on Assist throws the car back to the middle of its lane before a wheel reaches the line; in an emergency, keep holding the steering for a second and a half and it lets you through. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Give way to people on zebra crossings. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Some narrow two-way roads are residential streets, with houses and parks, no centre line and the lowest speed limit. Lane centring cannot work there: in Driving assistance it switches off with a take-over alarm and you steer yourself (ACC keeps the speed), and it comes back when the lines do. Self-driving keeps driving. Settings also has traffic, sound, a guide to the lights, and whether ACC starts at the speed limit or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
     playAfterWin: true, ownButtons: true,                                  // the home, again and next buttons still work after a win
     height: 470,
@@ -238,21 +238,21 @@
         });
       }
       function again() { if (!g.free) DRIVE_NEXT = { free: false }; api.restart(); }      // a failed level starts again at once; a free ride goes back to the menu
-      // Coins for a finished level: 50, less a discount for the driver aids you used, less 10 for each minor.
+      // Coins for a finished level: 50, less a discount for the driver aids you used. Minors cost no coins.
       // A level pays 50 coins, or 75 in the second half of each page of twelve levels (levels 7 to 12, 19 to 24, ...).
-      var BASE_PAY = api.level % 12 >= 6 ? 75 : 50, MINOR_COST = 10, WEATHER_BONUS = 10;
+      var BASE_PAY = api.level % 12 >= 6 ? 75 : 50, MINOR_COST = 0, WEATHER_BONUS = 10;
       function payOut() {
-        var cut = g.usedSelf ? 0.5 : (g.usedCentring ? 0.2 : (g.usedAcc ? 0.1 : 0));
+        var cut = g.usedSelf || g.usedCentring ? 0.2 : 0;      // ACC alone pays in full; lane centring and self-driving both pay 20% less
         var bonus = bank.weather === "sunny" ? 0 : WEATHER_BONUS;      // fog and rain are harder: a finished level pays a little more
         var won = Math.round(BASE_PAY * (1 - cut)) - MINOR_COST * g.minors + bonus;
-        g.pay = { bonus: bonus, cut: cut, aid: g.usedSelf ? "Self-driving" : (g.usedCentring ? "ACC + centring" : (g.usedAcc ? "ACC" : "")), won: won };
+        g.pay = { bonus: bonus, cut: cut, aid: g.usedSelf ? "Self-driving" : (g.usedCentring ? "ACC + centring" : ""), won: won };
         bank.coins = Math.max(0, bank.coins + won); saveBank();
       }
       function noteAids() {                                  // tell the driver, once each, what an aid costs
         if (g.free || !g.acc || Math.abs(g.v) < 1) return;
-        if (selfDriving() && !g.usedSelf) { g.usedSelf = g.usedCentring = g.usedAcc = true; say("Self-driving used: this level pays 50% less", 3.2); }
+        if (selfDriving() && !g.usedSelf) { g.usedSelf = g.usedCentring = g.usedAcc = true; say("Self-driving used: this level pays 20% less", 3.2); }
         else if (g.centring && !g.usedCentring) { g.usedCentring = g.usedAcc = true; say("ACC with lane centring: this level pays 20% less", 3.2); }
-        else if (!g.usedAcc) { g.usedAcc = true; say("ACC used: this level pays 10% less", 3.2); }
+        else if (!g.usedAcc) g.usedAcc = true;              // ACC on its own costs nothing
       }
       var pointers = {};                                    // which button each finger is holding
       var keys = { left: false, right: false, up: false, down: false };
@@ -393,8 +393,9 @@
       //   lane change too close: changing lane with a car less than a Gap 2 distance ahead or behind in that lane
       //   lane departure:       each time lane departure has to warn you or steer you back
       //   emergency braking:    each time the car has to brake by itself to avoid a crash
-      // The fifth minor ends the drive, and so does the third in the same area.
-      var MINOR_LIMIT = 5, SAME_LIMIT = 3;
+      // The tenth minor ends the drive. Minors cost no coins. (Three in one area used to end the drive
+      // too; with four areas that made a tenth minor impossible, so that rule is off: SAME_LIMIT = 0.)
+      var MINOR_LIMIT = 10, SAME_LIMIT = 0;
       var NO_SIGNAL = "no turn signal", TOO_CLOSE = "lane change too close", DEPARTED = "lane departure", EMERGENCY = "emergency braking";
       function departSpeed() { return (mph() ? 30 * MILE : 50) / KMH - 0.02; }      // lane departure works from 50 km/h, or 30 mph
       function gap2() { return Math.max(8, Math.abs(g.v) * (0.6 + 0.3 * 2)); }      // the distance Gap 2 keeps at this speed, in metres
@@ -405,10 +406,9 @@
       }
       function addMinor(why) {
         g.minors++; g.minorKinds[why] = (g.minorKinds[why] || 0) + 1;
-        // Five minors in all fail the level, and so do three in the same area.
-        if (g.minorKinds[why] >= SAME_LIMIT) { gameOver("Three minors in the same area: " + why); return; }
-        if (g.minors >= MINOR_LIMIT) { gameOver("Five minors. The last one: " + why); return; }
-        say("Minor " + g.minors + " of " + MINOR_LIMIT + ": " + why + (g.minorKinds[why] === SAME_LIMIT - 1 ? " (once more fails)" : ""), 3.2); chime("warn");
+        if (SAME_LIMIT && g.minorKinds[why] >= SAME_LIMIT) { gameOver("Three minors in the same area: " + why); return; }
+        if (g.minors >= MINOR_LIMIT) { gameOver("Ten minors. The last one: " + why); return; }
+        say("Minor " + g.minors + " of " + MINOR_LIMIT + ": " + why + (SAME_LIMIT && g.minorKinds[why] === SAME_LIMIT - 1 ? " (once more fails)" : ""), 3.2); chime("warn");
       }
       // Any crash or traffic violation ends the drive at once. Tap to try the level again.
       function gameOver(why) {
@@ -790,6 +790,28 @@
         }
         return out;
       }
+      // Cyclists, in the city only. A few bicycles ride along the right-hand edge of your road,
+      // going your way. They stop at red lights. They are part of the scenery: cars never hit them.
+      function kerbAt(s) {                                  // the right-hand edge of the road, eased where the road changes width at a major junction
+        var k = Math.max(0, Math.round((s - J_FIRST) / J_EVERY)), J = junctionAt(k);
+        if (!isMajor(k) || Math.abs(s - J) > 80) return roadHalfAt(s);
+        var a = rhOf(lanesAfter(k - 2)), b = rhOf(lanesAfter(k)), t = turnAt(k), from = t ? t.start : J - 14, len = t ? t.len : 28;
+        var f = clamp((s - from) / len, 0, 1);
+        if (t && t.dir > 0) return quarter(a, b, Math.max(t.len / (Math.PI / 2), a + 4, b + 4), f);
+        return a + (b - a) * f * f * (3 - 2 * f);
+      }
+      function stepBikes(dt) {
+        if (bank.place !== "city") { g.bikes = []; return; }
+        if (!g.bikes) g.bikes = [];
+        while (g.bikes.length < 3) g.bikes.push({ s: g.s + 70 + g.bikes.length * 120 + Math.random() * 60, v: 4, top: 4.4 + Math.random() * 2, seed: Math.random() * 900, ph: 0 });
+        g.bikes.forEach(function (b) {
+          var light = nextLight(b.s + 0.9, 1), toLine = light.stop - (b.s + 0.9), want = b.top;
+          if (light.state !== "green" && toLine < 28) want = Math.min(want, Math.sqrt(Math.max(0, 2 * 2 * (toLine - 0.5))));
+          b.v += clamp(want - b.v, -6 * dt, 1.5 * dt); b.s += b.v * dt; b.ph += b.v * dt * 2.3;
+          if (b.s < g.s - 80) { b.s = g.s + 290 + Math.random() * 130; b.seed = Math.random() * 900; b.top = 4.4 + Math.random() * 2; }
+          else if (b.s > g.s + 440) b.s = g.s - 64 - Math.random() * 12;      // it rode off ahead: another comes up from behind
+        });
+      }
       var PED_COLOURS = ["#d9534f", "#3d7dd8", "#f2c230", "#3fae5a", "#8e5bd0", "#ef8a3c"];
       function stepPeople(dt) {
         g.zebNow = zebraList();
@@ -808,7 +830,7 @@
             var count = 1 + rand(2), side = Math.random() < 0.5 ? -1 : 1;
             for (var i = 0; i < count; i++) {
               var from = (i ? -side : side) < 0 ? roadHalfAt(z.s) + 2.5 + i : leftEdgeAt(z.s) - 2.5 - i;
-              st.people.push({ x: from, dir: from > 0 ? -1 : 1, v: Math.max(1.6, (roadHalfAt(z.s) - leftEdgeAt(z.s)) / 8) + Math.random() * 0.5, colour: PED_COLOURS[rand(PED_COLOURS.length)], off: (Math.random() - 0.5) * 1.6 });
+              st.people.push({ x: from, dir: from > 0 ? -1 : 1, v: Math.max(1.6, (roadHalfAt(z.s) - leftEdgeAt(z.s)) / 8) + Math.random() * 0.5, colour: PED_COLOURS[rand(PED_COLOURS.length)], seed: Math.random() * 900, off: (Math.random() - 0.5) * 1.6 });
             }
           }
           for (var q = st.people.length - 1; q >= 0; q--) {
@@ -1007,7 +1029,7 @@
         }
         syncCentring(); g.aebWas = g.aeb; g.aeb = false;
 
-        if (g.gear === "P") { g.v = 0; a = 0; if (go && g.noteT <= 0) say("Choose D to drive"); }
+        if (g.gear === "P") { g.v = 0; a = 0; if (go && g.noteT <= 0) say("Choose D or R to drive"); }
         else if (g.gear === "R" || g.gear === "N" || g.v < 0) {
           // Reverse, neutral, or still rolling backwards: slow towards a stop unless Go is held in R.
           var slow = (brake ? brakes : roll) * dt;
@@ -1432,9 +1454,9 @@
         else {
           for (var i = 0; i < g.cars.length; i++) {
             var c = g.cars[i], d = c.s - g.s;
-            if (Math.abs(d) < 4.5 && Math.abs(c.x - g.x) < 1.9) {
+            if (Math.abs(d) < 4.9 && Math.abs(c.x - g.x) < 2.05) {       // the cars are 4.97 m long and 2.07 m wide as drawn
               g.bumps++; g.safe = 1.5; g.hazardT = 4;
-              if (d > 0) { g.v = Math.min(g.v, c.v * 0.7); g.s = c.s - 4.6; } else { c.v *= 0.7; g.v = Math.max(g.v, 0); c.s = g.s - 4.6; }
+              if (d > 0) { g.v = Math.min(g.v, c.v * 0.7); g.s = c.s - 5; } else { c.v *= 0.7; g.v = Math.max(g.v, 0); c.s = g.s - 5; }
               gameOver(d > 0 ? "You crashed into the car in front" : "You crashed into another car");
               break;
             }
@@ -1461,7 +1483,18 @@
       // shape on the ground and everything standing on it is handed to the sink to be built in 3D.
       function drawRoad(ctx, sink) {
         var dark = night(), col = api.col, i;
-        if (sink) sink.begin();
+        var L = look();
+        var grassA = L.grassA, grassB = L.grassB, roadA = L.roadA, roadB = L.roadB, paint = L.paint;
+        var paintC = set.region === "na" ? PL.mix("#f0c230", roadA, dark ? 0.45 : 0.08) : paint;      // North America paints its centre lines yellow
+        // Worn paint: some stretches of line have faded part of the way, or most of the way, back to tarmac.
+        var worn = [[paint, PL.mix(paint, roadA, 0.45), PL.mix(paint, roadA, 0.72)], [paintC, PL.mix(paintC, roadA, 0.45), PL.mix(paintC, roadA, 0.72)]];
+        // Broken road: the dark hole, its pale crumbled rim and loose pieces, a crack, and a newer patch of tarmac.
+        var holeCol = PL.mix(roadA, "#0f1114", 0.62), rimCol = PL.mix(roadA, "#9a9c9f", dark ? 0.16 : 0.34), crackCol = PL.mix(roadA, "#0f1114", 0.5), patchCol = PL.mix(roadA, "#1d2026", 0.42), seamCol = PL.mix(roadA, "#0f1114", 0.72);
+        if (sink) {
+          var surface = {}; surface[grassA] = -1; surface[grassB] = -1; surface[roadA] = 1; surface[roadB] = 1; surface[patchCol] = 1;
+          worn.forEach(function (set3) { set3.forEach(function (c) { if (!surface[c]) surface[c] = 2; }); });
+          sink.begin(surface);
+        }
         // 1. Where the road goes. Starting from the car, follow the road forwards and backwards,
         //    turning by its curve at every step. Everything is measured from the car: x metres
         //    to its right and z metres ahead of it. The car is g.x to the right of the road's middle.
@@ -1537,11 +1570,8 @@
         }
 
         // 3. Sky, far hills and grass
-        var L = look();
         var slide = g.pan - poseAt(g.s + 150).th * 150;       // the far scenery slides as the road bends, and swings right round in a turn
         PL.sky(ctx, L, VW, HORIZON, slide, g.pan);
-        var grassA = L.grassA, grassB = L.grassB, roadA = L.roadA, roadB = L.roadB, paint = L.paint;
-        var paintC = set.region === "na" ? PL.mix("#f0c230", roadA, dark ? 0.45 : 0.08) : paint;      // North America paints its centre lines yellow
         ctx.fillStyle = grassA; ctx.fillRect(0, HORIZON, VW, VIEW_H - HORIZON);
         // To keep the drawing quick, neighbouring slices that need the same thing are joined into
         // one long shape and filled once, instead of being filled one slice at a time.
@@ -1754,21 +1784,30 @@
         }
 
         // Zebra crossings: stripes right across the road, and whoever is walking on them.
+        var rainy = bank.weather === "rain";
         (g.zebNow || []).forEach(function (z) {
           if (z.s < s0 + 3 || z.s > sEnd - 3) return;
           marks.push(function () { for (var zx = leftEdgeAt(z.s) + 0.5; zx < roadHalfAt(z.s) - 0.6; zx += 1.25) strip(z.s - 1.5, z.s + 1.5, zx, zx + 0.62, paint); });
           var facing = poseAt(z.s).th;
-          z.people.forEach(function (who) { things.push({ at: onRoad(z.s + who.off, who.x), person: who, th: facing, step: g.t * 7 + who.off * 9 }); });
+          z.people.forEach(function (who) { things.push({ at: onRoad(z.s + who.off, who.x), person: { look: PL.person(who.seed || 1), pose: rainy && hash(who.seed || 1) < 0.7 ? "umbrella" : "walk", ph: g.t * who.v * 4.2 + who.off * 9 }, th: facing + (who.dir > 0 ? Math.PI / 2 : -Math.PI / 2) }); });
         });
         // 5. Your road and its markings.
         var oneSlice = sliceS.map(function (ss) { return oneWayAt(ss + STEP / 2); });
         // The tarmac and its edge lines, as wide as the road is there: one to four lanes each way.
         function isOpen(j) { return open[j]; }
+        // Paint wears. Each line is looked at 42 m at a time: most of it is fresh, some has faded
+        // part of the way back to tarmac, and a little has nearly gone, with bits missing.
+        function painted(left, right, set3, line, wanted) {
+          function wear(j) { var h = hash(Math.floor(sliceS[j] / 42) * 3.3 + line * 9.7); return h < 0.56 ? 0 : (h < 0.82 ? 1 : 2); }
+          along(left, right, set3[0], function (j) { return wanted(j) && wear(j) === 0; });
+          along(left, right, set3[1], function (j) { return wanted(j) && wear(j) === 1; });
+          along(left, right, set3[2], function (j) { return wanted(j) && wear(j) === 2 && hash(Math.floor(sliceS[j] / STEP) * 0.37 + line) > 0.2; });
+        }
         [1, 2, 3, 4].forEach(function (w) {
           along(leftOf(w), CENTRE + 0.05, roadA, function (j) { return !zone[j] && !oneSlice[j] && nOpp[j] === w; });
-          along(leftOf(w), leftOf(w) + 0.2, paint, function (j) { return open[j] && !oneSlice[j] && nOpp[j] === w; });
+          painted(leftOf(w), leftOf(w) + 0.2, worn[0], 1, function (j) { return open[j] && !oneSlice[j] && nOpp[j] === w; });
           along(CENTRE, rhOf(w), roadA, function (j) { return !zone[j] && nOwn[j] === w; });
-          along(rhOf(w) - 0.44, rhOf(w) - 0.24, paint, function (j) { return open[j] && nOwn[j] === w; });      // the edge line sits as far from the outer lane's middle as a lane line does
+          painted(rhOf(w) - 0.44, rhOf(w) - 0.24, worn[0], 2, function (j) { return open[j] && nOwn[j] === w; });      // the edge line sits as far from the outer lane's middle as a lane line does
         });
         // A two-way street has a double centre line and two oncoming lanes. A one-way street has
         // neither: the road is only your own lanes.
@@ -1776,12 +1815,51 @@
         function twoWay(j) { return open[j] && !oneSlice[j]; }
         function lined(j) { return twoWay(j) && !resSlice[j]; }      // a residential street has no centre line
         function oneOpen(j) { return open[j] && oneSlice[j]; }
-        along(CENTRE - 0.24, CENTRE - 0.04, paintC, lined); along(CENTRE + 0.24, CENTRE + 0.44, paintC, lined);    // double solid centre line
-        [1, 2, 3].forEach(function (w) { along(-5.83 - 3.5 * w, -5.67 - 3.5 * w, paint, function (j) { return twoWay(j) && dash[j] && nOpp[j] > w; }); });   // dashes between the oncoming lanes
-        along(CENTRE + 0.24, CENTRE + 0.44, paint, oneOpen);                                                      // the left edge line                                  // dashes between the two oncoming lanes
+        painted(CENTRE - 0.24, CENTRE - 0.04, worn[1], 3, lined); painted(CENTRE + 0.24, CENTRE + 0.44, worn[1], 4, lined);    // double solid centre line
+        [1, 2, 3].forEach(function (w) { painted(-5.83 - 3.5 * w, -5.67 - 3.5 * w, worn[0], 4 + w, function (j) { return twoWay(j) && dash[j] && nOpp[j] > w; }); });   // dashes between the oncoming lanes
+        painted(CENTRE + 0.24, CENTRE + 0.44, worn[0], 4, oneOpen);                                                      // the left edge line                                  // dashes between the two oncoming lanes
         // Lane lines are dashes, except where they are solid and you may not change lane.
         function laneLine(j) { return open[j] && (dash[j] || solid[j]); }
-        [1, 2, 3].forEach(function (w) { along(3.5 * w - 5.34, 3.5 * w - 5.16, paint, function (j) { return laneLine(j) && nOwn[j] > w; }); });
+        [1, 2, 3].forEach(function (w) { painted(3.5 * w - 5.34, 3.5 * w - 5.16, worn[0], 7 + w, function (j) { return laneLine(j) && nOwn[j] > w; }); });
+        // Broken road. Every 30 m of road has, or has not, one worn spot: a pothole with a crumbled
+        // rim and loose pieces lying round it, a crack that wanders along the road, or a patch of
+        // newer, darker tarmac. Which one depends only on how far along the road it is, so the road
+        // is the same in every place. They are there to be seen: they do not shake or slow the car.
+        function spot(cx, cs, pts, colour) {                 // a shape on the road, given by its corners as [across, along] from its middle
+          var mid = onRoad(cs, cx), rim = pts.map(function (pt) { return onRoad(cs + pt[1], cx + pt[0]); });
+          for (var q = 0; q < rim.length; q++) ground([mid, rim[q], rim[(q + 1) % rim.length]], colour);
+        }
+        function blob(seed, n, r, stretch) {                 // a rough round shape with n corners
+          var out = [];
+          for (var q = 0; q < n; q++) { var a = q / n * 6.283, rr = r * (0.72 + 0.5 * hash(seed + q * 1.9)); out.push([Math.cos(a) * rr, Math.sin(a) * rr * stretch]); }
+          return out;
+        }
+        for (var dc = Math.floor(s0 / 30); dc * 30 < Math.min(sEnd, g.s + 175); dc++) {
+          var dr = hash(dc * 3.1 + 0.7);
+          if (dr > 0.56) continue;
+          var ds = dc * 30 + 5 + hash(dc * 5.3) * 18;
+          if (ds < s0 + 5 || ds > sEnd - 9 || majorZone(ds - 3) || majorZone(ds + 7) || nearJunction(ds, 9) || nearJunction(ds + 5, 9)) continue;
+          var dl = leftEdgeAt(ds) + 1.3, dx = dl + hash(dc * 7.9) * (roadHalfAt(ds) - 1.3 - dl);
+          if (dr < 0.2) {                                    // a pothole
+            var hr = 0.36 + hash(dc * 2.3) * 0.38;
+            spot(dx, ds, blob(dc, 9, hr * 1.4, 1.3), rimCol); spot(dx + 0.04, ds + 0.06, blob(dc + 40, 8, hr, 1.3), holeCol);
+            for (var bit = 0; bit < 6; bit++) {              // the broken pieces lying round it
+              var ba = hash(dc + bit * 3.7) * 6.283, bd = hr * (1.55 + hash(dc * 1.3 + bit) * 1.5);
+              spot(dx + Math.cos(ba) * bd, ds + Math.sin(ba) * bd * 1.3, blob(dc + bit * 11, 4, 0.08 + hash(dc + bit) * 0.07, 1.2), bit % 3 ? rimCol : holeCol);
+            }
+          } else if (dr < 0.4) {                             // a crack, with two short branches
+            var kx = dx, ks = ds, wide = 0.035 + hash(dc * 4.4) * 0.03;
+            for (var seg = 0; seg < 7; seg++) {
+              var nx = kx + (hash(dc * 1.7 + seg * 2.9) - 0.5) * 0.9, ns = ks + 0.5 + hash(dc + seg * 1.3) * 0.7;
+              ground([onRoad(ks, kx - wide), onRoad(ks, kx + wide), onRoad(ns, nx + wide), onRoad(ns, nx - wide)], crackCol);
+              if (seg === 2 || seg === 4) { var bx = kx + (seg === 2 ? 0.85 : -0.75), bs = ks + 0.45; ground([onRoad(ks - wide, kx), onRoad(ks + wide, kx), onRoad(bs + wide, bx), onRoad(bs - wide, bx)], crackCol); }
+              kx = nx; ks = ns;
+            }
+          } else {                                           // a patch of newer tarmac, sealed round its edge
+            var pw = 0.6 + hash(dc * 6.1) * 0.6, pl = 1.6 + hash(dc * 8.7) * 2.2;
+            strip(ds - 0.07, ds + pl + 0.07, dx - pw - 0.07, dx + pw + 0.07, seamCol); strip(ds, ds + pl, dx - pw, dx + pw, patchCol);
+          }
+        }
         if (g.centring) {                                    // lane centring shows the lane it is holding as two green guide lines
           var lx = LANES[g.lane];
           function guide(j) { return j > carAt && j < carAt + 20; }
@@ -1825,7 +1903,8 @@
               if (wobble > 0.45) things.push({ at: onRoad(ts + 9, rEdge + rOut * 4), tree: 0.55 + wobble * 0.3 });
             }
           } else if (L.side === "cactus") {                    // desert: a cactus here and there, standing well back
-            if (wobble < 0.62) things.push({ at: onRoad(ts, sideX + (leftSide ? -1 : 1) * wobble * 16), cactus: 0.7 + wobble, spin: wobble * 6 });
+            var cd = 3 + wobble * 21; if (cd > 8 && cd < 19) cd += 12;      // the strip from 8 to 19 m out is left clear: that is where the camels walk
+            if (wobble < 0.62) things.push({ at: onRoad(ts, leftSide ? leftEdgeAt(ts) - cd : roadHalfAt(ts) + cd), cactus: 0.7 + wobble, spin: wobble * 6 });
           } else if (L.side === "city") {                      // city: glass towers behind the pavement, and street trees
             // City: a row of street buildings behind the pavement with glass towers rising behind them,
             // palms along the kerb and a street lamp now and then.
@@ -1839,6 +1918,60 @@
             else things.push({ at: onRoad(ts, edgeX + out * 3.2), palm: 0.9 + wobble * 0.35, spin: wobble * 6 });
           } else things.push({ at: onRoad(ts, sideX), tree: 0.8 + wobble * 0.6 });
         }
+        things.forEach(function (th) { if (th.tree) { th.kind = Math.floor(th.tree * 977) % 3; th.spin = (th.tree * 37) % 6.283; } });      // three shapes of tree, each turned its own way
+
+        // People. The roadside is divided into plots 60 m long, and a plot's number decides, the
+        // same way every time, who is there. Everyone is 165 to 190 cm tall, in dark or khaki
+        // trousers and a shirt of any colour (see DrivePlaces.person).
+        //   Green hills: people walking a path by the road or across the grass, and pairs standing talking.
+        //   City: people walking the pavement, friends talking at a wooden table, and cyclists on the road.
+        //         In rain the walkers put up umbrellas or run for it, and the tables are empty.
+        //   Desert: riders on camels, alone or in a line of two or three.
+        //   Residential streets, in any place: someone walking past the houses.
+        function onLoop(mid, half, a, b, u) {                // a walking loop: out along the road at distance a from its middle, back at distance b
+          var r = Math.abs(b - a) / 2, turn = Math.PI * r, lap = 4 * half + 2 * turn, sgn = b > a ? 1 : -1, f;
+          u = ((u % lap) + lap) % lap;
+          if (u < 2 * half) return { s: mid - half + u, x: a, head: 0 };
+          u -= 2 * half;
+          if (u < turn) { f = u / r; return { s: mid + half + r * Math.sin(f), x: a + sgn * r * (1 - Math.cos(f)), head: sgn * f }; }
+          u -= turn;
+          if (u < 2 * half) return { s: mid + half - u, x: b, head: Math.PI };
+          f = (u - 2 * half) / r;
+          return { s: mid - half - r * Math.sin(f), x: b - sgn * r * (1 - Math.cos(f)), head: Math.PI + sgn * f };
+        }
+        function walker(mid, half, a, b, from, seed) {
+          var kind = rainy ? (hash(seed * 3.3 + 1) < 0.68 ? "umbrella" : "run") : "walk", v = kind === "run" ? 3.7 : 1.15 + hash(seed * 5.1) * 0.4;
+          var q = onLoop(mid, half, a, b, from + v * g.t);
+          things.push({ at: onRoad(q.s, q.x), th: poseAt(q.s).th + q.head, person: { look: PL.person(seed), pose: kind, ph: (from + v * g.t) * (kind === "run" ? 2.5 : 4.4) } });
+        }
+        var PLOT = 60;
+        for (var plot = Math.floor((g.s - 45) / PLOT); plot * PLOT < g.s + 150; plot++) {
+          var pm = plot * PLOT + PLOT / 2;
+          if (pm < 60 || nearJunction(pm, 38)) continue;
+          for (var ps = 0; ps < 2; ps++) {
+            var po = ps ? 1 : -1, seed = plot * 2 + ps + 0.37, pr = hash(seed * 1.7), pe = po < 0 ? leftEdgeAt(pm) : roadHalfAt(pm), pn, pc;
+            if (residentialAt(pm - 28) || residentialAt(pm + 28)) {
+              if (pr < 0.5) walker(pm, 20, pe + po * 2.2, pe + po * 3.4, hash(seed) * 90, seed);
+            } else if (L.side === "cactus") {
+              if (pr < 0.5) for (pn = 1 + Math.floor(hash(seed * 2.9) * 3), pc = 0; pc < pn; pc++) {
+                var cq = onLoop(pm, 22, pe + po * 10.5, pe + po * 16.5, hash(seed) * 120 + pc * 4.8 + 1.2 * g.t);
+                things.push({ at: onRoad(cq.s, cq.x), th: poseAt(cq.s).th + cq.head, camel: { look: PL.person(seed + pc * 13.1), ph: (hash(seed) * 120 + pc * 4.8 + 1.2 * g.t) * 2.1 } });
+              }
+            } else if (L.side === "city") {
+              if (pr < 0.5) for (pn = 1 + Math.floor(hash(seed * 2.9) * 3), pc = 0; pc < pn; pc++) walker(pm, 21, pe + po * 4.4, pe + po * 5.8, hash(seed + pc * 7.7) * 100, seed + pc * 13.1);
+              else if (pr < 0.78) things.push({ at: onRoad(pm, pe + po * 6.9), th: poseAt(pm).th, table: { empty: rainy, looks: [PL.person(seed * 3.1), PL.person(seed * 4.7 + 2)], ph: g.t * 2.2 + seed } });
+            } else if (pr < 0.26) {
+              for (pn = 1 + Math.floor(hash(seed * 2.9) * 2), pc = 0; pc < pn; pc++) walker(pm, 22, pe + po * 1.5, pe + po * 2.4, hash(seed + pc * 7.7) * 100, seed + pc * 13.1);
+            } else if (pr < 0.5) {
+              for (pn = 1 + Math.floor(hash(seed * 2.9) * 2), pc = 0; pc < pn; pc++) walker(pm, 22, pe + po * 9.5, pe + po * 12.5, hash(seed + pc * 7.7) * 100, seed + pc * 13.1);
+            } else if (pr < 0.74) {                          // two people standing face to face, talking
+              var px2 = pe + po * (2.6 + hash(seed * 6.1) * 2.2), pth = poseAt(pm).th;
+              things.push({ at: onRoad(pm - 0.45, px2), th: pth, person: { look: PL.person(seed * 3.1), pose: "talk", ph: g.t * 2.4 + seed } });
+              things.push({ at: onRoad(pm + 0.45, px2), th: pth + Math.PI, person: { look: PL.person(seed * 4.7 + 2), pose: "talk", ph: g.t * 2.4 + seed + 2 } });
+            }
+          }
+        }
+        (g.bikes || []).forEach(function (b) { if (b.s > s0 + 2 && b.s < g.s + 190) things.push({ at: onRoad(b.s, kerbAt(b.s) - 0.05), th: poseAt(b.s).th, bike: { look: PL.person(b.seed), ph: b.ph } }); });
         var signs = [12];
         for (var sk = k0; sk < k0 + 4; sk++) signs.push(junctionAt(sk) + halfOf(sk) + 16);
         signs.forEach(function (s) { if (s > s0 + 2 && s < sEnd - 2) things.push({ at: onRoad(s, roadHalfAt(s) + 1.7), limit: limitShown(s), na: set.region === "na", unit: set.unit, th: poseAt(s).th }); });
@@ -1848,7 +1981,7 @@
           // The 3D view takes it from here: it places every thing in the scene and draws your car.
           var blinking = hazardOn() ? [-1, 1] : (g.signal ? [g.signal] : []);
           sink.done(things, {
-            colour: col.signal, braking: g.braking || g.aeb, lean: g.bodyYaw || 0, wheel: g.wheelAng || 0,
+            colour: col.signal, braking: g.braking || g.aeb, reverse: g.gear === "R", lean: g.bodyYaw || 0, wheel: g.wheelAng || 0,
             lift: 0,
             sides: blinking, blink: blinking.length > 0 && Math.floor((hazardOn() ? g.t : g.signalT) / 0.35) % 2 === 0,
             faded: g.safe > 0 && Math.floor(g.t / 0.12) % 2 === 0
@@ -1914,9 +2047,30 @@
               else { ctx.lineTo(ax, p.y - 4.2 * u); ctx.lineTo(ax + d * 0.7 * sc, p.y - 4.2 * u); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ax + d * 1.35 * sc, p.y - 4.2 * u); ctx.lineTo(ax + d * 0.6 * sc, p.y - 5.5 * u); ctx.lineTo(ax + d * 0.6 * sc, p.y - 2.9 * u); ctx.closePath(); ctx.fill(); }
               });
             });
-          } else if (th.person) {                              // someone on a zebra crossing
-            ctx.fillStyle = th.person.colour; ctx.fillRect(p.x - 0.28 * sc, p.y - 1.5 * sc, 0.56 * sc, 1.5 * sc);
-            ctx.fillStyle = "#e8c9a6"; ctx.beginPath(); ctx.arc(p.x, p.y - 1.8 * sc, 0.26 * sc, 0, Math.PI * 2); ctx.fill();
+          } else if (th.person || th.bike || th.camel) {       // someone on foot, on a bicycle or on a camel
+            var who = (th.person || th.bike || th.camel).look, tall = who.cm / 100 * sc, up = th.camel ? 1.55 * sc : (th.bike ? 0.25 * sc : 0);
+            if (th.camel) {                                    // the camel: legs, body, hump, neck and head
+              ctx.fillStyle = dark ? "#4a3b28" : "#c79d68";
+              ctx.fillRect(p.x - 0.75 * sc, p.y - 1.3 * sc, 0.16 * sc, 1.3 * sc); ctx.fillRect(p.x + 0.6 * sc, p.y - 1.3 * sc, 0.16 * sc, 1.3 * sc);
+              ctx.beginPath(); ctx.ellipse(p.x, p.y - 1.55 * sc, 0.95 * sc, 0.45 * sc, 0, 0, Math.PI * 2); ctx.ellipse(p.x, p.y - 1.95 * sc, 0.4 * sc, 0.36 * sc, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.fillRect(p.x - 1.15 * sc, p.y - 2.45 * sc, 0.24 * sc, 1 * sc); ctx.fillRect(p.x - 1.5 * sc, p.y - 2.55 * sc, 0.5 * sc, 0.24 * sc);
+            } else if (th.bike) {                              // the bicycle: two wheels and a frame
+              ctx.strokeStyle = dark ? "#0c0e11" : "#14171c"; ctx.lineWidth = Math.max(1, 0.06 * sc);
+              ctx.beginPath(); ctx.arc(p.x, p.y - 0.34 * sc, 0.33 * sc, 0, Math.PI * 2); ctx.stroke();
+            }
+            ctx.fillStyle = who.pants; ctx.fillRect(p.x - 0.17 * sc, p.y - up - tall * 0.5, 0.34 * sc, tall * 0.5);
+            ctx.fillStyle = who.shirt; ctx.fillRect(p.x - 0.2 * sc, p.y - up - tall * 0.84, 0.4 * sc, tall * 0.36);
+            ctx.fillStyle = who.skin; ctx.beginPath(); ctx.arc(p.x, p.y - up - tall * 0.92, 0.12 * sc, 0, Math.PI * 2); ctx.fill();
+            if (th.person && th.person.pose === "umbrella") { ctx.fillStyle = who.brolly; ctx.beginPath(); ctx.arc(p.x + 0.15 * sc, p.y - tall * 1.08, 0.62 * sc, Math.PI, 0); ctx.fill(); }
+          } else if (th.table) {                               // a wooden table and its two benches
+            ctx.fillStyle = dark ? "#3e2b18" : "#9c6b3c"; ctx.fillRect(p.x - 0.65 * sc, p.y - 0.78 * sc, 1.3 * sc, 0.08 * sc);
+            ctx.fillRect(p.x - 0.58 * sc, p.y - 0.72 * sc, 0.07 * sc, 0.72 * sc); ctx.fillRect(p.x + 0.51 * sc, p.y - 0.72 * sc, 0.07 * sc, 0.72 * sc);
+            if (!th.table.empty) th.table.looks.forEach(function (who2, n) {
+              var hx = p.x + (n ? 0.98 : -0.98) * sc;
+              ctx.fillStyle = who2.pants; ctx.fillRect(hx - 0.17 * sc, p.y - 0.55 * sc, 0.34 * sc, 0.55 * sc);
+              ctx.fillStyle = who2.shirt; ctx.fillRect(hx - 0.2 * sc, p.y - 1.15 * sc, 0.4 * sc, 0.6 * sc);
+              ctx.fillStyle = who2.skin; ctx.beginPath(); ctx.arc(hx, p.y - 1.29 * sc, 0.12 * sc, 0, Math.PI * 2); ctx.fill();
+            });
           } else if (th.oneway) {                              // a one-way sign: an arrow on a dark board
             ctx.fillStyle = dark ? "#3a3f48" : "#2a2f38"; ctx.fillRect(p.x - 0.08 * sc, p.y - 3 * sc, 0.16 * sc, 3 * sc);
             ctx.fillStyle = "#1b4fa0"; ctx.fillRect(p.x - 1.5 * sc, p.y - 4 * sc, 3 * sc, 1 * sc);
@@ -2429,6 +2583,7 @@
         goal: GOAL,
         lights: { next: nextLight, state: lightState, at: junctionAt, major: isMajor, stopBack: stopBack },
         viewInfo: function () { return { three: !!three.view && !three.failed, failed: three.failed, hasLibrary: !!window.THREE }; },
+        things3d: function () { return three.things || []; },     // what stood beside the road in the last picture (used by the tests)
         soundInfo: function () { return sound ? { state: sound.ac.state, notes: sound.notes, played: played } : null; },
         limitAt: limitAt,
 
@@ -2439,7 +2594,7 @@
           if (g.screen !== "drive") return;                  // the menus come before the drive
           if (g.done || g.menu || g.over || g.pause) return;   // the drive waits while Settings is open, and stops for good when it is over
           g.t += dt;
-          stepPeople(dt);
+          stepPeople(dt); stepBikes(dt);
           stepTraffic(dt);
           stepOncoming(dt);
           stepCar(dt);
@@ -2509,7 +2664,7 @@
           } else
           if (g.done) {
             api.big(ctx, "You have arrived", DW / 2, 92);
-            if (g.pay) api.plate(ctx, (g.pay.won >= 0 ? "+" : "\u2212") + Math.abs(g.pay.won) + " coins" + (g.pay.bonus ? " \u00b7 weather +" + g.pay.bonus : "") + (g.pay.aid ? " \u00b7 " + g.pay.aid + " \u2212" + g.pay.cut * 100 + "%" : "") + (g.minors ? " \u00b7 minors \u2212" + g.minors * MINOR_COST : ""), DW / 2, 128, g.pay.won > 0 ? "go" : "signal");
+            if (g.pay) api.plate(ctx, (g.pay.won >= 0 ? "+" : "\u2212") + Math.abs(g.pay.won) + " coins" + (g.pay.bonus ? " \u00b7 weather +" + g.pay.bonus : "") + (g.pay.aid ? " \u00b7 " + g.pay.aid + " \u2212" + g.pay.cut * 100 + "%" : "") + (g.minors && MINOR_COST ? " \u00b7 minors \u2212" + g.minors * MINOR_COST : ""), DW / 2, 128, g.pay.won > 0 ? "go" : "signal");
             if (g.minors) api.plate(ctx, "Minors: " + minorList(), DW / 2, 158, "ink");
             endButtons(ctx);
           }
