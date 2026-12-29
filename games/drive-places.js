@@ -60,7 +60,9 @@
     L.sheen = 1; L.mirror = 0.34;
     // What shade does to the ground: grass in shade is a deeper green, not just a greyer one.
     L.shadeGround = [0.4, 0.6, 0.42]; L.shadeRoad = [0.56, 0.58, 0.65];
-    L.tuft = place === "hills" ? 1 : 0;                   // grass runs from light to deep green, as the leaves of the trees do
+    // The ground beside the road has a surface of its own: 1 grass (light to deep green, with
+    // darker and dry, yellowish spots), 2 desert sand (wind ripples and stony patches), 3 city paving.
+    L.tuft = place === "hills" ? 1 : (place === "desert" ? 2 : 3);
     if (place === "desert") { L.fog = "#f1e4cc"; L.sun = 0.85; L.shadeGround = [0.62, 0.52, 0.45]; }
     if (place === "city") { L.fog = "#dde6ec"; L.shadeGround = [0.58, 0.6, 0.66]; }
     if (time === "dusk") {                                 // low orange sun
@@ -166,20 +168,25 @@
     }
   }
 
-  // Fog or rain, laid over the finished picture of the road.
+  // Fog or rain, laid over the finished picture of the road. L.thick says how thick the fog is
+  // just here (0 thin, 1 a fog bank) and L.heavy how heavy the rain is (0 steady, 1 a downpour).
   function weather(ctx, L, VW, VIEW_H, HORIZON, t, speed) {
     if (L.weather === "fog") {
+      var thick = L.thick === undefined ? 0.4 : L.thick, k = 0.55 + 0.9 * thick;
       var mist = ctx.createLinearGradient(0, HORIZON - 30, 0, VIEW_H), c = parts(L.fog), rgb = c[0] + "," + c[1] + "," + c[2];
-      mist.addColorStop(0, "rgba(" + rgb + ",0.5)"); mist.addColorStop(0.25, "rgba(" + rgb + ",0.62)"); mist.addColorStop(0.7, "rgba(" + rgb + ",0.18)"); mist.addColorStop(1, "rgba(" + rgb + ",0.05)");
+      mist.addColorStop(0, "rgba(" + rgb + "," + Math.min(0.9, 0.5 * k).toFixed(3) + ")"); mist.addColorStop(0.25, "rgba(" + rgb + "," + Math.min(0.92, 0.62 * k).toFixed(3) + ")");
+      mist.addColorStop(0.7, "rgba(" + rgb + "," + Math.min(0.6, 0.15 * k + 0.2 * thick * thick).toFixed(3) + ")"); mist.addColorStop(1, "rgba(" + rgb + "," + Math.min(0.4, 0.04 + 0.17 * thick * thick).toFixed(3) + ")");
       ctx.fillStyle = mist; ctx.fillRect(0, 0, VW, VIEW_H);
     } else if (L.weather === "rain") {
-      ctx.fillStyle = L.dark ? "rgba(8,12,18,0.18)" : "rgba(70,84,98,0.2)"; ctx.fillRect(0, 0, VW, VIEW_H);
-      ctx.strokeStyle = L.dark ? "rgba(190,205,225,0.32)" : "rgba(235,242,250,0.5)"; ctx.lineWidth = 1; ctx.beginPath();
-      var lean = 3 + Math.min(10, speed * 0.4), count = Math.round(VW * 0.42);
+      var heavy = L.heavy || 0;
+      ctx.fillStyle = L.dark ? "rgba(8,12,18," + (0.18 + 0.2 * heavy).toFixed(3) + ")" : "rgba(70,84,98," + (0.2 + 0.22 * heavy).toFixed(3) + ")"; ctx.fillRect(0, 0, VW, VIEW_H);
+      // The rain falls straight down: plumb lines, longer and closer together in a downpour.
+      ctx.strokeStyle = L.dark ? "rgba(190,205,225," + (0.32 + 0.2 * heavy).toFixed(3) + ")" : "rgba(235,242,250," + (0.5 + 0.25 * heavy).toFixed(3) + ")"; ctx.lineWidth = 1; ctx.beginPath();
+      var count = Math.round(VW * (0.42 + 0.6 * heavy));
       for (var i = 0; i < count; i++) {
-        var fall = 380 + hash(i) * 260, len = 9 + hash(i + 50) * 11;
-        var x = hash(i + 9) * (VW + 40) - 20, y = ((hash(i + 70) * VIEW_H + t * fall) % (VIEW_H + 30)) - 15;
-        ctx.moveTo(x, y); ctx.lineTo(x - lean * len / 14, y + len);
+        var fall = 420 + hash(i) * 280, len = (9 + hash(i + 50) * 11) * (1 + 0.6 * heavy);
+        var x = hash(i + 9) * VW, y = ((hash(i + 70) * VIEW_H + t * fall) % (VIEW_H + 30)) - 15;
+        ctx.moveTo(x, y); ctx.lineTo(x, y + len);
       }
       ctx.stroke();
     }

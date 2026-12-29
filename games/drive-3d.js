@@ -54,11 +54,20 @@
         "}"].join("\n");
       var GROUND_FRAG = [
         "uniform vec3 uFlat;", "uniform vec3 uSunDir;", "uniform vec3 uSunCol;", "uniform float uSheen;", "uniform vec3 uSky;", "uniform float uMirror;",
-        "uniform vec3 uShadeGround;", "uniform vec3 uShadeRoad;", "uniform vec2 uScroll;", "uniform float uTuft;",
+        "uniform vec3 uShadeGround;", "uniform vec3 uShadeRoad;", "uniform vec2 uScroll;", "uniform float uTuft;", "uniform float uWet;", "uniform float uTime;",
         "varying vec3 vCol;", "varying float vKind;", "varying vec3 vWorld;",
         "#include <common>", "#include <packing>", "#include <fog_pars_fragment>", "#include <bsdfs>", "#include <lights_pars_begin>",
         "#include <shadowmap_pars_fragment>", "#include <shadowmask_pars_fragment>",
-        "float grit(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
+        // A repeatable "random" number for each spot. (No sine in it: on phones and tablets a sine of
+        // a large number is not exact enough, and the pattern breaks up into bands.)
+        "float grit(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }",
+        // Smooth blotches: grit blended between neighbouring spots. "wrap" is how many spots the
+        // pattern takes to repeat along the road, so it joins up when the road distance starts again from 0.
+        "float blotch(vec2 q, float wrap) {",
+        "  vec2 c = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);",
+        "  float y0 = mod(c.y, wrap), y1 = mod(c.y + 1.0, wrap);",
+        "  return mix(mix(grit(vec2(c.x, y0)), grit(vec2(c.x + 1.0, y0)), f.x), mix(grit(vec2(c.x, y1)), grit(vec2(c.x + 1.0, y1)), f.x), f.y);",
+        "}",
         // Is this spot in the sun? One look at the sun's shadow picture, blended between its four
         // nearest dots, gives a smooth edge at a fraction of the usual cost. The ground is
         // painted in layers, so a cheap test matters: it runs for every layer.
@@ -83,22 +92,39 @@
         "  #ifdef FLAT", "    vec3 col = uFlat;", "  #else", "    vec3 col = vCol;", "  #endif",
         "  float lit = sunlit();",                           // 1 in the sun, 0 in shade
         "  float road = step(0.5, vKind);",
-        // Grass is not one flat green. Like the leaves of the trees it runs from a light green to a
-        // deep one, and by the same amount: tufts a hand wide close to you, and patches a few
-        // metres wide that still show far away.
+        // The ground beside the road has a surface, not one flat colour.
+        //   Grass runs from a light green to a deep one, as the leaves of the trees do: fine blades
+        //   close to you, patches a few metres wide further off. Here and there a spot is a darker
+        //   green, and here and there one has dried out and gone yellowish.
+        //   Desert sand has wind ripples and darker, stony stretches. City ground is paving slabs.
+        "  vec2 gp = vec2(vWorld.x + uScroll.x, uScroll.y - vWorld.z);",
+        "  float away = length(cameraPosition - vWorld);",
         "  if (uTuft > 0.0 && vKind < -0.5) {",
-        "    vec2 p = vec2(vWorld.x + uScroll.x, uScroll.y - vWorld.z), q = p * 0.3, c = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);",
-        "    float wide = mix(mix(grit(c), grit(c + vec2(1.0, 0.0)), f.x), mix(grit(c + vec2(0.0, 1.0)), grit(c + vec2(1.0, 1.0)), f.x), f.y);",
-        "    float near = clamp(1.0 - length(cameraPosition - vWorld) / 42.0, 0.0, 1.0);",
-        "    float tuft = grit(floor(p * vec2(4.0, 2.2)) + 5.0);",
-        "    float g = mix(smoothstep(0.2, 0.8, wide), tuft, 0.6 * near);",
-        "    col *= 1.0 + uTuft * (mix(0.8, 1.17, g) - 1.0);",
+        "    float near = clamp(1.0 - away / 46.0, 0.0, 1.0);",
+        "    float wide = blotch(gp * 0.3, 300.0), big = blotch(gp * 0.05 + 3.7, 50.0), dry = blotch(gp * 0.08 + 11.3, 80.0);",
+        "    if (uTuft < 1.5) {",
+        "      float fine = near > 0.0 ? mix(blotch(gp * vec2(7.0, 4.0), 4000.0), blotch(gp * 2.2, 2200.0), 0.45) : 0.5;",
+        "      col *= mix(0.8, 1.17, mix(smoothstep(0.2, 0.8, wide), fine, 0.6 * near));",
+        "      col *= mix(vec3(1.0), vec3(0.6, 0.76, 0.58), smoothstep(0.56, 0.8, big));",
+        "      col = mix(col, col * vec3(1.45, 1.2, 0.6), smoothstep(0.58, 0.82, dry) * 0.7);",
+        "    } else if (uTuft < 2.5) {",
+        "      float ripple = 0.5 + 0.5 * sin(gp.y * 3.14159265 + wide * 7.0 + gp.x * 0.6);",
+        "      col *= 0.92 + 0.12 * wide + 0.07 * (ripple - 0.5) * near;",
+        "      col *= mix(vec3(1.0), vec3(0.84, 0.78, 0.72), smoothstep(0.6, 0.85, big));",
+        "      col = mix(col, col * vec3(1.08, 1.04, 0.9), smoothstep(0.62, 0.85, dry) * 0.6);",
+        "    } else {",
+        "      vec2 slab = fract(gp / 1.25);",
+        "      col *= (0.94 + 0.1 * wide) * (1.0 - 0.13 * max(step(slab.x, 0.035), step(slab.y, 0.035)) * near);",
+        "      col *= mix(vec3(1.0), vec3(0.88), smoothstep(0.62, 0.85, big));",
+        "    }",
         "  }",
         "  col *= mix(mix(uShadeGround, uShadeRoad, road), vec3(1.0), lit);",
         "  #ifndef FLAT",
         "  if (road > 0.5) {",
         "    vec3 toEye = cameraPosition - vWorld; float far = length(toEye); vec3 V = toEye / far;",
-        "    vec2 cell = floor(vec2(vWorld.x + uScroll.x, uScroll.y - vWorld.z) * 22.0);",       // grains of grit about 5 cm across, fixed to the road
+        // Tarmac is not one flat grey either: darker and paler blotches, and long streaks where the wheels run.
+        "    if (vKind < 1.5) col *= 0.9 + 0.2 * mix(blotch(gp * 0.4, 400.0), blotch(vec2(gp.x * 1.7, gp.y * 0.1), 100.0), 0.45);",
+        "    vec2 cell = floor(gp * 22.0); cell.y = mod(cell.y, 22000.0);",       // grains of grit about 5 cm across, fixed to the road
         "    vec3 N = normalize(vec3((grit(cell) - 0.5) * 0.3, 1.0, (grit(cell + 17.0) - 0.5) * 0.3));",
         "    vec3 H = normalize(uSunDir + V);",
         "    float gloss = vKind > 1.5 ? 0.55 : 1.0;",
@@ -107,6 +133,22 @@
         "    float graze = pow(1.0 - max(V.y, 0.0), 5.0);",
         "    col += uSunCol * (sparkle * 0.11 + glow * 0.5) * uSheen * gloss * (0.25 + 0.75 * lit);",
         "    col = mix(col, uSky, graze * uMirror * gloss);",
+        // In the rain the road is wet all over: a film of water that mirrors the sky, more so where
+        // it lies thicker. Here and there it has gathered into a puddle, a flat mirror with rings
+        // spreading where the drops land. Close to you the drops splash up as tiny pale specks.
+        "    if (uWet > 0.0) {",
+        "      float film = uWet * (0.3 + 0.4 * blotch(gp * 1.1, 1100.0));",
+        "      col = mix(col, uSky, film * (0.08 + 0.5 * graze));",
+        "      float deep = blotch(gp * vec2(0.5, 0.2) + 5.3, 200.0), pud = smoothstep(0.73, 0.76, deep) * uWet;",
+        "      vec2 rq = gp * 1.7, rc = floor(rq), rf = fract(rq) - 0.5; rc.y = mod(rc.y, 1700.0);",
+        "      float ph = fract(uTime * 1.1 + grit(rc) * 7.0);",
+        "      float ring = smoothstep(0.05, 0.0, abs(length(rf) - ph * 0.42)) * (1.0 - ph) * clamp(1.0 - far / 40.0, 0.0, 1.0);",
+        "      col *= 1.0 - 0.3 * uWet * smoothstep(0.69, 0.73, deep) * (1.0 - pud);",      // the damp, darker rim round a puddle
+        "      col = mix(col, uSky * (0.95 + 0.55 * ring) + uSunCol * glow * 0.25, pud * (0.72 + 0.25 * graze));",
+        "      vec2 sq = gp * 7.0, sc2 = floor(sq); sc2.y = mod(sc2.y, 7000.0);",
+        "      float splash = step(0.99, grit(sc2 + floor(uTime * 12.0) * 0.37)) * smoothstep(0.3, 0.12, length(fract(sq) - 0.5)) * clamp(1.0 - far / 26.0, 0.0, 1.0);",
+        "      col += vec3(0.13) * splash * uWet;",
+        "    }",
         "  }",
         "  #endif",
         "  gl_FragColor = vec4(col, 1.0);",
@@ -118,7 +160,7 @@
           uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog, {
             uFlat: { value: new THREE.Color(0x79b56f) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0xfff4e0) },
             uSheen: { value: 1 }, uSky: { value: new THREE.Color(0xdcebe4) }, uMirror: { value: 0.3 },
-            uShadeGround: { value: new THREE.Vector3(0.4, 0.6, 0.42) }, uShadeRoad: { value: new THREE.Vector3(0.56, 0.58, 0.65) }, uScroll: { value: new THREE.Vector2(0, 0) }, uTuft: { value: 0 }
+            uShadeGround: { value: new THREE.Vector3(0.4, 0.6, 0.42) }, uShadeRoad: { value: new THREE.Vector3(0.56, 0.58, 0.65) }, uScroll: { value: new THREE.Vector2(0, 0) }, uTuft: { value: 0 }, uWet: { value: 0 }, uTime: { value: 0 }
           }]),
           vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, defines: flat ? { FLAT: 1 } : {},
           lights: true, fog: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide
@@ -206,7 +248,48 @@
         }
         var t = new THREE.CubeTexture([face("side"), face("side"), face("top"), face("bottom"), face("side"), face("sun")]); t.needsUpdate = true; return t;
       })();
-      var glass = new THREE.MeshPhongMaterial({ color: 0x0f1822, shininess: 200, specular: 0xdfe9f2, envMap: skyCube, reflectivity: 0.55 }), tyre = new THREE.MeshLambertMaterial({ color: 0x14171c });
+      // Surface textures, each painted once onto a small canvas.
+      function painted(w, h, draw, rx, ry) {
+        var cv = document.createElement("canvas"); cv.width = w; cv.height = h; draw(cv.getContext("2d"), w, h);
+        var t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1); t.anisotropy = 4; return t;
+      }
+      function rnd(seed) { var v = seed; return function () { v = (v * 16807) % 2147483647; return v / 2147483647; }; }
+      // Metallic paint: tiny flakes under the lacquer, each tilted a little, so the paint sparkles.
+      var flakeTex = painted(64, 64, function (x) {
+        var img = x.createImageData(64, 64), r = rnd(31);
+        for (var i = 0; i < 64 * 64; i++) { img.data[i * 4] = 128 + (r() - 0.5) * 90; img.data[i * 4 + 1] = 128 + (r() - 0.5) * 90; img.data[i * 4 + 2] = 255; img.data[i * 4 + 3] = 255; }
+        x.putImageData(img, 0, 0);
+      }, 11, 11);
+      // Tyre tread: blocks with grooves between them.
+      var treadTex = painted(64, 32, function (x) {
+        x.fillStyle = "#3d4249"; x.fillRect(0, 0, 64, 32); x.fillStyle = "#16181c";
+        for (var i = 0; i < 4; i++) { x.fillRect(i * 16, 0, 5, 32); }
+        x.fillRect(0, 9, 64, 3); x.fillRect(0, 20, 64, 3);
+      }, 9, 1);
+      // Bark: long dark furrows running up the trunk.
+      var barkTex = painted(64, 128, function (x) {
+        var r = rnd(5); x.fillStyle = "#e9e2d8"; x.fillRect(0, 0, 64, 128);
+        for (var i = 0; i < 46; i++) { x.fillStyle = "rgba(60,40,24," + (0.25 + r() * 0.4).toFixed(2) + ")"; x.fillRect(r() * 64, r() * 128, 1.5 + r() * 2.5, 14 + r() * 50); }
+        for (i = 0; i < 20; i++) { x.fillStyle = "rgba(255,244,225,0.3)"; x.fillRect(r() * 64, r() * 128, 1.5, 8 + r() * 20); }
+      }, 3, 1);
+      // A leaf: a pale rib down the middle, veins running out from it, and a mottled blade.
+      var leafTex = painted(64, 64, function (x) {
+        var r = rnd(9); x.fillStyle = "#eef3e6"; x.fillRect(0, 0, 64, 64);
+        for (var i = 0; i < 90; i++) { x.fillStyle = r() < 0.5 ? "rgba(40,80,40,0.16)" : "rgba(255,255,220,0.2)"; x.fillRect(r() * 64, r() * 64, 2 + r() * 5, 2 + r() * 5); }
+        x.fillStyle = "rgba(30,70,36,0.3)"; for (i = 0; i < 8; i++) x.fillRect(i * 8 + 3, 0, 1.6, 64);          // veins, fanning out round the leaf
+        x.fillStyle = "rgba(250,255,225,0.55)"; x.fillRect(15, 0, 2.5, 64); x.fillRect(47, 0, 2.5, 64);          // the rib, along the length of the leaf
+      });
+      // House walls of overlapping boards, and a roof of tiles in rows.
+      var boardTex = painted(64, 64, function (x) {
+        var r = rnd(3); x.fillStyle = "#ffffff"; x.fillRect(0, 0, 64, 64);
+        for (var i = 0; i < 8; i++) { x.fillStyle = "rgba(0,0,0,0.2)"; x.fillRect(0, i * 8 + 6.5, 64, 1.5); x.fillStyle = "rgba(0,0,0," + (r() * 0.07).toFixed(3) + ")"; x.fillRect(0, i * 8, 64, 6.5); }
+        for (i = 0; i < 60; i++) { x.fillStyle = "rgba(0,0,0,0.05)"; x.fillRect(r() * 64, r() * 64, 6 + r() * 14, 1); }
+      }, 2, 1);
+      var tileTex = painted(64, 64, function (x) {
+        var r = rnd(13); x.fillStyle = "#ffffff"; x.fillRect(0, 0, 64, 64);
+        for (var row = 0; row < 8; row++) for (var c = 0; c < 9; c++) { x.fillStyle = "rgba(0,0,0," + (0.04 + r() * 0.16).toFixed(3) + ")"; x.fillRect(c * 8 - (row % 2) * 4, row * 8, 7, 7); x.fillStyle = "rgba(0,0,0,0.28)"; x.fillRect(c * 8 - (row % 2) * 4, row * 8 + 7, 8, 1); }
+      }, 3, 2);
+      var glass = new THREE.MeshPhongMaterial({ color: 0x0f1822, shininess: 200, specular: 0xdfe9f2, envMap: skyCube, reflectivity: 0.55 }), tyre = new THREE.MeshLambertMaterial({ color: 0x8b9199, map: treadTex });
       var rim = new THREE.MeshPhongMaterial({ color: 0xd4d9e0, shininess: 120, specular: 0xffffff, envMap: skyCube, reflectivity: 0.4 });
       var trim = new THREE.MeshPhongMaterial({ color: 0x1b1e24, shininess: 40, specular: 0x555555 }), chrome = new THREE.MeshPhongMaterial({ color: 0xe6eaee, shininess: 200, specular: 0xffffff, envMap: skyCube, reflectivity: 0.7 });
       // The car's shape: a side view drawn as an outline, then pushed out sideways with rounded edges.
@@ -225,10 +308,22 @@
       var rimShape = new THREE.CylinderGeometry(0.23, 0.23, 0.29, 18); rimShape.rotateZ(Math.PI / 2);
       var hubShape = new THREE.CylinderGeometry(0.07, 0.07, 0.31, 10); hubShape.rotateZ(Math.PI / 2);
       var pipeShape = new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12); pipeShape.rotateX(Math.PI / 2);
-      var steel = new THREE.MeshLambertMaterial({ color: 0x2a2f38 });
+      // Posts, poles and lamp arms: painted steel with a lacquered shine that picks up the sky.
+      var steel = new THREE.MeshPhongMaterial({ color: 0x2a2f38, shininess: 90, specular: 0x8a9098, envMap: skyCube, reflectivity: 0.22 });
       var hazeShape = new THREE.PlaneGeometry(3.4, 1.5), hazeSkin = (function () {
         var cv = document.createElement("canvas"); cv.width = 128; cv.height = 64; var x = cv.getContext("2d");
         [36, 92].forEach(function (cx) { var gr = x.createRadialGradient(cx, 32, 2, cx, 32, 34); gr.addColorStop(0, "rgba(255,255,255,0.9)"); gr.addColorStop(0.35, "rgba(255,255,255,0.3)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 128, 64); });
+        return new THREE.CanvasTexture(cv);
+      })();
+      var beamShape = new THREE.PlaneGeometry(6.4, 20), sprayShape = new THREE.PlaneGeometry(3.3, 1.9), beamSkin = (function () {
+        var cv = document.createElement("canvas"); cv.width = 64; cv.height = 128; var x = cv.getContext("2d");
+        [23, 41].forEach(function (cx) {                      // two lamps: each a long lobe of light, brightest just in front of the car, fading to nothing at every edge
+          [[64, 60, 0.3], [96, 28, 0.5]].forEach(function (lobe) {
+            x.save(); x.translate(cx, lobe[0]); x.scale(18 / lobe[1], 1);
+            var gr = x.createRadialGradient(0, 0, 0, 0, 0, lobe[1]); gr.addColorStop(0, "rgba(255,255,255," + lobe[2] + ")"); gr.addColorStop(0.5, "rgba(255,255,255," + lobe[2] * 0.45 + ")"); gr.addColorStop(1, "rgba(255,255,255,0)");
+            x.fillStyle = gr; x.beginPath(); x.arc(0, 0, lobe[1], 0, Math.PI * 2); x.fill(); x.restore();
+          });
+        });
         return new THREE.CanvasTexture(cv);
       })();
       var lampDark = new THREE.MeshPhongMaterial({ color: 0x1a0d0e, shininess: 90, specular: 0x666666 }), reverseLamp = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
@@ -238,8 +333,10 @@
       function buildCar(mine) {                             // nose towards minus z, so its tail lamps face a camera behind it
         var car = new THREE.Group(), u = car.userData;
         car.scale.setScalar(CAR_SCALE);
-        u.body = new THREE.MeshPhongMaterial({ color: 0xc9483b, shininess: 380, specular: 0xffffff, envMap: skyCube, reflectivity: 0.4, combine: THREE.AddOperation });   // deep, glossy paint that mirrors the sky and glints in the sun
-        u.body.specular.setRGB(1.3, 1.3, 1.3);
+        // Metallic paint under a clear coat: the colour and its flakes below, and over them a
+        // hard, glass-smooth layer of lacquer that mirrors the sky and throws a sharp glint off the sun.
+        u.body = new THREE.MeshPhysicalMaterial({ color: 0xc9483b, metalness: 0.22, roughness: 0.5, clearcoat: 0.55, clearcoatRoughness: 0.075, envMap: skyCube, envMapIntensity: 1, normalMap: flakeTex });
+        u.body.normalScale.set(0.07, 0.07);
         u.tail = new THREE.MeshBasicMaterial({ color: 0x8f2019, fog: false });
         u.head = new THREE.MeshBasicMaterial({ color: 0xf4f1dc, fog: false });
         car.add(new THREE.Mesh(shellShape, u.body)); car.add(new THREE.Mesh(cabinShape, glass)); car.add(new THREE.Mesh(roofShape, u.body)); car.add(new THREE.Mesh(pillarShape, u.body));
@@ -277,6 +374,21 @@
         // Front: lamps, a grille and a dark lower lip.
         car.add(box(0.5, 0.14, 0.08, u.head, -0.64, 0.76, -2.42)); car.add(box(0.5, 0.14, 0.08, u.head, 0.64, 0.76, -2.42));
         car.add(box(0.7, 0.16, 0.06, trim, 0, 0.72, -2.44)); car.add(box(1.6, 0.14, 0.08, trim, 0, 0.42, -2.38));
+        // Door seams and handles on both sides.
+        [-1, 1].forEach(function (sx) {
+          [-0.7, 0.28, 1.18].forEach(function (z) { car.add(box(0.012, 0.5, 0.014, trim, sx * 0.963, 0.7, z)); });
+          [-0.08, 0.86].forEach(function (z) { car.add(box(0.03, 0.035, 0.17, chrome, sx * 0.968, 0.9, z)); });
+        });
+        // Headlights: a pool of light on the road ahead, and the dazzle of the two lamps seen from
+        // in front. Lit after dark, and dimmed in rain and fog by day.
+        u.beam = new THREE.Mesh(beamShape, new THREE.MeshBasicMaterial({ map: beamSkin, color: 0xfff0cc, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+        u.beam.rotation.x = -Math.PI / 2; u.beam.position.set(0, 0.05, -2.3 - (mine ? 15 : 9)); u.beam.scale.set(mine ? 1.9 : 1, mine ? 1.7 : 1, 1); u.beam.visible = false; u.beam.userData.fx = true; car.add(u.beam);
+        u.glare = new THREE.Mesh(hazeShape, new THREE.MeshBasicMaterial({ map: hazeSkin, color: 0xfff3d2, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+        u.glare.rotation.y = Math.PI; u.glare.position.set(0, 0.76, -2.5); u.glare.visible = false; u.glare.userData.fx = true; car.add(u.glare);
+        // Spray: on a wet road the wheels throw up a mist behind the car, more of it the faster it goes.
+        u.spray = new THREE.Mesh(sprayShape, new THREE.MeshBasicMaterial({ map: hazeSkin, color: 0xeef2f5, transparent: true, opacity: 0.3, depthWrite: false }));
+        u.spray.position.set(0, 0.62, 3.25); u.spray.visible = false; u.spray.userData.fx = true; car.add(u.spray);
+        u.spray2 = new THREE.Mesh(sprayShape, u.spray.material); u.spray2.position.set(0, 0.85, 4.7); u.spray2.scale.set(1.45, 1.5, 1); u.spray2.visible = false; u.spray2.userData.fx = true; car.add(u.spray2);
         // Door mirrors, and a dark sill along each side.
         car.add(box(0.2, 0.12, 0.14, u.body, -1.03, 1.06, -0.62)); car.add(box(0.2, 0.12, 0.14, u.body, 1.03, 1.06, -0.62));
         car.add(box(0.04, 0.12, 2.5, trim, -0.95, 0.36, 0)); car.add(box(0.04, 0.12, 2.5, trim, 0.95, 0.36, 0));
@@ -288,20 +400,23 @@
         u.frame.position.y = 0.95; u.frame.visible = false; car.add(u.frame);
         return car;
       }
-      var carShine = 0.4;
-      function dressCar(car, colour, brake, dark, dim) {
+      var carShine = 0.4, lampsOn = 0, wetNow = 0;
+      function dressCar(car, colour, brake, dark, dim, speed) {
         var u = car.userData;
         u.body.color.set(colour); if (dim) u.body.color.multiplyScalar(1 - dim * 0.8);
-        u.body.specular.setScalar(dark ? 0.3 : 1.3);     // a hot glint in sunshine, a faint one at night
-        u.body.reflectivity = carShine;                    // how much of the sky the paint mirrors: most under a bright sun
+        u.body.envMapIntensity = carShine;                 // how much of the sky the lacquer mirrors: most under a bright sun, hardly any at night
+        u.beam.visible = lampsOn > 0; u.beam.material.opacity = lampsOn * (dark ? 0.55 : 0.3);
+        u.glare.visible = lampsOn > 0; u.glare.material.opacity = lampsOn * (dark ? 0.95 : 0.6);
+        var mist = wetNow * Math.min(1, (speed || 0) / 22);
+        u.spray.visible = u.spray2.visible = mist > 0.08; u.spray.material.opacity = mist * (dark ? 0.3 : 0.6) * (car === me ? 0.6 : 1);
         // By day the lamps are unlit until you brake. After dark they are on at half strength,
         // and braking takes them to full: exactly double the brightness.
         u.tail.color.set(brake ? 0xff3b2f : (dark ? 0x801e18 : 0x8f2019));
         u.high.color.set(brake ? 0xff3b2f : 0x3a0d0c);
         u.haze.visible = !!dark || !!brake; u.haze.material.opacity = dark ? (brake ? 0.9 : 0.45) : 0.55;      // by day the brake lights throw a little glow too
-        u.head.color.set(dark ? 0xfff6c9 : 0xe9e6d2);
+        u.head.color.set(lampsOn > 0 ? 0xfff6c9 : 0xe9e6d2);
       }
-      var bark = new THREE.MeshLambertMaterial({ color: 0x70543a }), leaf = new THREE.MeshLambertMaterial({ color: 0x3f8f55 });
+      var bark = new THREE.MeshLambertMaterial({ color: 0x70543a, map: barkTex }), leaf = new THREE.MeshLambertMaterial({ color: 0x3f8f55, map: leafTex });
       // A saguaro cactus for the desert: a trunk with two bent arms.
       var cactusSkin = new THREE.MeshLambertMaterial({ color: 0x4f8a4a });
       function buildCactus() {
@@ -331,7 +446,8 @@
       }
       function buildTower() {
         var g = new THREE.Group(), u = g.userData;
-        u.wall = new THREE.MeshLambertMaterial({ color: 0xffffff, map: towerSkin(0, false), emissive: 0x000000, emissiveMap: towerSkin(0, false) });
+        // Glass walls with a shine: they pick up the sky and the sun.
+        u.wall = new THREE.MeshPhongMaterial({ color: 0xffffff, map: towerSkin(0, false), emissive: 0x000000, emissiveMap: towerSkin(0, false), shininess: 120, specular: 0x9fb0bd, envMap: skyCube, reflectivity: 0.2 });
         u.body = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), u.wall); u.body.position.y = 0.5; g.add(u.body);
         u.base = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.1, 1.08), new THREE.MeshLambertMaterial({ color: 0x8c8f92 })); u.base.position.y = 0.05; g.add(u.base);
         return g;
@@ -340,15 +456,16 @@
       // shape, where to put it, and (for leaves) its colour.
       function joined(parts) {
         var total = 0, made = parts.map(function (part) { var gm = part.g.index ? part.g.toNonIndexed() : part.g.clone(); gm.applyMatrix4(part.m); total += gm.attributes.position.count; return gm; });
-        var P = new Float32Array(total * 3), N = new Float32Array(total * 3), C = new Float32Array(total * 3), at = 0;
+        var P = new Float32Array(total * 3), N = new Float32Array(total * 3), C = new Float32Array(total * 3), U = new Float32Array(total * 2), at = 0;
         made.forEach(function (gm, i) {
           P.set(gm.attributes.position.array, at * 3); N.set(gm.attributes.normal.array, at * 3);
+          if (gm.attributes.uv) U.set(gm.attributes.uv.array, at * 2);
           var c = parts[i].c || [1, 1, 1], n = gm.attributes.position.count;
           for (var v = 0; v < n; v++) { C[(at + v) * 3] = c[0]; C[(at + v) * 3 + 1] = c[1]; C[(at + v) * 3 + 2] = c[2]; }
           at += n; gm.dispose();
         });
         var out = new THREE.BufferGeometry();
-        out.setAttribute("position", new THREE.BufferAttribute(P, 3)); out.setAttribute("normal", new THREE.BufferAttribute(N, 3)); out.setAttribute("color", new THREE.BufferAttribute(C, 3));
+        out.setAttribute("position", new THREE.BufferAttribute(P, 3)); out.setAttribute("normal", new THREE.BufferAttribute(N, 3)); out.setAttribute("color", new THREE.BufferAttribute(C, 3)); out.setAttribute("uv", new THREE.BufferAttribute(U, 2));
         return out;
       }
       var UP = new THREE.Vector3(0, 1, 0);
@@ -464,7 +581,7 @@
       var HOUSE_WALLS = [0xe8dcc4, 0xd9c1a5, 0xc9d6d2, 0xe3cfc9, 0xd6d2b8], HOUSE_ROOFS = [0x8a4b3a, 0x5d6670, 0x7a5a48, 0x6b4a44, 0x4f5c58];
       function buildHouse() {
         var g = new THREE.Group(), u = g.userData;
-        u.wall = new THREE.MeshLambertMaterial({ color: 0xe8dcc4 }); u.roof = new THREE.MeshLambertMaterial({ color: 0x8a4b3a });
+        u.wall = new THREE.MeshLambertMaterial({ color: 0xe8dcc4, map: boardTex }); u.roof = new THREE.MeshLambertMaterial({ color: 0x8a4b3a, map: tileTex });
         u.win = new THREE.MeshBasicMaterial({ color: 0x33434f }); var door = new THREE.MeshLambertMaterial({ color: 0x5a3b2a }), trim = new THREE.MeshLambertMaterial({ color: 0xf4f1ea });
         var body = box(8, 3.2, 10, u.wall, 0, 1.6, 0); body.castShadow = true; g.add(body);
         var roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 7.4, 2.4, 4, 1), u.roof); roof.rotation.y = Math.PI / 4; roof.scale.set(0.82, 1, 1.0); roof.position.y = 4.4; roof.castShadow = true; g.add(roof);
@@ -546,10 +663,29 @@
         else { x.font = "700 31px Arial, sans-serif"; x.fillText("MAXIMUM", 96, 46); x.font = "700 " + (limit >= 100 ? 96 : 116) + "px Arial, sans-serif"; x.fillText(String(limit), 96, 138); x.font = "700 40px Arial, sans-serif"; x.fillText("km/h", 96, 216); }
         return (faces[key] = new THREE.CanvasTexture(c));
       }
+      function plateFace(text) {
+        var key = "plate" + text;
+        if (faces[key]) return faces[key];
+        var c = document.createElement("canvas"); c.width = 184; c.height = 64;
+        var x = c.getContext("2d");
+        x.fillStyle = "#ffffff"; x.fillRect(0, 0, 184, 64); x.strokeStyle = "#111111"; x.lineWidth = 5; x.strokeRect(3, 3, 178, 58);
+        x.fillStyle = "#111111"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "700 40px Arial, sans-serif"; x.fillText(text, 92, 35, 164);
+        return (faces[key] = new THREE.CanvasTexture(c));
+      }
       function signFace(limit) {
         if (faces[limit]) return faces[limit];
         var c = document.createElement("canvas"); c.width = c.height = 128;
         var x = c.getContext("2d");
+        if (limit < 0) {                                    // no limit: a white disc with black stripes across it
+          x.fillStyle = "#ffffff"; x.beginPath(); x.arc(64, 64, 62, 0, Math.PI * 2); x.fill();
+          // A thin black ring just inside the rim, and five thin lines close together from bottom left to top right.
+          x.strokeStyle = "#111111"; x.lineWidth = 4.5; x.beginPath(); x.arc(64, 64, 54, 0, Math.PI * 2); x.stroke();
+          x.save(); x.beginPath(); x.arc(64, 64, 54, 0, Math.PI * 2); x.clip();
+          x.lineWidth = 2.3;
+          for (var bar = -2; bar <= 2; bar++) { x.beginPath(); x.moveTo(bar * 3.9, 128 + bar * 3.9); x.lineTo(128 + bar * 3.9, bar * 3.9); x.stroke(); }
+          x.restore();
+          return (faces[limit] = new THREE.CanvasTexture(c));
+        }
         x.fillStyle = "#ffffff"; x.beginPath(); x.arc(64, 64, 62, 0, Math.PI * 2); x.fill();
         x.strokeStyle = "#d62b20"; x.lineWidth = 14; x.beginPath(); x.arc(64, 64, 54, 0, Math.PI * 2); x.stroke();
         x.fillStyle = "#111111"; x.textAlign = "center"; x.textBaseline = "middle";
@@ -563,6 +699,9 @@
         g.userData.face.position.set(0, 4.45, 0.02); g.add(g.userData.face);
         g.userData.board = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.8), new THREE.MeshBasicMaterial({ map: boardFace(50, "mph"), fog: false, side: THREE.DoubleSide }));
         g.userData.board.position.set(0, 4.6, 0.02); g.add(g.userData.board);
+        // The plate under a "limit ahead" sign: how far off that limit starts.
+        g.userData.plate = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.8), new THREE.MeshBasicMaterial({ map: plateFace("250 m"), fog: false, side: THREE.DoubleSide }));
+        g.userData.plate.position.set(0, 2.7, 0.03); g.add(g.userData.plate);
         return g;
       }
       // Lane arrows painted on the road before a major junction: left, straight on, right.
@@ -744,6 +883,16 @@
       var glow = new THREE.Mesh(new THREE.PlaneGeometry(26, 44), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(glowCanvas), transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false }));
       glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.02, -19); glow.renderOrder = 3; scene.add(glow);
 
+      // The light your headlights throw on whatever is ahead of you: signs, trees, the backs of cars.
+      var lampLight = new THREE.PointLight(0xfff1cf, 0, 60, 1.4); lampLight.position.set(0, 2.6, -17); scene.add(lampLight);
+      // A bank of fog ahead: a pale wall across the road, soft at the top.
+      var wallSkin = (function () {
+        var cv = document.createElement("canvas"); cv.width = 8; cv.height = 64; var x = cv.getContext("2d"), gr = x.createLinearGradient(0, 0, 0, 64);
+        gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.45, "rgba(255,255,255,0.75)"); gr.addColorStop(1, "rgba(255,255,255,1)");
+        x.fillStyle = gr; x.fillRect(0, 0, 8, 64); return new THREE.CanvasTexture(cv);
+      })();
+      var wallShape = new THREE.PlaneGeometry(420, 46); wallShape.translate(0, 23, 0);
+      var fogWalls = pool(function () { var m = new THREE.Mesh(wallShape, new THREE.MeshBasicMaterial({ map: wallSkin, transparent: true, opacity: 0.3, depthWrite: false, fog: false })); m.frustumCulled = false; return m; });
       var sizeW = 0, sizeH = 0, checks = 0;
       return {
         begin: function (surface) {                          // surface: which colours are tarmac (1), paint (2) and grass (-1)
@@ -774,23 +923,26 @@
           ambient.intensity = L.amb; sun.intensity = L.sun; sun.color.set(L.sunCol); sun.position.set(L.sunAt[0], L.sunAt[1], L.sunAt[2]);
           ambient.groundColor.set(grassCss); cactusSkin.color.set(dark ? 0x173020 : 0x4f8a4a);
           sun.castShadow = !dark;
-          carShine = dark ? 0.03 : Math.min(0.5, 0.12 + 0.4 * L.sun);      // paint, glass and chrome shine with the sun: less under cloud, hardly at all at night
+          carShine = dark ? 0.25 : Math.min(3, 0.9 + 2.4 * L.sun);      // paint, glass and chrome shine with the sun: less under cloud, hardly at all at night
+          lampsOn = L.lamps === undefined ? (dark ? 1 : 0) : L.lamps; wetNow = L.wet || 0;
+          lampLight.intensity = dark ? 1.15 : 0;
+          steel.reflectivity = dark ? 0.05 : 0.22;
           glass.reflectivity = dark ? 0.2 : Math.min(0.85, 0.4 + 0.5 * L.sun); chrome.reflectivity = dark ? 0.25 : 0.8; rim.reflectivity = dark ? 0.15 : 0.5;
           groundSkins.forEach(function (m) {
             var u = m.uniforms;
             u.uFlat.value.set(grassCss); u.uSunCol.value.set(L.sunCol); u.uSky.value.set(L.fog);
             u.uSunDir.value.copy(sun.position).sub(sun.target.position).normalize();
-            u.uSheen.value = L.sheen === undefined ? (dark ? 0.12 : 1) : L.sheen; u.uMirror.value = L.mirror === undefined ? 0.3 : L.mirror; u.uTuft.value = L.tuft || 0;
+            u.uSheen.value = L.sheen === undefined ? (dark ? 0.12 : 1) : L.sheen; u.uMirror.value = L.mirror === undefined ? 0.3 : L.mirror; u.uTuft.value = L.tuft || 0; u.uWet.value = L.wet || 0; u.uTime.value = (L.t || 0) % 1000;
             var sg = L.shadeGround || [0.4, 0.6, 0.42], sr = L.shadeRoad || [0.56, 0.58, 0.65];
             u.uShadeGround.value.set(sg[0], sg[1], sg[2]); u.uShadeRoad.value.set(sr[0], sr[1], sr[2]);
             if (L.scroll) u.uScroll.value.set(L.scroll[0] % 1000, L.scroll[1] % 1000);
           });
           leaf.color.set(dark ? 0x364542 : 0xffffff); bark.color.set(dark ? 0x1a140e : 0x70543a);      // the leaves carry their own greens; this only dims them at night
           camelSkin.color.set(dark ? 0x4a3b28 : 0xc79d68); camelDark.color.set(dark ? 0x3c2e1d : 0xa57c4c); woodSkin.color.set(dark ? 0x3e2b18 : 0x9c6b3c); woodDark.color.set(dark ? 0x2c1d11 : 0x70492a);
-          glow.visible = dark;
+          glow.visible = false;                              // (the car's own beam does this now)
           if (L.scroll) grainTex.offset.set((L.scroll[0] / 10) % 1, (L.scroll[1] / 10) % 1);   // 10 m of ground for each copy of the grain
           palmBark.color.set(dark ? 0x241d16 : 0x8a7458); frondSkin.color.set(dark ? 0x10301c : 0x4c9a4f); roofSkin.color.set(dark ? 0x15171b : 0x9a968c);
-          [cars, trees[0], trees[1], trees[2], poleLights, gantries, signs, arrows, people, bikes, tables, camels, oneWays, cacti, towers, palms, shops, lamps, houses].forEach(function (p) { p.start(); });
+          [cars, trees[0], trees[1], trees[2], poleLights, gantries, signs, arrows, people, bikes, tables, camels, oneWays, cacti, towers, palms, shops, lamps, houses, fogWalls].forEach(function (p) { p.start(); });
           things.forEach(function (th) {
             if (th.tree) { var t = trees[(th.kind || 0) % 3].take(); place(t, th.at, th.spin || 0); t.scale.setScalar(th.tree); }
             else if (th.cactus) { var ca = cacti.take(); place(ca, th.at, th.spin); ca.scale.setScalar(th.cactus); }
@@ -808,8 +960,10 @@
               tu.body.scale.set(th.w, th.tower, th.d); tu.body.position.y = th.tower / 2; tu.base.scale.set(th.w, 1, th.d);
               var skin = towerSkin(th.kind, dark); if (tu.wall.map !== skin) { tu.wall.map = skin; tu.wall.emissiveMap = skin; }
               tu.wall.emissive.set(dark ? 0x8a7a55 : 0x000000);       // lit windows glow after dark
+              tu.wall.reflectivity = dark ? 0.04 : 0.2;
             }
-            else if (th.limit) { var s = signs.take(); place(s, th.at, th.th); s.userData.face.visible = !th.na; s.userData.board.visible = !!th.na; if (th.na) s.userData.board.material.map = boardFace(th.limit, th.unit); else s.userData.face.material.map = signFace(th.limit); }
+            else if (th.limit) { var s = signs.take(); place(s, th.at, th.th); var board = th.na && th.limit > 0; s.userData.face.visible = !board; s.userData.board.visible = board; if (board) s.userData.board.material.map = boardFace(th.limit, th.unit); else s.userData.face.material.map = signFace(th.limit); s.userData.plate.visible = !!th.ahead; if (th.ahead) { s.userData.plate.material.map = plateFace(th.ahead); s.userData.plate.position.y = board ? 2.75 : 2.7; } }
+            else if (th.fogWall !== undefined) { var fw = fogWalls.take(); place(fw, th.at, th.th); fw.material.color.set(L.fog); fw.material.opacity = th.fogWall; }
             else if (th.light) { var l = poleLights.take(); place(l, th.at, th.th); lightHead(l.userData.head, th.light); }
             else if (th.gantry) {
               var gt = gantries.take(); place(gt, th.at, th.th);
@@ -841,13 +995,13 @@
             }
             else if (th.oneway) { var ow = oneWays.take(); place(ow, th.at, th.th); ow.userData.board.scale.x = th.oneway; }
             else if (th.arrows) { var a = arrows.take(); place(a, th.at, th.th); a.userData.paint.color.set(dark ? 0xd9dde3 : 0xf2f2ee); a.userData.marks.forEach(function (mk) { var c = th.dirs[mk.lane]; mk.mesh.visible = c != null && (c === 3 || mk.d === c || (Math.abs(c) === 2 && (mk.d === 0 || mk.d === c / 2))); }); }
-            else if (th.side) { var sc = cars.take(); place(sc, th.at, th.th); dressCar(sc, th.side, false, dark, dark ? 0.4 : 0); sc.userData.frame.visible = false; }
+            else if (th.side) { var sc = cars.take(); place(sc, th.at, th.th); dressCar(sc, th.side, false, dark, dark ? 0.4 : 0, th.moving ? 8 : 0); sc.userData.frame.visible = false; }
             else if (th.car) {
               var c = cars.take(); place(c, th.at, th.th);
-              dressCar(c, th.car.colour, th.braking, dark, dark ? 0.45 : 0); c.userData.frame.visible = !!th.locked;
+              dressCar(c, th.car.colour, th.braking, dark, dark ? 0.45 : 0, th.front ? 14 : th.car.v); c.userData.frame.visible = !!th.locked;
             }
           });
-          [cars, trees[0], trees[1], trees[2], poleLights, gantries, signs, arrows, people, bikes, tables, camels, oneWays, cacti, towers, palms, shops, lamps, houses].forEach(function (p) { p.finish(); });
+          [cars, trees[0], trees[1], trees[2], poleLights, gantries, signs, arrows, people, bikes, tables, camels, oneWays, cacti, towers, palms, shops, lamps, houses, fogWalls].forEach(function (p) { p.finish(); });
           // Your own car, at the middle of everything.
           me.position.set(0, mine.lift, 0); me.rotation.y = -mine.lean; me.userData.reverse.visible = !!mine.reverse;
           me.userData.front.forEach(function (w) { w.rotation.y = -(mine.wheel || 0); });
@@ -859,9 +1013,9 @@
           var tilt = mine.tilt || 0;
           camera.rotation.order = "YXZ"; camera.rotation.set(-0.192, -camTurn, tilt);
           me.rotation.z = -tilt * 1.3; me.position.y = mine.lift - Math.abs(tilt) * 1.2;
-          dressCar(me, mine.colour, mine.braking, dark, 0);
+          dressCar(me, mine.colour, mine.braking, dark, 0, mine.speed);
           me.userData.blinkL.visible = mine.blink && mine.sides.indexOf(-1) >= 0; me.userData.blinkR.visible = mine.blink && mine.sides.indexOf(1) >= 0;
-          me.traverse(function (o) { if (o.material && o.material.opacity !== undefined && o !== me.userData.frame && o !== me.userData.haze) { o.material.transparent = mine.faded; o.material.opacity = mine.faded ? 0.45 : 1; } });
+          me.traverse(function (o) { if (o.material && o.material.opacity !== undefined && o !== me.userData.frame && o !== me.userData.haze && !o.userData.fx) { o.material.transparent = mine.faded; o.material.opacity = mine.faded ? 0.45 : 1; } });
           renderer.render(scene, camera);
           // If this device could not build one of the drawing programs (the ground would be missing),
           // say so, and the game falls back to its own flat drawing instead of showing a broken road.
