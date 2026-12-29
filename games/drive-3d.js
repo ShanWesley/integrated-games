@@ -1003,7 +1003,7 @@
           });
           [cars, trees[0], trees[1], trees[2], poleLights, gantries, signs, arrows, people, bikes, tables, camels, oneWays, cacti, towers, palms, shops, lamps, houses, fogWalls].forEach(function (p) { p.finish(); });
           // Your own car, at the middle of everything.
-          me.position.set(0, mine.lift, 0); me.rotation.y = -mine.lean; me.userData.reverse.visible = !!mine.reverse;
+          me.position.set(0, mine.lift, 0); me.rotation.y = -mine.lean - (mine.spin || 0); me.userData.reverse.visible = !!mine.reverse;      // (spin: the car turning round and round after a blowout)
           me.userData.front.forEach(function (w) { w.rotation.y = -(mine.wheel || 0); });
           // The camera stays behind the car as the car swings into a corner or a lane change, so
           // it is the road that turns in front of you, as it does from the driving seat.

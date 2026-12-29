@@ -95,7 +95,7 @@
     ownLevels: true,                                      // levels are chosen on the game's own Career page
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). ACC on its own costs nothing; ACC with lane centring and Self-driving each make a level pay 20% less. Minors cost no coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or going 10 km/h or more over the speed limit. Minors are counted in five areas: no turn signal (turning or changing lane without the signal on that side), lane change too close (a car less than a Gap 2 distance ahead or behind in the lane you move into), lane departure (each time it has to warn you or force you back) emergency braking (each time the car brakes by itself to avoid a crash) and emergency lane departure (each time the car pulls itself back because leaving the lane would hit a car beside you, cross the centre line or leave the road; it works at any speed and can be switched off in Settings). The tenth minor ends the drive too. Free ride does not count minors and has no limit on them. Lane departure on Assist throws the car back to the middle of its lane before a wheel reaches the line; in an emergency, keep holding the steering for a second and a half and it lets you through. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Every light goes green, amber, red, then red and amber together for 3 seconds before green again: red and amber together still means wait. Give way to people on zebra crossings. A wheel in a pothole knocks and tips the car towards that side, louder the faster you go. At 80 km/h (50 mph) or more a pothole bursts the tyres: white smoke, the car swerves all over the road, and the drive ends. Nothing warns you, by hand or with ACC. Self-driving sees potholes and changes lane or slows down for them. Steering while lane centring is on switches centring off and nothing else: ACC keeps the speed. On a bad stretch (a downpour, a bank of thick fog, or worn-out lines) lane centring and Self-driving give up the steering with a red take-over alarm: press Go or Brake, steer, or tap the alarm to clear it, steer through, then tap the button again to hand the wheel back. Self-driving has five profiles, picked on the dashboard or in Settings: Sloth (never over the limit, never overtakes), Chill (0 to 2 km/h over, keeps right), Standard (3 to 4 over, overtakes when there is a gap), Hurry (5 to 6 over) and Mad Max (7 to 9 over, takes any gap). ACC is set in steps of 5 km/h (3 mph) from 15 to 180 km/h and follows the speed limit: when the limit changes, the set speed moves with it and stays as far under or over the new limit as it was the old one, never more than 5 km/h (3 mph) either way, and the car slows in good time for a lower limit. Plus and minus still set any speed you like until the next change of limit. On a road with no limit ACC keeps the speed it had. A white sign with five black lines across it means no speed limit, on some wide open roads; signs warn you of the limit coming before it ends. The forward collision warning (early, standard, late or off) beeps when you are closing on the car ahead too fast. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Some narrow two-way roads are residential streets, with houses and parks, no centre line and the lowest speed limit. Lane centring cannot work there: in Driving assistance it switches off with a take-over alarm and you steer yourself (ACC keeps the speed), and it comes back when the lines do. Self-driving keeps driving. Settings also has traffic, sound, a guide to the lights, Comfort or Sport (how hard Go pulls), and whether ACC starts at the speed limit (or 5 under or over it) or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 500 coins, or a coastal city for 1000), the time of day (day, sunrise or sunset for 300, night for 200) and the weather (sunny, fog for 150, rain for 125). ACC on its own costs nothing; ACC with lane centring and Self-driving each make a level pay 20% less. Minors cost no coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or going 10 km/h or more over the speed limit. Minors are counted in five areas: no turn signal (turning or changing lane without the signal on that side), lane change too close (a car less than a Gap 2 distance ahead or behind in the lane you move into), lane departure (each time it has to warn you or force you back) emergency braking (each time the car brakes by itself to avoid a crash) and emergency lane departure (each time the car pulls itself back because leaving the lane would hit a car beside you, cross the centre line or leave the road; it works at any speed and can be switched off in Settings). The tenth minor ends the drive too. Free ride does not count minors and has no limit on them. Lane departure on Assist throws the car back to the middle of its lane before a wheel reaches the line; in an emergency, keep holding the steering for a second and a half and it lets you through. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Every light goes green, amber, red, then red and amber together for 3 seconds before green again: red and amber together still means wait. Give way to people on zebra crossings. A wheel in a pothole knocks and tips the car towards that side, louder the faster you go. At 80 km/h (50 mph) or more a pothole bursts the tyres: the car spins round, thin white smoke pours off it, and it slides away wherever it is thrown. When it stops you choose: pay 200 coins to have it fixed and drive on, or end the drive. Nothing warns you, by hand or with ACC. Self-driving sees potholes and changes lane or slows down for them. Steering while lane centring is on switches centring off and nothing else: ACC keeps the speed. On a bad stretch (a downpour, a bank of thick fog, or worn-out lines) lane centring and Self-driving give up the steering with a red take-over alarm: press Go or Brake, steer, or tap the alarm to clear it, steer through, then tap the button again to hand the wheel back. Self-driving has five profiles, picked on the dashboard or in Settings: Sloth (never over the limit, never overtakes), Chill (0 to 2 km/h over, keeps right), Standard (3 to 4 over, overtakes when there is a gap), Hurry (5 to 6 over) and Mad Max (7 to 9 over, takes any gap). ACC is set in steps of 5 km/h (3 mph) from 15 to 180 km/h and follows the speed limit: when the limit changes, the set speed moves with it and stays as far under or over the new limit as it was the old one, never more than 5 km/h (3 mph) either way, and the car slows in good time for a lower limit. Plus and minus still set any speed you like until the next change of limit. On a road with no limit ACC keeps the speed it had. A white sign with five black lines across it means no speed limit, on some wide open roads; signs warn you of the limit coming before it ends. The forward collision warning (early, standard, late or off) beeps when you are closing on the car ahead too fast. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Some narrow two-way roads are residential streets, with houses and parks, no centre line and the lowest speed limit. Lane centring cannot work there: in Driving assistance it switches off with a take-over alarm and you steer yourself (ACC keeps the speed), and it comes back when the lines do. Self-driving keeps driving. Settings also has traffic, sound, a guide to the lights, Comfort or Sport (how hard Go pulls), and whether ACC starts at the speed limit (or 5 under or over it) or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
     playAfterWin: true, ownButtons: true,                                  // the home, again and next buttons still work after a win
     height: 470,
@@ -333,14 +333,18 @@
       // White smoke from burst tyres: puffs pour out from under the car, swell and drift up and
       // across the picture, and the whole view whitens for as long as it goes on.
       function smoke(ctx) {
-        var bt = g.blown.t, cx = VW / 2 + g.blown.side * VW * 0.03, cy = VIEW_H * 0.8;
+        // (It is thin smoke: you can always see the car and the road through it. It starts a moment
+        // after the car begins to spin, and thins away once the car has stopped.)
+        var bt = g.blown.t - 0.45, cx = VW / 2 + g.blown.side * VW * 0.03, cy = VIEW_H * 0.8;
+        if (bt <= 0) return;
+        var thin = g.blown.ask ? Math.max(0.25, 1 - (g.blown.t - g.blown.rest) / 3) : 1;
         ctx.save();
-        ctx.fillStyle = "#ffffff"; ctx.globalAlpha = Math.min(0.42, bt * 0.3); ctx.fillRect(0, 0, VW, VIEW_H);
+        ctx.fillStyle = "#ffffff"; ctx.globalAlpha = Math.min(0.1, bt * 0.08) * thin; ctx.fillRect(0, 0, VW, VIEW_H);
         for (var i = 0; i < 26; i++) {
           var born = i * 0.11, age = (bt - born) % 2.9;
           if (bt < born) continue;
           var drift = (hash(i * 3.7) - 0.5) * VW * 0.9, grow = 14 + age * (46 + hash(i * 1.3) * 40);
-          ctx.globalAlpha = Math.max(0, 0.72 * (1 - age / 2.9)) * Math.min(1, age * 5);
+          ctx.globalAlpha = Math.max(0, 0.27 * (1 - age / 2.9)) * Math.min(1, age * 5) * thin;
           var px = cx + drift * age / 2.9 + g.blown.side * 18, py = cy - age * (34 + hash(i * 9.1) * 44), tone = i % 3 ? "255,255,255" : "228,232,236";
           var puff = ctx.createRadialGradient(px, py, 0, px, py, grow);       // a soft-edged puff: thick in the middle, thinning to nothing
           puff.addColorStop(0, "rgba(" + tone + ",1)"); puff.addColorStop(0.55, "rgba(" + tone + ",0.7)"); puff.addColorStop(1, "rgba(" + tone + ",0)");
@@ -565,7 +569,7 @@
       // Any crash or traffic violation ends the drive at once. Tap to try the level again.
       function gameOver(why) {
         if (g.over || g.done) return;
-        if (g.blown) why = g.blown.why;                       // whatever the car hits afterwards, the blowout is what ended the drive
+        if (g.blown) { blowRest(); return; }                  // whatever the car hits while it slides, it stops there and you get the choice
         g.over = why; g.overAt = Date.now(); g.acc = false; g.hazard = false;
         chime("over");
         pointers = {}; g.steer = 0; g.pedalGo = false; g.pedalBrake = false;
@@ -828,14 +832,54 @@
         var lean = g.blown ? g.blown.side * 0.045 : 0;                               // on a flat tyre the car sits down on that corner
         g.tiltV += (-170 * (g.tilt - lean) - 15 * g.tiltV) * dt; g.tilt += g.tiltV * dt;      // the springs bring it level again
       }
-      // A blowout: the tyres burst with a bang, white smoke pours out, and the car slews about
-      // the road with nobody able to hold it. A few seconds of that, and the drive is over.
-      var BLOW_KMH = 80;
+      // A blowout. The tyres burst with a bang and the car spins round and round, like a pigeon
+      // circling. Thin white smoke pours off the tyres, and the car slides away in whatever
+      // direction it happens to be thrown: across the road, onto the grass, anywhere. When it has
+      // come to rest you choose: pay 200 coins to have it fixed and drive on, or end the drive.
+      var BLOW_KMH = 80, FIX_COST = 200;
+      var FIX = [{ what: "fix", x: 30, y: 168, w: 260, h: 36 }, { what: "end", x: 30, y: 212, w: 260, h: 32 }];
       function blowOut(side, kmh) {
-        g.blown = { t: 0, side: side, ph: hash(g.s) * 6.28, why: "Tyre blowout: you hit a pothole at " + shown(kmh / KMH) + " " + unitName() };
+        var way = Math.random() < 0.5 ? -1 : 1, throwTo = (0.35 + Math.random() * 0.8) * (Math.random() < 0.5 ? -1 : 1);   // which way it spins, and the angle it is thrown at (radians from straight on)
+        g.blown = { t: 0, side: side, way: way, turns: 1.5 + Math.random() * 1.5, slide: throwTo, v0: Math.max(8, Math.abs(g.v)), spin: 0, ask: false, rest: 0,
+          why: "Tyre blowout: you hit a pothole at " + shown(kmh / KMH) + " " + unitName() };
         g.acc = false; g.overridden = false; g.hold = false; syncCentring(); g.hazard = true;
         note(55, 0, 0.6, "sawtooth", 0.5); note(38, 0.02, 0.9, "square", 0.3); note(900, 0.05, 1.6, "sawtooth", 0.05);
+        note(1400, 0.3, 1.5, "sawtooth", 0.04); note(1250, 0.9, 1.3, "sawtooth", 0.035);      // tyres howling as it spins
         say("Tyre blowout!", 3.4);
+      }
+      function blowRest() {                                 // the car has stopped (or hit something): time to choose
+        if (!g.blown || g.blown.ask) return;
+        g.blown.ask = true; g.v = 0; pointers = {}; g.steer = 0; g.pedalGo = false; g.pedalBrake = false; g.note = ""; g.noteT = 0;
+        chime("warn");
+      }
+      function blowFix() {                                  // 200 coins: new tyres, and the car is put back in the nearest lane, standing still
+        if (bank.coins < FIX_COST) { chime("warn"); return; }
+        bank.coins -= FIX_COST; saveBank();
+        var lane = clamp(Math.round((g.x - LANES[0]) / LANE_W), 0, lanesAt(g.s) - 1);
+        g.blown = null; g.x = LANES[lane]; g.lane = lane; g.laneFrom = -1; g.wasLane = lane; g.v = 0; g.bodyYaw = 0; g.wheelAng = 0; g.tilt = 0; g.tiltV = 0;
+        g.hazard = false; g.signal = 0; g.overCentre = false; g.offRoad = false; g.overT = -8; g.departBack = null; g.elk = null; g.turning = null;
+        g.cars = g.cars.filter(function (c) { return Math.abs(c.s - g.s) > 22; });      // nobody is parked on top of you when you set off
+        chime("confirm"); say("Tyres fixed: " + FIX_COST + " coins paid", 3);
+      }
+      function blowTap(pos) {                               // pos is measured in the road picture
+        for (var i = 0; i < FIX.length; i++) {
+          var b = FIX[i];
+          if (pos.x < b.x || pos.x > b.x + b.w || pos.y < b.y || pos.y > b.y + b.h) continue;
+          if (b.what === "fix") blowFix();
+          else { var why = g.blown.why; g.blown = null; gameOver(why); }
+        }
+      }
+      function blowAsk(ctx) {
+        var col = api.col, can = bank.coins >= FIX_COST;
+        ctx.globalAlpha = 0.5; ctx.fillStyle = "#000000"; ctx.fillRect(-MID.x, 0, VW, VIEW_H); ctx.globalAlpha = 1;
+        api.big(ctx, "Tyre blowout", DW / 2, 96, "signal");
+        notePlate(ctx, g.blown.why.replace("Tyre blowout: you", "You"), DW / 2, 124, "ink");
+        coins(ctx, DW / 2 + 30, 141);
+        ctx.globalAlpha = can ? 1 : 0.5;
+        mBox(ctx, FIX[0], can ? "Fix it: pay " + FIX_COST + " coins and drive on" : "Fixing it costs " + FIX_COST + " coins", can ? "go" : "line", true);
+        ctx.globalAlpha = 1;
+        mBox(ctx, FIX[1], "End the drive", "line", false);
+        ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
       }
       // The next pothole that a wheel would meet, keeping to the middle of lane "lane". Self-driving looks for these.
       function holeAhead(lane) {
@@ -1480,7 +1524,7 @@
               }
             }
           }
-          if (g.blown) a = Math.min(a, -4.2);                 // burst tyres drag the car down, whatever the pedals say
+          if (g.blown) a = -Math.max(5, g.blown.v0 / 3);      // spinning on burst tyres scrubs the speed off in about three seconds, whatever the pedals say
           // Emergency braking for a person right in your path on a crossing.
           if (set.aeb && g.v > 1) {
             var person = crossingAhead(g.s + 2.3, "early", g.x, 2.6);   // only someone in your path or about to step into it
@@ -1700,12 +1744,13 @@
             }
           }
           if (g.departBack || g.elk) steerNow = 0;            // lane departure has the wheel until the car is back in the middle
-          if (g.blown) {                                      // burst tyres: the car pulls to that side and snakes about, and the wheel does next to nothing
+          if (g.blown) {                                      // burst tyres: the car spins and slides where it is thrown, and the wheel does nothing
             g.blown.t += dt;
-            var bt = g.blown.t;
-            steerNow *= 0.25;
-            g.x += (g.blown.side * 2 * Math.exp(-bt * 0.6) + 5.2 * Math.sin(bt * 3.3 + g.blown.ph) * Math.min(1, bt * 1.6)) * Math.min(1, speed / 6) * dt;
-            if (bt > 3.4 || speed < 1.2) gameOver(g.blown.why);
+            var bt = g.blown.t, spun = Math.min(1, bt / 3);
+            steerNow = 0;
+            g.blown.spin = g.blown.way * g.blown.turns * 2 * Math.PI * (1 - Math.pow(1 - spun, 2.2));      // fast at first, slowing to a stop
+            g.x += Math.sin(g.blown.slide) * g.blown.v0 * 0.42 * Math.min(1, speed / g.blown.v0) * Math.min(1, bt * 3) * dt;
+            if (bt > 4.5 || (bt > 0.6 && speed < 2)) { g.blown.rest = bt; blowRest(); }      // (2 m/s: below that the car would only be creeping)
           }
           // On an open road the steering is direct, as it was in the first version of the game:
           // the car moves across at once while you press, and stops moving across when you let go.
@@ -1855,7 +1900,8 @@
         if (!cornerNow && !g.blown && speed > 0.5 && (g.x > rightEdge + 0.15 || (oneWay && g.x < leftEdge - 0.15))) gameOver("You drove off the road");
         // Going round a corner onto a wider road, the car is already heading for that road's lanes.
         var turnEdge = g.turning && g.s < g.turning.start + g.turning.len + 10 ? Math.max(rightEdge, rhOf(lanesAfter(g.turning.k))) : rightEdge;
-        g.x = clamp(g.x, leftEdge - (oneWay ? 1.2 : 2), turnEdge + 2.5);
+        if (g.blown) g.x = clamp(g.x, leftEdge - 9, turnEdge + 9);      // thrown clear of the road, either side
+        else g.x = clamp(g.x, leftEdge - (oneWay ? 1.2 : 2), turnEdge + 2.5);
         // Crossing the double centre line puts you on the wrong side of the road: a traffic violation.
         var over = !oneWay && g.x < CENTRE + 0.85 && !inJunction(g.s);
         if (over && !g.overCentre && speed > 1 && !g.blown) { g.solids++; gameOver("You crossed the double centre line"); }
@@ -2463,7 +2509,7 @@
           var blinking = hazardOn() ? [-1, 1] : (g.signal ? [g.signal] : []);
           sink.done(things, {
             colour: col.signal, braking: g.braking || g.aeb, reverse: g.gear === "R", tilt: g.tilt || 0, lean: g.bodyYaw || 0, wheel: g.wheelAng || 0,
-            lift: 0, speed: Math.abs(g.v), blown: g.blown ? g.blown.t : -1,
+            lift: 0, speed: Math.abs(g.v), blown: g.blown ? g.blown.t : -1, spin: g.blown ? g.blown.spin : 0,
             sides: blinking, blink: blinking.length > 0 && Math.floor((hazardOn() ? g.t : g.signalT) / 0.35) % 2 === 0,
             faded: g.safe > 0 && Math.floor(g.t / 0.12) % 2 === 0
           }, dark, grassA, L);
@@ -3103,6 +3149,7 @@
           if (g.noteT > 0) g.noteT -= dt;
           if (g.mNoteT > 0) g.mNoteT -= dt;
           if (g.screen !== "drive") return;                  // the menus come before the drive
+          if (g.blown && g.blown.ask && !g.over && !g.menu && !g.pause) { g.blown.t += dt; return; }      // stopped after a blowout: everything waits while you choose
           if (g.done || g.menu || g.over || g.pause) return;   // the drive waits while Settings is open, and stops for good when it is over
           g.t += dt;
           stepPeople(dt); stepBikes(dt);
@@ -3232,6 +3279,7 @@
             endButtons(ctx);
             if (g.noteT > 0 && /locked/.test(g.note)) api.plate(ctx, g.note, DW / 2, 244, "signal");
           }
+          if (g.blown && g.blown.ask && !g.over && !g.pause && !g.menu) blowAsk(ctx);
           if (!g.over && !g.done && !g.menu && g.screen === "drive") backDraw(ctx);
           ctx.restore();
           if (g.menu) { ctx.save(); ctx.translate(PANEL_X, 0); ctx.scale(PANEL_K, PANEL_K); drawPanel(ctx); ctx.restore(); }
@@ -3246,6 +3294,7 @@
           pos = onDash(raw);                                 // measured as on the phone layout of the dashboard
           if (g.over || g.done) { endTap({ x: raw.x - MID.x, y: raw.y - MID.y }); return; }
           if (backTap({ x: raw.x - MID.x, y: raw.y - MID.y })) return;   // the drive is over: only the round buttons do anything
+          if (g.blown && g.blown.ask) { blowTap({ x: raw.x - MID.x, y: raw.y - MID.y }); return; }      // after a blowout: fix it or end the drive
           var id = e && e.pointerId !== undefined ? e.pointerId : 0, name = hit(pos);
           if (g.zoneAlarm && !name && raw.x - MID.x > 0 && raw.x - MID.x < DW && raw.y - MID.y > 52 && raw.y - MID.y < 100) { g.alarmTap = true; return; }   // tapping the red bar answers the take-over alarm
           if (name === "acc") toggleAcc();
