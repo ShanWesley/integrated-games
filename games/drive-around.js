@@ -3477,12 +3477,9 @@
           else shift(key.toUpperCase());
           return true;
         },
-        status: function () {
-          var assist = selfDriving()
-            ? g.gear + ", Self-driving " + (g.acc ? "on, aiming for " + shown(g.aimV) : "off")
-            : g.gear + ", Assistance, " + (g.acc ? "ACC " + shown(g.setV) : "ACC off") + ", " + (g.centring ? "centring on" : "you steer");
-          return [g.done ? "You have arrived" : (g.over ? "Game over" : assist), g.over ? g.over : (g.free ? "Free ride" : "Minors " + g.minors + " of " + MINOR_LIMIT) + (g.wrong ? ", " + g.wrong + (g.wrong === 1 ? " wrong turn" : " wrong turns") : "")];
-        }
+        // Nothing is written under the game: the minors are in the top right corner of the road
+        // picture and the gear and the driving mode are on the dashboard. Only the time is left there.
+        status: function () { return ["", ""]; }
       };
     }
   });
