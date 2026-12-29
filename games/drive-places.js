@@ -9,8 +9,8 @@
 //   Times:    day, dusk (sunrise or sunset), night
 //   Weather:  sunny, fog, rain
 (function () {
-  var PLACES = [{ id: "hills", name: "Green hills", cost: 0 }, { id: "desert", name: "Desert", cost: 500 }, { id: "city", name: "City", cost: 1000 }];
-  var TIMES = [{ id: "day", name: "Day", cost: 0 }, { id: "dusk", name: "Sunrise", cost: 300 }, { id: "night", name: "Night", cost: 200 }];
+  var PLACES = [{ id: "hills", name: "Green hills", cost: 0 }, { id: "desert", name: "Desert", cost: 100 }, { id: "city", name: "City", cost: 200 }];
+  var TIMES = [{ id: "day", name: "Day", cost: 0 }, { id: "dusk", name: "Sunrise", cost: 100 }, { id: "night", name: "Night", cost: 200 }];
   var WEATHER = [{ id: "sunny", name: "Sunny", cost: 0 }, { id: "fog", name: "Fog", cost: 150 }, { id: "rain", name: "Rain", cost: 125 }];
 
   function parts(hex) { return [parseInt(hex.substr(1, 2), 16), parseInt(hex.substr(3, 2), 16), parseInt(hex.substr(5, 2), 16)]; }
