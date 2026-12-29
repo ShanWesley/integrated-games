@@ -95,7 +95,7 @@
     ownLevels: true,                                      // levels are chosen on the game's own Career page
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 100 coins, or a coastal city for 200), the time of day (day, sunrise or sunset for 100, night for 200) and the weather (sunny, fog for 150, rain for 125). ACC on its own costs nothing; ACC with lane centring and Self-driving each make a level pay 20% less. Minors cost no coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or going 10 km/h or more over the speed limit. Minors are counted in five areas: no turn signal (turning or changing lane without the signal on that side), lane change too close (a car less than a Gap 2 distance ahead or behind in the lane you move into), lane departure (each time it has to warn you or force you back) emergency braking (each time the car brakes by itself to avoid a crash) and emergency lane departure (each time the car pulls itself back because leaving the lane would hit a car beside you, cross the centre line or leave the road; it works at any speed and can be switched off in Settings). The tenth minor ends the drive too. The top right corner of the road picture shows Minor and how many you have out of 10, with a list of what they were for under the route line. Free ride does not count minors and has no limit on them. Lane departure on Assist throws the car back to the middle of its lane before a wheel reaches the line; in an emergency, keep holding the steering for a second and a half and it lets you through. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Every light goes green, amber, red, then red and amber together for 3 seconds before green again: red and amber together still means wait. Give way to people on zebra crossings. A wheel in a pothole knocks and tips the car towards that side, louder the faster you go. At 80 km/h (50 mph) or more a pothole bursts the tyres: the car spins round, thin white smoke pours off it, and it slides away wherever it is thrown. When it stops you choose: pay 800 coins to have it fixed and drive on, or end the drive. Nothing warns you, by hand or with ACC. Self-driving sees potholes and changes lane or slows down for them. Steering while lane centring is on switches centring off and nothing else: ACC keeps the speed. On a bad stretch (a downpour, a bank of thick fog, or worn-out lines) lane centring and Self-driving give up the steering with a red take-over alarm: press Go or Brake, steer, or tap the alarm to clear it, steer through, then tap the button again to hand the wheel back. Self-driving has five profiles, picked on the dashboard or in Settings: Sloth (never over the limit, never overtakes), Chill (0 to 2 km/h over, keeps right), Standard (3 to 4 over, overtakes when there is a gap), Hurry (5 to 6 over) and Mad Max (7 to 9 over, takes any gap). ACC is set in steps of 5 km/h (3 mph) from 15 to 180 km/h and follows the speed limit: when the limit changes, the set speed moves with it and stays as far under or over the new limit as it was the old one, never more than 5 km/h (3 mph) either way, and the car slows in good time for a lower limit. Plus and minus still set any speed you like until the next change of limit. On a road with no limit ACC keeps the speed it had. A white sign with five black lines across it means no speed limit, on some wide open roads; signs warn you of the limit coming before it ends. The forward collision warning (early, standard, late or off) beeps when you are closing on the car ahead too fast. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Some narrow two-way roads are residential streets, with houses and parks, no centre line and the lowest speed limit. With no centre line you may move onto the other side there to overtake when the road is clear: get back before a car comes (meeting one is a head-on crash) and before the next junction. Self-driving stays on its own side. Lane centring cannot work there: in Driving assistance it switches off with a take-over alarm and you steer yourself (ACC keeps the speed), and it comes back when the lines do. Self-driving keeps driving. Settings also has traffic, sound, a guide to the lights, Comfort or Sport (how hard Go pulls), and whether ACC starts at the speed limit (or 5 under or over it) or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
+    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 100 coins, or a coastal city for 200), the time of day (day, sunrise or sunset for 100, night for 200) and the weather (sunny, fog for 150, rain for 125). ACC on its own costs nothing; ACC with lane centring and Self-driving each make a level pay 20% less. Minors cost no coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or going 10 km/h or more over the speed limit. Minors are counted in five areas: no turn signal (turning or changing lane without the signal on that side), lane change too close (a car less than a Gap 2 distance ahead or behind in the lane you move into), lane departure (each time it has to warn you or force you back) emergency braking (each time the car brakes by itself to avoid a crash) and emergency lane departure (each time the car pulls itself back because leaving the lane would hit a car beside you, cross the centre line or leave the road; it works at any speed and can be switched off in Settings). The tenth minor ends the drive too. The top right corner of the road picture shows Minor and how many you have out of 10, with a list of what they were for under the route line. Free ride does not count minors and has no limit on them. Lane departure on Assist throws the car back to the middle of its lane before a wheel reaches the line; in an emergency, keep holding the steering for a second and a half and it lets you through. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Every light goes green, amber, red, then red and amber together for 3 seconds before green again: red and amber together still means wait. Give way to people on zebra crossings. A wheel in a pothole knocks and tips the car towards that side, louder the faster you go. At 80 km/h (50 mph) or more a pothole bursts the tyres: the car spins round, thin white smoke pours off it, and it slides away wherever it is thrown. When it stops you choose: pay 800 coins to have it fixed and drive on, or end the drive. Nothing warns you, by hand or with ACC. Self-driving sees potholes and changes lane or slows down for them. Steering while lane centring is on switches centring off and nothing else: ACC keeps the speed. On a bad stretch (a downpour, a bank of thick fog, or worn-out lines) lane centring and Self-driving give up the steering with a red take-over alarm: press Go or Brake, steer, or tap the alarm to clear it, steer through, then tap the button again to hand the wheel back. Self-driving has five profiles, picked on the dashboard or in Settings: Sloth (never over the limit, never overtakes), Chill (0 to 2 km/h over, keeps right), Standard (3 to 4 over, overtakes when there is a gap), Hurry (5 to 6 over) and Mad Max (7 to 9 over, takes any gap). ACC is set in steps of 5 km/h (3 mph) from 15 to 180 km/h and follows the speed limit: when the limit changes, the set speed moves with it and stays as far under or over the new limit as it was the old one, never more than 5 km/h (3 mph) either way, and the car slows in good time for a lower limit. Plus and minus still set any speed you like until the next change of limit. On a road with no limit ACC keeps the speed it had. A white sign with five black lines across it means no speed limit, on some wide open roads; signs warn you of the limit coming before it ends. The forward collision warning (early, standard, late or off) beeps when you are closing on the car ahead too fast. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Some narrow two-way roads are residential streets, with houses and parks, no centre line and the lowest speed limit. With no centre line you may move onto the other side there to overtake when the road is clear: get back before a car comes (meeting one is a head-on crash) and before the next junction. About one driver in five dawdles along these streets at 30 km/h, and a driver coming the other way brakes if you are on their side. Self-driving passes there by itself too (not Sloth), but only when it can see the whole pass through: nothing coming for a long way and no junction near. In traffic that is not often. It gives the pass up and drops back if a car turns up. Lane centring cannot work there: in Driving assistance it switches off with a take-over alarm and you steer yourself (ACC keeps the speed), and it comes back when the lines do. Self-driving keeps driving. Settings also has traffic, sound, a guide to the lights, Comfort or Sport (how hard Go pulls), and whether ACC starts at the speed limit (or 5 under or over it) or at your current speed. Keys: arrows, C, L, Q and E for signals, H for hazards, plus, minus, G, and P R N D.",
     width: 320,
     playAfterWin: true, ownButtons: true,                                  // the home, again and next buttons still work after a win
     height: 470,
@@ -1054,12 +1054,14 @@
           }
           var folk = crossingAhead(c.s - 2.3, "theirs", OPP_LANES[c.lane]);
           if (folk !== null && folk < room) { room = Math.max(0, folk); frontV = 0; }
+          var yours = c.s - g.s - 4.9;                         // you, on their side of the road: the driver brakes for you, as anyone would
+          if (yours > 0 && yours < room && Math.abs(OPP_LANES[c.lane] - g.x) < 2) { room = yours; frontV = 0; }
           var closing = Math.max(0, c.v * c.v - frontV * frontV);
           if (room < 5 + c.v * 0.9 + closing / 8) c.v -= clamp(closing / (2 * Math.max(1, room - 3)) + (c.v > frontV ? 1 : 0), 0.5, 9) * dt;
           else c.v += clamp(Math.min(c.base, limitAt(c.s) / KMH) - c.v, -3 * dt, 1.6 * dt);
           c.v = Math.max(0, c.v);
           c.s -= c.v * dt;                                     // towards you
-          if (c.s < g.s - 50 || c.s > g.s + 620 || c.lane >= oppAt(c.s)) placeOncoming(c, 320, 580);
+          if (c.s < g.s - 50 || c.s > g.s + 620 || c.lane >= oppAt(c.s)) placeOncoming(c, g.opp ? 480 : 320, g.opp ? 600 : 580);      // (while Self-driving is out passing, new cars join further up the road)
         });
       }
       function stepTraffic(dt) {
@@ -1067,6 +1069,7 @@
           var want = c.base;
           want = Math.min(want, limitAt(c.s) / KMH);          // other drivers keep to the limit
           if (n >= 2) want *= 1 - 0.22 * Math.max(0, Math.sin(g.t * 0.35 + c.mood));   // from level 3 some cars ease off now and then
+          if (c.mood < 4 && residentialAt(c.s)) want = Math.min(want, 30 / KMH);        // about one driver in five dawdles along a residential street at 30 km/h
           // The nearest thing in front: another car, you, or a red light.
           var room = 999, frontV = want;
           g.cars.forEach(function (o) {
@@ -1474,6 +1477,7 @@
               g.aimV = aim;
               var cruise = clamp(0.6 * (aim - g.v), -3, 1.9);
               if (g.pitBrake) { cruise = Math.min(cruise, -Math.min(3.4, g.pitBrake)); g.pitBrake = 0; }
+              if (g.passBrake) cruise = Math.min(cruise, -Math.min(6, g.passBrake));      // giving up a pass: slow down to drop back behind the car
               if (g.lead) {                                   // keep the chosen gap behind the car in front
                 var room = g.lead.s - g.s - 4.6, wanted = 3 + followSecs() * g.v / Math.min(1, gr + 0.25);
                 cruise = Math.min(cruise, 0.22 * (room - wanted) + 0.9 * (g.lead.v - g.v));
@@ -1522,7 +1526,8 @@
               var corner = nextMajor(g.s), toCorner = corner.stop + stopBack(corner.k) - g.s;
               if ((turnOf(corner.k, nearestLane()) && toCorner < 75) || turnTerm(g.s)) cruise = Math.min(cruise, clamp(0.8 * (24 / KMH - g.v), -3, 1.9));
               if (g.navWait && g.v > 5) cruise = Math.min(cruise, g.navNear ? -2.5 : -1);   // navigation is waiting for a gap in the next lane, and slows more as the junction gets close
-              cruise = clamp(cruise, -brakes, 1.9);
+              if (g.opp && !g.opp.back && !g.opp.drop && !g.lead) cruise = Math.max(cruise, clamp(1.2 * (aim - g.v), 0, 3));      // out passing: it picks up speed briskly, to be back on its own side sooner
+              cruise = clamp(cruise, -brakes, g.opp ? 3 : 1.9);
               if (go && g.redHold) {
                 // Traffic control is stopping the car for a red light: Go is refused, and it says why.
                 a = cruise;
@@ -1690,6 +1695,56 @@
           changeLane(1); g.laneWait = 8; say("Keeping to the right lane", 1.8);
         }
 
+        // A residential street has one lane each way and no centre line, so there Self-driving
+        // passes a slow car on the other side of the road. It goes only when it can see the whole
+        // pass through: nothing coming for well over the distance it needs, no junction or zebra
+        // crossing in that distance, and a space to come back into in front of the car. It moves
+        // back as soon as it is clear of the car. If something does turn up while it is still
+        // behind the car, it brakes and drops back in behind it.
+        g.passBrake = 0;
+        if (g.opp) {
+          var op = g.opp, slow = op.car, pastBy = g.s - slow.s;      // pastBy: how far our middle is ahead of the slow car's
+          op.t += dt;
+          if (!g.acc || !g.centring || !selfDriving() || g.blown || g.over || g.done) { g.opp = null; if (g.signal && !g.signalTurn) g.signal = 0; }
+          else if (op.back) {                                // moving back to our own side
+            if (Math.abs(g.x - LANES[g.lane]) < 0.3) { g.opp = null; g.signal = 0; g.laneWait = op.gaveUp ? Math.max(8, prof.wait) : prof.wait; }
+          } else {
+            var backGap = 7 + 3 * prof.room + g.v * 0.1;     // how far ahead of the slow car before moving back in front of it
+            var goingV = Math.max(g.v, selfTop(g.s) * 0.85);   // the speed it will be passing at (it is still picking up speed at first)
+            var gain = Math.max(0.5, goingV - slow.v), stillToGain = Math.max(0, backGap - pastBy), passSecs = stillToGain / gain + 1.6;
+            var toStopP = nextLight(g.s + 2.3).stop - (g.s + 2.3);
+            var tight = false;                               // can this pass no longer be finished comfortably?
+            g.onc.forEach(function (c) { var d = c.s - g.s; if (!c.gone && d > -6 && d < (goingV + Math.abs(c.v)) * passSecs + 25) tight = true; });      // a car is coming
+            if (toStopP < goingV * passSecs + 45 || op.t > 20 || !residentialAt(g.s + 20)) tight = true;      // or the junction is getting near, or it is taking too long
+            if (g.signal < 0 && Math.abs(g.x - OPP_LANES[0]) < 0.3) g.signal = 0;      // settled on the other side: the signal goes off
+            if (g.cars.indexOf(slow) < 0 || pastBy >= (tight ? 6.8 : backGap)) { op.back = true; g.signal = 1; g.signalT = 0; g.signalFrom = g.lane; g.signalTurn = false; }
+            else if (tight && stillToGain / gain > 2.5) op.drop = true;      // more than a couple of seconds from finishing: give the pass up
+            if (op.drop && !op.back) {
+              // Slow to the other car's speed first, then tuck in behind it. Close to a junction it
+              // brakes harder, so that it never reaches the stop line on the wrong side.
+              g.passBrake = Math.max(2.6, g.v * g.v / (2 * Math.max(1, toStopP - 14)));
+              if (!op.told) { op.told = true; say("Overtake called off: dropping back", 2.4); chime("warn"); }
+              if (g.v <= slow.v + 0.3 && pastBy < -(9.5 + g.v * 0.5)) { op.back = true; op.gaveUp = true; g.signal = 1; g.signalT = 0; g.signalFrom = g.lane; g.signalTurn = false; }      // a proper gap behind it, so that tucking in needs no hard braking
+            }
+          }
+        } else if (passOn() && g.acc && g.centring && residentialAt(g.s) && g.lead && (g.oppWhy = g.laneWait > 0 ? "wait" : (g.lead.turning ? "turning" : (g.lead.v <= 2 ? "stopped" : (g.turning || g.dodge || g.blown || g.takeOver ? "busy" :
+            (Math.abs(g.x - LANES[g.lane]) >= 0.3 ? "offline" : (g.lead.v >= selfTop(g.s) - prof.pass ? "fast" : (g.lead.s - g.s >= 12 + followSecs() * g.v * 1.6 ? "far" : ""))))))) === "") {
+          var passV = selfTop(g.s), gainV = passV - g.lead.v, gapNow = g.lead.s - g.s;
+          // The time and the road the whole pass needs: closing the gap and getting clear in front,
+          // moving out and back, and the time lost while it picks up speed.
+          var secs0 = (gapNow + 7 + 3 * prof.room + passV * 0.1) / Math.max(0.1, gainV) + 1.8 + Math.max(0, passV - g.v) / 6, dist0 = passV * secs0;
+          var clear0 = secs0 <= 13 && residentialAt(g.s + dist0 + 40) && nextLight(g.s + 2.3).stop - (g.s + 2.3) > dist0 + 60 && !badZoneAt(g.s) && !badZoneAt(g.s + dist0 + 20);
+          g.oppWhy = secs0 > 13 ? "slow" : (clear0 ? "" : "road " + Math.round(secs0) + "s " + Math.round(dist0 / 20) * 20 + "m stop" + Math.round((nextLight(g.s + 2.3).stop - g.s) / 50) * 50 + (residentialAt(g.s + dist0 + 40) ? "" : " ends") + (badZoneAt(g.s) || badZoneAt(g.s + dist0 + 20) ? " zone" : ""));      // (why not: kept for the tests)
+          if (clear0) g.onc.forEach(function (c) { var d = c.s - g.s; if (!c.gone && d > -6 && d < (passV + Math.max(8, Math.abs(c.v))) * secs0 * (1 + 0.3 * prof.room) + 40) { clear0 = false; g.oppWhy = "oncoming"; } });
+          if (clear0) g.cars.forEach(function (c) { var d = c.s - g.lead.s; if (c !== g.lead && d > 0 && d < 40) { clear0 = false; g.oppWhy = "queue"; } });      // a queue: nowhere to come back in
+          if (clear0) (g.zebNow || []).forEach(function (z) { if (z.s > g.s - 6 && z.s < g.s + dist0 + 40) { clear0 = false; g.oppWhy = "zebra"; } });
+          if (clear0) {
+            g.opp = { car: g.lead, t: 0, back: false, drop: false };
+            g.signal = -1; g.signalT = 0; g.signalFrom = g.lane; g.signalTurn = false;
+            say("Road clear: overtaking on the other side", 2.4);
+          }
+        }
+
         // A lane change already under way is called off if the gap closes: while the car is still
         // nearer its old lane, it steers back there instead of squeezing in and bumping someone.
         if (g.centring && g.laneFrom >= 0 && g.laneFrom !== g.lane) {
@@ -1730,7 +1785,7 @@
           chime("off");
         }
         if (g.centring && g.turning && g.turning.x0 !== undefined && g.lane === g.turning.lane && g.s - g.turning.start < g.turning.len + 14) followTurn(dt);      // round a corner, along the set path
-        else if (g.centring) g.x += clamp(2.6 * (LANES[g.lane] - g.x), -2.1, 2.1) * dt * Math.min(1, speed / 4 + 0.15);
+        else if (g.centring) g.x += clamp(2.6 * ((g.opp && !g.opp.back ? OPP_LANES[0] : LANES[g.lane]) - g.x), -2.1, 2.1) * dt * Math.min(1, speed / 4 + 0.15);      // (g.opp: Self-driving passing on the other side of a residential street)
         else {
           // Steering yourself: the bends push the car outwards, more so when gravity (and so grip) is low.
           var cornering = turnTerm(g.s), steerNow = clamp(hand, -1, 1);
@@ -1933,6 +1988,7 @@
           var toJunction = nextLight(g.s + 2.3).stop - (g.s + 2.3), coming = oncomingNear(20 + speed * 5, 5);
           if (!cornerNow && speed > 0.5 && g.x < leftEdge - 0.15) gameOver("You drove off the road");
           else if (toJunction < 8 && speed > 1) gameOver("You came to a junction on the wrong side of the road");
+          else if (g.opp) { /* Self-driving is doing the passing: it watches the road itself */ }
           else if (!(g.acrossT > 0) && (coming || toJunction < 90)) { g.acrossT = 1.4; say(coming ? "Car coming: move back to your side" : "Junction ahead: move back to your side", 1.6); chime("warn"); }
           else if (!g.across) say("No centre line here: pass, then move back", 2.4);
         }
