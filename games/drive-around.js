@@ -115,19 +115,68 @@
       //     dashboard sits beside it on the right. The game is made exactly as wide as the window allows.
       // VW is the road picture's width. DW is the dashboard's width. TOP, MID and DASH say where the
       // trip lines, the messages and the dashboard are drawn.
-      var roomW = Math.min(window.innerWidth - 40, 2200), roomH = Math.max(240, window.innerHeight - 233), ratio = roomW / roomH;
-      var tablet = window.innerWidth >= 700 && (navigator.maxTouchPoints || 0) > 0;
-      if (tablet) { roomH = Math.max(roomH, window.innerHeight - 16); ratio = roomW / roomH; }   // a tablet gives the game its whole height
-      // Side by side or stacked: whichever draws the buttons and words larger in this window.
-      var big = window.innerWidth >= 820, sideBySide = Math.min(roomW / 650, roomH / 290) > Math.min(roomW / 320, roomH / 470) * 1.05;
-      var DW = 320, VIEW_H = 290, DASH_H = 180;
-      var H = sideBySide ? VIEW_H : VIEW_H + DASH_H;
-      var W = sideBySide ? api.clamp(Math.round(H * ratio), 650, 900)       /* at least 650, so the road picture is wide enough for its messages */ : (big && ratio > 0.9 ? api.clamp(Math.round(H * ratio), 320, 640) : 320);
-      var VW = sideBySide ? W - DW : W, OX = (W - DW) / 2;
-      var TOP = sideBySide ? { x: VW, y: 0 } : { x: OX, y: 0 }, MID = { x: (VW - DW) / 2, y: 0 }, DASH = sideBySide ? { x: VW, y: -DASH_H } : { x: OX, y: 0 };
-      var PANEL_K = Math.min(1, H / 470), PANEL_X = (W - DW * PANEL_K) / 2;      // Settings is shrunk to fit a short picture
-      this.height = H;
-      this.width = W;
+      // The shape is worked out again whenever the window changes, so pressing "expand" (or turning
+      // a tablet round) makes the game fill the new space, with its buttons scaled along with it.
+      var DW = 320, VIEW_H = 290, DASH_H = 180, game = this;
+      var big = false, sideBySide = false, wide = false, H = 470, W = 320, VW = 320, OX = 0, PANEL_K = 1, PANEL_X = 0, MX = 0, MY = 0, roomWas = null;
+      var TOP = { x: 0, y: 0 }, MID = { x: 0, y: 0 }, DASH = { x: 0, y: 0 };
+      // The dashboard is drawn in one or two blocks. Each block shows a band of it ("from" to "to",
+      // measured down the phone layout), put at x, y and drawn k times the size.
+      var ROWS_CUT = 370, WIDE_W = 2 * DW, WIDE_H = 102, BLOCKS = [];      // the top two rows of buttons end at 370; the wide strip is 640 by 102
+      function layout() {
+        var room = window.GameRoom ? window.GameRoom() : { w: Math.min(window.innerWidth - 40, 2200), h: Math.max(240, window.innerHeight - 233), fill: false, pageW: window.innerWidth };
+        var roomW = room.w, roomH = room.h, ratio = roomW / roomH;
+        roomWas = room;
+        big = room.pageW >= 820;
+        // Three shapes:
+        //   stacked: the road picture on top, as wide as the window's shape allows, and the dashboard under it.
+        //   side by side: the road picture on the left and the dashboard on the right.
+        //   wide (an expanded window only): the road picture right across the top, and under it the dashboard
+        //     laid out as one wide strip: its top two rows of buttons on the left, its bottom two on the right.
+        var stackW = (room.fill || big) && ratio > (room.fill ? 0.69 : 0.9) ? api.clamp(Math.round((VIEW_H + DASH_H) * ratio), 320, room.fill ? 900 : 640) : 320;
+        var sideW = api.clamp(Math.round(VIEW_H * ratio), 650, 900);      // at least 650, so the road picture is wide enough for its messages
+        var kind = "stack", wideW = 0;
+        if (room.fill) {
+          // An expanded window: the shape that covers the window. If more than one does, the wide one
+          // (nothing is left empty beside the buttons), or else the one with the larger buttons.
+          var cands = [];
+          var add = function (name, w, h, buttons) { var k = Math.min(roomW / w, roomH / h); cands.push({ name: name, area: k * k * w * h, buttons: k * buttons }); };
+          add("stack", stackW, VIEW_H + DASH_H, 1);
+          add("side", sideW, VIEW_H, 1);
+          var spare = 1 - WIDE_H / WIDE_W * ratio;                        // the wide shape fills the window exactly when its width is this
+          if (ratio > 1.15 && spare > 0.3) { wideW = api.clamp(Math.round(VIEW_H * ratio / spare), 480, 900); add("wide", wideW, VIEW_H + WIDE_H * wideW / WIDE_W, wideW / WIDE_W); }
+          var most = 0, largest = 0, pick = null;
+          cands.forEach(function (c) { most = Math.max(most, c.area); });
+          cands = cands.filter(function (c) { return c.area >= most * 0.96; });
+          cands.forEach(function (c) { if (c.buttons > largest) { largest = c.buttons; pick = c; } });
+          cands.forEach(function (c) { if (c.name === "wide" && c.buttons >= largest * 0.85) pick = c; });
+          kind = pick.name;
+        } else if (Math.min(roomW / 650, roomH / 290) > Math.min(roomW / 320, roomH / 470) * 1.05) kind = "side";   // otherwise: whichever draws the buttons and words larger
+        sideBySide = kind === "side"; wide = kind === "wide";
+        var kD = wide ? wideW / WIDE_W : 1;                               // how much larger the wide strip's buttons are drawn than the road picture's own scale
+        H = sideBySide ? VIEW_H : (wide ? VIEW_H + WIDE_H * kD : VIEW_H + DASH_H);
+        W = sideBySide ? sideW : (wide ? wideW : stackW);
+        VW = sideBySide ? W - DW : W; OX = (W - DW) / 2;
+        TOP.x = sideBySide ? VW : OX; MID.x = (VW - DW) / 2; DASH.x = sideBySide ? VW : OX; DASH.y = sideBySide ? -DASH_H : 0;
+        BLOCKS = wide ? [{ x: 0, y: VIEW_H + 8 * kD, k: kD, from: VIEW_H, to: ROWS_CUT }, { x: DW * kD, y: VIEW_H, k: kD, from: ROWS_CUT, to: VIEW_H + DASH_H }]
+          : [{ x: DASH.x, y: DASH.y + VIEW_H, k: 1, from: VIEW_H, to: VIEW_H + DASH_H }];
+        PANEL_K = Math.min(1, H / 470); PANEL_X = (W - DW * PANEL_K) / 2;      // Settings is shrunk to fit a short picture
+        MX = Math.max(0, (VW - 320) / 2);                                       // the menus sit in the middle of the road picture
+        game.height = H; game.width = W;
+      }
+      // A point on the picture, as a point on the dashboard (measured as in the phone layout), or far off it.
+      function onDash(raw) {
+        for (var i = 0; i < BLOCKS.length; i++) {
+          var blk = BLOCKS[i], lx = (raw.x - blk.x) / blk.k, ly = (raw.y - blk.y) / blk.k + blk.from;
+          if (lx >= 0 && lx <= DW && ly >= blk.from && ly < blk.to) return { x: lx, y: ly };
+        }
+        return { x: -999, y: -999 };
+      }
+      function dashPoint(x, y) {                            // the other way: where a point of the dashboard is on the picture (used by the tests)
+        for (var i = 0; i < BLOCKS.length; i++) { var blk = BLOCKS[i]; if (y >= blk.from && y < blk.to) return { x: blk.x + x * blk.k, y: blk.y + (y - blk.from) * blk.k }; }
+        return { x: -999, y: -999 };
+      }
+      layout();
       var n = api.level;                                    // 0 for level 1, with no top level
       // ---- The road, in metres
       var CAM_BACK = 9, CAM_H = 5, FOCAL = 190, HORIZON = 108;   // the camera sits 9 m behind and 5 m above the car
@@ -2891,7 +2940,7 @@
         ctx.drawImage(dash.cv, 0, VIEW_H, DW, DASH_H);
       }
       // ---- The menus before the drive, drawn in a 320 by 290 box in the middle of the picture.
-      var MX = Math.max(0, (VW - 320) / 2), MY = 0;                        // over the road picture, which is always 290 tall
+      // (MX and MY, set with the layout above, put that box over the road picture, which is always 290 tall.)
       var M = { back: { x: 8, y: 6, w: 54, h: 24 }, play: { x: 160, y: 165, r: 38 }, career: { x: 20, y: 58, w: 280, h: 78 }, free: { x: 20, y: 148, w: 280, h: 78 },
         prev: { x: 66, y: 6, w: 62, h: 24 }, next: { x: 180, y: 6, w: 62, h: 24 }, go: { x: 70, y: 250, w: 180, h: 34 } };
       var ROWS = [["Place", "place", PL.places], ["Time of day", "time", PL.times], ["Weather", "weather", PL.weathers]];
@@ -3009,9 +3058,17 @@
         things3d: function () { return three.things || []; },
         lightPlan: lightPlan, lightShow: lightShow, lightForOncoming: lightForOncoming, wornSpot: wornSpot, crossAlong: crossAlong,     // what stood beside the road in the last picture (used by the tests)
         soundInfo: function () { return sound ? { state: sound.ac.state, notes: sound.notes, played: played } : null; },
-        buttons: B, dash: DASH, mid: MID,
+        buttons: B, dash: DASH, mid: MID, dashPoint: dashPoint, shape: function () { return wide ? "wide" : (sideBySide ? "side" : "stack"); },
         limitAt: limitAt, unlimitedAt: unlimitedAt, zoneOf: zoneOf, badZoneAt: badZoneAt, zoneAmount: zoneAmount, holeAhead: holeAhead, nextRoadAt: nextRoadAt, selfTop: selfTop, roadIndex: roadIndex, lanesAt: lanesAt, roadHalfAt: roadHalfAt,
 
+        // The window changed (the page tells the game so). Small changes, such as a tablet's
+        // address bar sliding away, are left alone; a real change of size picks the layout again.
+        relayout: function () {
+          var now = window.GameRoom ? window.GameRoom() : null;
+          if (now && roomWas && now.fill === roomWas.fill && Math.abs(now.w - roomWas.w) < roomWas.w * 0.04 && Math.abs(now.h - roomWas.h) < roomWas.h * 0.1) return false;
+          layout(); applyLayout(); dash.key = "";
+          return true;
+        },
         step: function (dt) {
           soundStep(dt);
           if (g.noteT > 0) g.noteT -= dt;
@@ -3035,7 +3092,7 @@
           ctx.restore();
           var col = api.col;
           ctx.fillStyle = col.paper;                           // the dashboard's background
-          if (sideBySide) ctx.fillRect(VW, 0, DW, H); else ctx.fillRect(0, VIEW_H, W, DASH_H);
+          if (sideBySide) ctx.fillRect(VW, 0, DW, H); else ctx.fillRect(0, VIEW_H, W, H - VIEW_H);
           ctx.save(); ctx.translate(TOP.x, TOP.y);             // the trip and route lines
           // Trip line across the top of the road picture
           ctx.fillStyle = col.card; ctx.globalAlpha = 0.85; ctx.fillRect(6, 6, 150, 22); ctx.globalAlpha = 1;
@@ -3123,16 +3180,21 @@
             ctx.fillText(askGo ? "Press Go to proceed" : "Stopping for traffic control", bx + 14 + (bw - 14) / 2, by + 20.5, bw - 40);
             ctx.textAlign = "left";
           }
-          ctx.restore(); ctx.save(); ctx.translate(DASH.x, DASH.y);
-          drawDash(ctx);
-          var limitHere = limitAt(g.s), tooFast = g.v * KMH >= limitHere + 10;
-          signFace(ctx, 76, set.region === "na" && limitShown(g.s) > 0 ? 436 : 438, set.region === "na" && limitShown(g.s) > 0 ? 11.5 : 14, limitShown(g.s));              // this road's speed limit
-          ctx.fillStyle = tooFast ? col.signal : col.ink; ctx.textAlign = "center";
-          ctx.font = "700 34px 'Bricolage Grotesque', 'Avenir Next', sans-serif";
-          ctx.fillText(String(shown(g.v)), 124, 450);
-          ctx.font = "400 11px 'Atkinson Hyperlegible', Arial, sans-serif";
-          ctx.fillStyle = col.muted; ctx.fillText(unitName(), 124, 463);
-          ctx.restore(); ctx.save(); ctx.translate(MID.x, MID.y);
+          ctx.restore();
+          BLOCKS.forEach(function (blk) {                      // the dashboard, one block at a time
+            ctx.save(); ctx.translate(blk.x, blk.y); ctx.scale(blk.k, blk.k); ctx.translate(0, -blk.from);
+            ctx.beginPath(); ctx.rect(0, blk.from, DW, blk.to - blk.from); ctx.clip();
+            drawDash(ctx);
+            var limitHere = limitAt(g.s), tooFast = g.v * KMH >= limitHere + 10;
+            signFace(ctx, 76, set.region === "na" && limitShown(g.s) > 0 ? 436 : 438, set.region === "na" && limitShown(g.s) > 0 ? 11.5 : 14, limitShown(g.s));              // this road's speed limit
+            ctx.fillStyle = tooFast ? col.signal : col.ink; ctx.textAlign = "center";
+            ctx.font = "700 34px 'Bricolage Grotesque', 'Avenir Next', sans-serif";
+            ctx.fillText(String(shown(g.v)), 124, 450);
+            ctx.font = "400 11px 'Atkinson Hyperlegible', Arial, sans-serif";
+            ctx.fillStyle = col.muted; ctx.fillText(unitName(), 124, 463);
+            ctx.restore();
+          });
+          ctx.save(); ctx.translate(MID.x, MID.y);
           if (g.over) {
             ctx.globalAlpha = 0.6; ctx.fillStyle = "#000000"; ctx.fillRect(-MID.x, 0, VW, VIEW_H); ctx.globalAlpha = 1;
             api.big(ctx, "Game over", DW / 2, 118, "signal");
@@ -3152,7 +3214,7 @@
           var raw = pos;
           if (g.screen !== "drive") { menuTap({ x: pos.x - MX, y: pos.y - MY }); return; }
           if (g.menu) { tapPanel({ x: (pos.x - PANEL_X) / PANEL_K, y: pos.y / PANEL_K }); return; }
-          pos = { x: pos.x - DASH.x, y: pos.y - DASH.y };    // measured from the corner of the dashboard
+          pos = onDash(raw);                                 // measured as on the phone layout of the dashboard
           if (g.over || g.done) { endTap({ x: raw.x - MID.x, y: raw.y - MID.y }); return; }
           if (backTap({ x: raw.x - MID.x, y: raw.y - MID.y })) return;   // the drive is over: only the round buttons do anything
           var id = e && e.pointerId !== undefined ? e.pointerId : 0, name = hit(pos);

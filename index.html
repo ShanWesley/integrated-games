@@ -188,10 +188,10 @@ h2 {
 }
 .pad button small { font-size: 12px; font-weight: 700; line-height: 1.1; }
 .pad button.held { border-color: var(--go); box-shadow: inset 0 0 0 2px var(--go); }
-@media (min-width: 700px) {            /* a tablet: bigger buttons, further apart */
-  .pad { max-width: 640px; gap: 10px; }
-  .pad button { min-height: 76px; font-size: 32px; }
-  .pad button small { font-size: 15px; }
+@media (min-width: 700px) {            /* a tablet: bigger buttons, further apart. In an expanded window --padk grows them with the picture. */
+  .pad { max-width: calc(640px * var(--padk, 1)); gap: calc(10px * var(--padk, 1)); }
+  .pad button { min-height: calc(76px * var(--padk, 1)); font-size: calc(32px * var(--padk, 1)); }
+  .pad button small { font-size: calc(15px * var(--padk, 1)); }
 }
 .pad [data-key="ArrowUp"] { grid-column: 2; grid-row: 1; }
 .pad [data-key="ArrowLeft"] { grid-column: 1; grid-row: 2; }
@@ -465,23 +465,36 @@ h2 {
   // ---- One round of one game
   var cur = null;                                       // the round being played, or null on the menu
   var mainEl = document.querySelector("main"), titleEl = document.querySelector("h1");
+  // How much room the game has. In an expanded window (a tablet, a large window, or one that has
+  // grown since the page opened, as when you press "expand") the game takes the whole height of
+  // the window and the page scrolls down to it. Otherwise it shares the height with the lines
+  // above and below it, as before.
+  var firstW = document.documentElement.clientWidth;
+  function gameRoom() {
+    var pageW = document.documentElement.clientWidth, pageH = window.innerHeight;
+    var touch = (navigator.maxTouchPoints || 0) > 0;
+    var fill = pageW >= 700 && (touch || pageW >= 900 || pageW > firstW * 1.2);
+    var topOfGame = canvas.getBoundingClientRect().top + window.scrollY;
+    if (!(topOfGame > 40)) topOfGame = 141;              // not on the page yet: where it will be
+    var h = Math.max(240, pageH - topOfGame - 92);
+    if (fill) h = Math.max(h, pageH - 16);
+    return { w: Math.min(pageW - 40, 2200), h: h, fill: fill, pageW: pageW, pageH: pageH };
+  }
+  window.GameRoom = gameRoom;                           // a game that picks its own shape asks this
   function fitCanvas() {
     if (!cur) return;
-    // The game is drawn as large as the window allows: as wide as fits, but never so tall that
-    // the game and the line under it run off the bottom. On a phone that is the full width; on
-    // a computer it fills the height of the window.
-    var pageW = document.documentElement.clientWidth, pageH = window.innerHeight, shape = cur.game.width / cur.game.height;
-    var topOfGame = canvas.getBoundingClientRect().top + window.scrollY;
-    var padH = cur.game.pad ? (pageW >= 700 ? 182 : 148) : 0;      // room for the arrow buttons under the picture
-    var roomW = Math.min(pageW - 40, 2200), roomH = Math.max(240, pageH - topOfGame - 92 - padH);
-    // A tablet is held further away than a phone, so there the game takes the whole height of the
-    // screen (the page scrolls down to it) instead of sharing the height with the lines above and below.
-    var tablet = pageW >= 700 && (navigator.maxTouchPoints || 0) > 0;
-    if (tablet) roomH = Math.max(roomH, pageH - 16 - padH);
-    var fit = Math.max(Math.min(400, roomW), Math.min(roomW, roomH * shape));   // never smaller than the old fixed size, even in a short window
+    // The game is drawn as large as the room allows: as wide as fits, but never so tall that
+    // it runs off the bottom. On a phone that is the full width; in a large window it fills the height.
+    var room = gameRoom(), pageW = room.pageW, shape = cur.game.width / cur.game.height, padBox = document.getElementById("pad");
+    function fitFor(padH) { var roomH = Math.max(240, room.h - padH); return Math.max(Math.min(400, room.w), Math.min(room.w, roomH * shape)); }   // never smaller than the old fixed size, even in a short window
+    var padK = 1, padBase = cur.game.pad ? (pageW >= 700 ? 182 : 148) : 0;      // room for the arrow buttons under the picture
+    var fit = fitFor(padBase);
+    // In an expanded window the arrow buttons under the picture grow with the picture, in the same proportion.
+    if (cur.game.pad && room.fill) { for (var pass = 0; pass < 3; pass++) { padK = Math.max(1, Math.min(1.8, fit / 640)); fit = fitFor(padBase * padK); } }
+    padBox.style.setProperty("--padk", padK.toFixed(3));
     mainEl.style.maxWidth = Math.max(440, Math.round(fit) + 40) + "px";
     canvas.style.width = Math.round(fit) + "px";
-    if (tablet) setTimeout(function () { if (cur) window.scrollTo(0, Math.max(0, canvas.getBoundingClientRect().top + window.scrollY - 8)); }, 0);
+    if (room.fill) setTimeout(function () { if (cur) window.scrollTo(0, Math.max(0, canvas.getBoundingClientRect().top + window.scrollY - 8)); }, 0);
     var w = canvas.clientWidth || cur.game.width;
     var dpr = Math.min(cur.game.maxDpr || 2, [2, 1.25, 1][quality], window.devicePixelRatio || 1);   // sharper than this costs speed for little gain
     dpr = Math.min(dpr, Math.max(1, 1700 / w));
@@ -489,6 +502,11 @@ h2 {
     if (cur.game.sharp) dpr = Math.min(3, window.devicePixelRatio || 1, Math.max(1, 3840 / w));          // a very large game is drawn a little less sharply, to stay smooth
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(w * cur.game.height / cur.game.width * dpr);
+  }
+  // The window changed size: a game that picks its own shape picks again, then the picture is fitted.
+  function onResize() {
+    if (cur && cur.inst && cur.inst.relayout && cur.inst.relayout()) canvas.style.aspectRatio = cur.game.width + " / " + cur.game.height;
+    fitCanvas();
   }
   function showLevel() {
     var p = prog(cur.game.id);
@@ -683,7 +701,7 @@ h2 {
   function forPage(e) { return !!(e.target && e.target.closest && e.target.closest("button, a, input, select, textarea")); }
   document.addEventListener("keydown", function (e) { if (!forPage(e)) sendKey(e, true); });
   document.addEventListener("keyup", function (e) { if (!forPage(e)) sendKey(e, false); });
-  window.addEventListener("resize", fitCanvas);
+  window.addEventListener("resize", onResize);
 
   readColours();
   route();
