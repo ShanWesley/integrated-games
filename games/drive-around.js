@@ -653,7 +653,9 @@
         var before = q >= 1 ? lanesCache[q] : lanesAfter(-1);
         while (todo.length) {
           // A road loses at most two lanes at a junction, and only where its right lanes can turn off.
-          var m = todo.pop(), h = hash(m * 4.7 + n * 1.9 + 6), want = Math.max(before - 2, h < 0.36 ? 1 : (h < 0.6 ? 2 : (h < 0.84 ? 3 : 4)));
+          // Where it loses two (four lanes down to two), two lanes turn right side by side.
+          var m = todo.pop(), h = hash(m * 4.7 + n * 1.9 + 6), want = Math.max(before - 2, h < (before === 3 ? 0.36 : 0.5) ? 1 : (h < 0.6 ? 2 : (h < 0.84 ? 3 : 4)));     // (a three-lane road cannot become one lane, so the others do a little more often)
+          if (before === 3 && want === 1) want = 2;            // two lanes turn right there, and two lanes cannot turn into a one-lane road
           if (want < before && !sidesOf(m).right) want = before;
           before = lanesCache[m] = want;
         }
@@ -1344,17 +1346,20 @@
       function beginTurn(k, dir, start) {
         // Starting the turn late makes it tighter, so that it still comes out on the side road's own lanes.
         var radius = Math.max(6, turnRadius(k, dir) - (start - (junctionAt(k) - TURN_LEAD))), lanesNew = lanesAfter(k);
-        // A turn comes out in the nearest lane of the new road: its right-hand lane after a right
-        // turn, its left-hand lane after a left turn, however many lanes it has. That holds whoever
-        // is steering. The car follows a set path round the corner (see turnPath), so it arrives in
-        // that lane instead of sliding over to it afterwards.
-        var from = nearestLane(), into = dir > 0 ? lanesNew - 1 : 0;
-        g.turning = { k: k, dir: dir, start: start, len: radius * Math.PI / 2, lane: into, x0: g.x, lanesFrom: lanesAt(g.s) }; g.turns++;
-        if (g.centring) g.lane = Math.min(g.lane, lanesNew - 1);
-        // Self-driving turns into the nearest lane of the new road: the right lane after a right turn, the left lane after a left turn.
-        if (selfDriving() && g.centring) { g.lane = dir > 0 ? into : 0; g.turning.lane = g.lane; g.laneWait = Math.max(g.laneWait || 0, g.turning.len / 6 + 3); }     // and stays in it for a moment after
+        // A turn keeps you in your own place on the new road. From the lane next to the kerb you
+        // come out in the lane next to the kerb: the right-hand lane after a right turn, the
+        // left-hand lane after a left turn. Where two lanes turn together, the lane beside it comes
+        // out in the lane beside that one, so the two cars stay side by side all the way round and
+        // neither cuts across the other. (If the new road has too few lanes for that, you get the
+        // last one it has.) That holds whoever is steering. The car follows a set path round the
+        // corner (see turnPath), so it arrives in that lane instead of sliding over to it afterwards.
+        var from = nearestLane(), lanesOld = lanesAt(g.s);
+        var into = dir > 0 ? clamp(lanesNew - 1 - (lanesOld - 1 - from), 0, lanesNew - 1) : clamp(from, 0, lanesNew - 1);
+        g.turning = { k: k, dir: dir, start: start, len: radius * Math.PI / 2, lane: into, x0: g.x, lanesFrom: lanesOld }; g.turns++;
+        if (g.centring) g.lane = into;                         // lane centring, or Self-driving, holds that lane out of the corner
+        if (selfDriving() && g.centring) g.laneWait = Math.max(g.laneWait || 0, g.turning.len / 6 + 3);      // and Self-driving stays in it for a moment after
         // The lanes it swings across on the way belong to the new road: nobody is alongside in them yet.
-        if (dir > 0 && into > from) g.cars.forEach(function (c) { if (c.lane > from && c.lane <= into && c.s - g.s > -14 && c.s - g.s < g.turning.len + 24) placeCar(c, 300, 430); });
+        if (into !== from) g.cars.forEach(function (c) { if (c.lane !== from && c.lane >= Math.min(from, into) && c.lane <= Math.max(from, into) && c.s - g.s > -14 && c.s - g.s < g.turning.len + 24) placeCar(c, 300, 430); });
         // Turning onto a road with fewer lanes, you have to move over as you go round. The cars beside
         // you in that lane carry straight on instead of turning with you, so the lane is yours.
         if (nearestLane() > lanesNew - 1) g.cars.forEach(function (c) { if (c.lane >= lanesNew - 1 && Math.abs(c.s - g.s) < 32) placeCar(c, 300, 430); });
