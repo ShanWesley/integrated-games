@@ -137,8 +137,13 @@
         // it lies thicker. Here and there it has gathered into a puddle, a flat mirror with rings
         // spreading where the drops land. Close to you the drops splash up as tiny pale specks.
         "    if (uWet > 0.0) {",
-        "      float film = uWet * (0.3 + 0.4 * blotch(gp * 1.1, 1100.0));",
-        "      col = mix(col, uSky, film * (0.08 + 0.5 * graze));",
+        "      col *= 1.0 - 0.3 * uWet;",                                             // wet tarmac is darker, which is what makes its shine stand out
+        "      float film = uWet * (0.5 + 0.4 * blotch(gp * 1.1, 1100.0));",
+        "      col = mix(col, uSky, film * (0.05 + 0.85 * graze));",
+        // The slick, glassy look of a wet road: long streaks of light lying on it towards the
+        // light, and glints off the film of water close to you.
+        "      float streak = blotch(vec2(gp.x * 2.6, gp.y * 0.07), 70.0);",
+        "      col += uSunCol * (pow(max(H.y, 0.0), 26.0) * (0.12 + 0.75 * streak * streak) + pow(max(dot(N, H), 0.0), 60.0) * 0.15 * clamp(1.0 - far / 60.0, 0.0, 1.0)) * uWet * gloss * min(1.0, uSheen * 1.6 + 0.12);",
         "      float deep = blotch(gp * vec2(0.5, 0.2) + 5.3, 200.0), pud = smoothstep(0.73, 0.76, deep) * uWet;",
         "      vec2 rq = gp * 1.7, rc = floor(rq), rf = fract(rq) - 0.5; rc.y = mod(rc.y, 1700.0);",
         "      float ph = fract(uTime * 1.1 + grit(rc) * 7.0);",

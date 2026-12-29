@@ -92,7 +92,7 @@
       L.roadA = mix(L.roadA, "#14181d", 0.4); L.roadB = mix(L.roadB, "#14181d", 0.4);      // a wet road is darker
       if (!L.dark) { L.fog = mix(cloud, "#ffffff", 0.3); L.fogNear = 50; L.fogFar = 230; }
       L.sun *= 0.35; L.amb *= 0.9;
-      L.sheen *= 0.5; L.mirror = Math.min(0.75, L.mirror * 1.9);      // a wet road mirrors the sky
+      L.sheen *= 0.6; L.mirror = Math.min(0.85, L.mirror * 2.2);      // a wet road shines, and mirrors the sky
     }
     return L;
   }
@@ -172,23 +172,30 @@
   // just here (0 thin, 1 a fog bank) and L.heavy how heavy the rain is (0 steady, 1 a downpour).
   function weather(ctx, L, VW, VIEW_H, HORIZON, t, speed) {
     if (L.weather === "fog") {
-      var thick = L.thick === undefined ? 0.4 : L.thick, k = 0.55 + 0.9 * thick;
+      // A pale veil, thickest along the horizon. "mist" says how much of it there is today: next
+      // to nothing when you can see for kilometres, a lot when you can see 200 m.
+      var thick = L.thick === undefined ? 0.4 : L.thick, veil = L.mist === undefined ? 1 : L.mist, k = (0.55 + 0.9 * thick) * veil;
       var mist = ctx.createLinearGradient(0, HORIZON - 30, 0, VIEW_H), c = parts(L.fog), rgb = c[0] + "," + c[1] + "," + c[2];
       mist.addColorStop(0, "rgba(" + rgb + "," + Math.min(0.9, 0.5 * k).toFixed(3) + ")"); mist.addColorStop(0.25, "rgba(" + rgb + "," + Math.min(0.92, 0.62 * k).toFixed(3) + ")");
-      mist.addColorStop(0.7, "rgba(" + rgb + "," + Math.min(0.6, 0.15 * k + 0.2 * thick * thick).toFixed(3) + ")"); mist.addColorStop(1, "rgba(" + rgb + "," + Math.min(0.4, 0.04 + 0.17 * thick * thick).toFixed(3) + ")");
+      mist.addColorStop(0.7, "rgba(" + rgb + "," + Math.min(0.6, 0.15 * k + 0.2 * thick * thick).toFixed(3) + ")"); mist.addColorStop(1, "rgba(" + rgb + "," + Math.min(0.4, 0.04 * veil + 0.17 * thick * thick).toFixed(3) + ")");
       ctx.fillStyle = mist; ctx.fillRect(0, 0, VW, VIEW_H);
     } else if (L.weather === "rain") {
       var heavy = L.heavy || 0;
-      ctx.fillStyle = L.dark ? "rgba(8,12,18," + (0.18 + 0.2 * heavy).toFixed(3) + ")" : "rgba(70,84,98," + (0.2 + 0.22 * heavy).toFixed(3) + ")"; ctx.fillRect(0, 0, VW, VIEW_H);
-      // The rain falls straight down: plumb lines, longer and closer together in a downpour.
-      ctx.strokeStyle = L.dark ? "rgba(190,205,225," + (0.32 + 0.2 * heavy).toFixed(3) + ")" : "rgba(235,242,250," + (0.5 + 0.25 * heavy).toFixed(3) + ")"; ctx.lineWidth = 1; ctx.beginPath();
-      var count = Math.round(VW * (0.42 + 0.6 * heavy));
-      for (var i = 0; i < count; i++) {
-        var fall = 420 + hash(i) * 280, len = (9 + hash(i + 50) * 11) * (1 + 0.6 * heavy);
-        var x = hash(i + 9) * VW, y = ((hash(i + 70) * VIEW_H + t * fall) % (VIEW_H + 30)) - 15;
-        ctx.moveTo(x, y); ctx.lineTo(x, y + len);
-      }
-      ctx.stroke();
+      ctx.fillStyle = L.dark ? "rgba(8,12,18," + (0.12 + 0.2 * heavy).toFixed(3) + ")" : "rgba(70,84,98," + (0.13 + 0.22 * heavy).toFixed(3) + ")"; ctx.fillRect(0, 0, VW, VIEW_H);
+      // The rain falls straight down, and you look through it: fine, faint streaks. Most of it is
+      // far off (tiny, pale, slow across the picture); a little is nearer (longer and quicker).
+      // A downpour brings more of it, and longer streaks.
+      var pale = L.dark ? "190,205,225" : "236,243,250";
+      [[0.62, 2.2, 3.2, 150, 0.5, 0.15], [0.3, 4, 4, 250, 0.7, 0.2], [0.1, 7, 6, 400, 0.9, 0.24]].forEach(function (layer, n) {
+        ctx.strokeStyle = "rgba(" + pale + "," + (layer[5] * (L.dark ? 0.75 : 1) * (1 + 0.5 * heavy)).toFixed(3) + ")"; ctx.lineWidth = layer[4]; ctx.beginPath();
+        var count = Math.round(VW * (0.9 + 0.9 * heavy) * layer[0]);
+        for (var i = 0; i < count; i++) {
+          var id = i + n * 1000, fall = layer[3] * (0.8 + 0.4 * hash(id)), len = (layer[1] + hash(id + 50) * layer[2]) * (1 + 0.5 * heavy);
+          var x = hash(id + 9) * VW, y = ((hash(id + 70) * VIEW_H + t * fall) % (VIEW_H + 30)) - 15;
+          ctx.moveTo(x, y); ctx.lineTo(x, y + len);
+        }
+        ctx.stroke();
+      });
     }
   }
 
