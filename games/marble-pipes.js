@@ -38,7 +38,7 @@
     id: "marble-pipes",
     name: "Marble pipes",
     tagline: "Open the box, turn the pipes so the marble rolls into the cup, or build your own run.",
-    how: "The game opens on its home page. Tap a background to choose the place you play in: all six are free, and your choice is remembered. Tap the Hand button to play with your left or right hand. Then tap the round play button and choose a level on the level page: a level opens when the one before it is finished, and a finished level shows your best time. You are then standing in the room, with a clear plastic box on the floor in front of you. Every level has its own box, with that level's pipes inside. Press the down arrow (under the picture, or on the keyboard) to sit down by the box, then tap the lid to open it: the marble run builds itself out of the box. The up arrow stands you up again. Levels: tap a pipe and your hand turns it. The pipes come in many colours; the ones joined to the funnel turn green. When they lead all the way to the cup, tap Drop marble. Build: tap Build your own run on the level page, open its box, pick Straight, Bend or Erase, and tap squares to lay your own pipes. Tapping a pipe with the same tool turns it. A marble rolls down and sideways but never uphill. Space or Enter starts the game, opens the box, and then drops the marble. The arrow button at the top left goes back to the level page, and Back there goes to the home page; the Escape key does the same. In summer places you hear a breeze and birds, and in winter places the wind and the snow.",
+    how: "The game opens on its home page. Tap a background to choose the place you play in: all six are free, and your choice is remembered. Tap the Hand button to play with your left or right hand; the i beside it says what it is for. Then tap the round play button and choose a level on the level page: a level opens when the one before it is finished, and a finished level shows your best time. You are then standing in the room, with a clear plastic box on the floor in front of you. Every level has its own box, with that level's pipes inside. Press the down arrow (under the picture, or on the keyboard) to sit down by the box, then tap the lid to open it: the marble run builds itself out of the box. The up arrow stands you up again. Levels: tap a pipe and your hand turns it. The pipes come in many colours; the ones joined to the funnel turn green. When they lead all the way to the cup, tap Drop marble. Build: tap Build your own run on the level page, open its box, pick Straight, Bend or Erase, and tap squares to lay your own pipes. Tapping a pipe with the same tool turns it. A marble rolls down and sideways but never uphill. Space or Enter starts the game, opens the box, and then drops the marble. The arrow button at the top left goes back to the level page, and Back there goes to the home page; the Escape key does the same. In summer places you hear a breeze and birds, and in winter places the wind and the snow.",
     width: 320,
     height: 430,
     wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
@@ -58,7 +58,7 @@
       var M_BACK = { x: 8, y: 6, w: 54, h: 24 }, M_PREV = { x: 66, y: 6, w: 62, h: 24 }, M_NEXT = { x: 250, y: 6, w: 62, h: 24 }, M_BUILD = { x: 50, y: 338, w: 220, h: 36 };
       function levelBox(k) { return { x: 12 + (k % 4) * 76, y: 62 + Math.floor(k / 4) * 88, w: 68, h: 74 }; }
       // The home page: the play button, the hand button, and the six places.
-      var PLAY = { x: 160, y: 128, r: 36 }, HAND = { x: 100, y: 180, w: 120, h: 26 }, PLACE_Y = 248, PLACE_W = 148, PLACE_H = 44, PLACE_GAP = 8;
+      var PLAY = { x: 160, y: 128, r: 36 }, HAND = { x: 88, y: 180, w: 112, h: 26 }, HAND_INFO = { x: 208, y: 180, w: 26, h: 26 }, PLACE_Y = 248, PLACE_W = 148, PLACE_H = 44, PLACE_GAP = 8;
       function placeBox(k) { return { x: 8 + (k % 2) * (PLACE_W + PLACE_GAP), y: PLACE_Y + Math.floor(k / 2) * (PLACE_H + PLACE_GAP), w: PLACE_W, h: PLACE_H }; }
       var GRID_TOP = 58, GRID_MAX = 300;                   // the board sits below the funnel
       var BTN_Y = H - 38, BTN_H = 30;
@@ -371,7 +371,7 @@
       }
 
       // ---- The home page: the room behind, and over it the play button, the hand and the six places.
-      function goHome(on) { g.home = atHome = on; g.pick = atLevels = !on; g.page = Math.floor(n / 12); g.note = ""; g.noteT = 0; sfx("tap"); }     // leaving the home page takes you to the level page
+      function goHome(on) { g.handNote = false; g.home = atHome = on; g.pick = atLevels = !on; g.page = Math.floor(n / 12); g.note = ""; g.noteT = 0; sfx("tap"); }     // leaving the home page takes you to the level page
       // ---- The level page: choose a level, or your own run. The levels never end; it lists twelve at a time.
       function pages() { return Math.floor(api.top / 12) + 1; }
       function span(pg) { return (pg * 12 + 1) + "\u2013" + (pg * 12 + 12); }
@@ -435,6 +435,9 @@
         ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
         ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(PLAY.x - 11, PLAY.y - 18); ctx.lineTo(PLAY.x + 20, PLAY.y); ctx.lineTo(PLAY.x - 11, PLAY.y + 18); ctx.closePath(); ctx.fill();
         button(ctx, HAND, "Hand: " + place.hand, false);
+        ctx.fillStyle = "#1f7ae0"; ctx.beginPath(); ctx.arc(HAND_INFO.x + 13, HAND_INFO.y + 13, 13, 0, Math.PI * 2); ctx.fill();      // a round blue i, as in Pressure wall
+        ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "italic 700 17px Georgia, 'Times New Roman', serif";
+        ctx.fillText("i", HAND_INFO.x + 13, HAND_INFO.y + 14); ctx.textBaseline = "alphabetic";
         ctx.fillStyle = "#ffffff"; ctx.font = "700 14" + font; ctx.textAlign = "left"; ctx.fillText("Background", 10, PLACE_Y - 9);
         ctx.textAlign = "right"; ctx.font = "400 11.5" + font; ctx.fillText("all free", W - 10, PLACE_Y - 9);
         PLACES.forEach(function (q, k) {
@@ -447,9 +450,19 @@
           ctx.textAlign = "left"; ctx.fillStyle = col.ink; ctx.font = (on ? "700 " : "400 ") + "12" + font; ctx.fillText(q[1], b.x + 42, b.y + (on ? 20 : 26), b.w - 48);
           if (on) { ctx.fillStyle = col.go; ctx.font = "700 10.5" + font; ctx.fillText("In use", b.x + 42, b.y + 34); }
         });
+        if (g.handNote) {                                  // what the Hand button means, on a small card above it
+          var lines = ["This is the hand you turn the pipes with.", "Tap the button to switch between your", "left and right hand. It is only for looks:", "the game plays the same with either,", "and your choice is remembered."];
+          var cardH = 16 + lines.length * 15, cardY = HAND.y - cardH - 8;
+          ctx.globalAlpha = 0.97; ctx.fillStyle = col.card; ctx.fillRect(34, cardY, 252, cardH); ctx.globalAlpha = 1;
+          ctx.strokeStyle = "#1f7ae0"; ctx.lineWidth = 2; ctx.strokeRect(34, cardY, 252, cardH);
+          ctx.fillStyle = col.ink; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.font = "12.5" + font;
+          lines.forEach(function (t, i) { ctx.fillText(t, 160, cardY + 20 + i * 15); });
+        }
       }
       function homeTap(pos) {
         var dx = pos.x - PLAY.x, dy = pos.y - PLAY.y;
+        if (g.handNote) { g.handNote = false; sfx("tap"); return; }      // any tap closes the note about the Hand button
+        if (inside(pos, HAND_INFO)) { g.handNote = true; sfx("tap"); return; }
         if (dx * dx + dy * dy <= (PLAY.r + 6) * (PLAY.r + 6)) { goHome(false); return; }
         if (inside(pos, HAND)) { place.hand = place.hand === "left" ? "right" : "left"; keepPlace(); sfx("tap"); return; }
         for (var k = 0; k < PLACES.length; k++) { var b = placeBox(k); if (pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h) { choosePlace(PLACES[k][0]); return; } }
@@ -458,7 +471,7 @@
       return {
         state: g,
         place: place,
-        layout: { BACK: B_BACK, M_BACK: M_BACK, M_BUILD: M_BUILD, levelBox: levelBox, TAB_Y: TAB_Y, DROP: DROP, TOOLS: TOOLS, FLAT_BOX: FLAT_BOX, PLAY: PLAY, HAND: HAND, placeBox: placeBox, PLACES: PLACES },
+        layout: { BACK: B_BACK, M_BACK: M_BACK, M_BUILD: M_BUILD, levelBox: levelBox, TAB_Y: TAB_Y, DROP: DROP, TOOLS: TOOLS, FLAT_BOX: FLAT_BOX, PLAY: PLAY, HAND: HAND, HAND_INFO: HAND_INFO, placeBox: placeBox, PLACES: PLACES },
         destroy: function () { clearTimeout(window.WALL_AIR_T); window.WALL_AIR_T = setTimeout(function () { if (window.Sfx && window.Sfx.ambient) window.Sfx.ambient(null); }, 400); },      // the sound of the place stops when you leave (not between levels)
         cellCentre: centre,
         solves: function (grid) { return trace(grid).ok; },
