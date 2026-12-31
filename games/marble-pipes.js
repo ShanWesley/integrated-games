@@ -8,8 +8,18 @@
 // (see wall-pov.js). Every level comes in its own clear plastic box, standing on the floor in
 // front of you with the pipes inside. Sit down by it with the down arrow, tap the lid to open
 // it, and the run builds itself out of the box. Then you turn the pipes by hand.
+//
+// The game opens on its home page, where you choose the place you play in. They are the same
+// six places as in Pressure wall, and here all of them are free.
 (function () {
   var seated = false;                                    // once you have sat down you stay sitting, from one level to the next
+  var atHome = true;                                     // the home page shows when the game is opened, and again when you tap Home
+  var PLACE_KEY = "relaxing-marble-place-v1";            // the place and the hand you chose are remembered in this browser
+  var PLACES = [["home", "Home", "#b8905f"], ["plain", "Plain", "#d9d4c8"], ["balcony-summer", "Balcony, summer", "#5aa7e0"], ["balcony-winter", "Balcony, winter", "#b7c6d6"], ["bedroom-summer", "Bedroom, summer", "#7fb0c9"], ["bedroom-winter", "Bedroom, winter", "#b9483c"]];
+  // What you hear in each place: a breeze and birds in summer, snow and wind in winter. Indoors it comes through the window.
+  var AIR = { "home": "birds-in", "balcony-summer": "birds", "balcony-winter": "snow", "bedroom-summer": "birds-in", "bedroom-winter": "snow-in" };
+  // The colours the pipes come in. None of them is green: green means "joined to the funnel".
+  var PIPE_COLOURS = ["#2f6fc4", "#d9534f", "#e58a3a", "#e0b21c", "#8a5cc2", "#d2579a", "#1c9fb5", "#5d6b7a"];
   var MODE_KEY = "relaxing-marble-mode-v1";              // the tab you last used is remembered in this browser
   var savedMode = "levels";
   try { if (localStorage.getItem(MODE_KEY) === "build") savedMode = "build"; } catch (e) {}
@@ -27,7 +37,7 @@
     id: "marble-pipes",
     name: "Marble pipes",
     tagline: "Open the box, turn the pipes so the marble rolls into the cup, or build your own run.",
-    how: "You are standing in a room, with a clear plastic box on the floor in front of you. Every level has its own box, with that level's pipes inside. Press the down arrow (under the picture, or on the keyboard) to sit down by the box, then tap the lid to open it: the marble run builds itself out of the box. The up arrow stands you up again. Levels: tap a pipe and your hand turns it. Pipes joined to the funnel turn green. When they lead all the way to the cup, tap Drop marble. Build: tap the Build tab, open its box, pick Straight, Bend or Erase, and tap squares to lay your own pipes. Tapping a pipe with the same tool turns it. A marble rolls down and sideways but never uphill. Space or Enter opens the box, and then drops the marble. The room and the hand are the ones you chose in Pressure wall.",
+    how: "The game opens on its home page. Tap a background to choose the place you play in: all six are free, and your choice is remembered. Tap the Hand button to play with your left or right hand. Then tap the round play button. You are standing in the room, with a clear plastic box on the floor in front of you. Every level has its own box, with that level's pipes inside. Press the down arrow (under the picture, or on the keyboard) to sit down by the box, then tap the lid to open it: the marble run builds itself out of the box. The up arrow stands you up again. Levels: tap a pipe and your hand turns it. The pipes come in many colours; the ones joined to the funnel turn green. When they lead all the way to the cup, tap Drop marble. Build: tap the Build tab, open its box, pick Straight, Bend or Erase, and tap squares to lay your own pipes. Tapping a pipe with the same tool turns it. A marble rolls down and sideways but never uphill. Space or Enter starts the game, opens the box, and then drops the marble. Home, at the top right, goes back to the home page. In summer places you hear a breeze and birds, and in winter places the wind and the snow.",
     width: 320,
     height: 430,
     pad: { up: "stand up", down: "sit down" },           // two arrow buttons under the picture
@@ -41,6 +51,10 @@
       var W = 320, H = 430;
       var TABS = [{ mode: "levels", label: "Levels", x: 8 }, { mode: "build", label: "Build", x: 88 }];
       var TAB_Y = 6, TAB_W = 76, TAB_H = 24;
+      var HOME = { x: 252, y: TAB_Y, w: 60, h: TAB_H };     // back to the home page
+      // The home page: the play button, the hand button, and the six places.
+      var PLAY = { x: 160, y: 128, r: 36 }, HAND = { x: 100, y: 180, w: 120, h: 26 }, PLACE_Y = 248, PLACE_W = 148, PLACE_H = 44, PLACE_GAP = 8;
+      function placeBox(k) { return { x: 8 + (k % 2) * (PLACE_W + PLACE_GAP), y: PLACE_Y + Math.floor(k / 2) * (PLACE_H + PLACE_GAP), w: PLACE_W, h: PLACE_H }; }
       var GRID_TOP = 58, GRID_MAX = 300;                   // the board sits below the funnel
       var BTN_Y = H - 38, BTN_H = 30;
       var DROP = { x: 228, y: BTN_Y, w: 86, h: BTN_H };
@@ -54,15 +68,20 @@
       var n = api.level;                                   // 0 for level 1, with no top level
       var LIDS = ["#d9534f", "#e58a3a", "#e0b21c", "#2f8f5b", "#1c8fa3", "#2f6fc4", "#6b4fa8", "#c2548f"];      // each level's box has its own lid colour
       var FLAT_BOX = { x: 70, y: 196, w: 180, h: 96 };     // where the box is drawn when there is no 3D
-      // The room and the hand are the ones chosen in Pressure wall.
+      // The place and the hand: your own choice here if you have made one, otherwise the ones from Pressure wall.
       var place = { bg: "home", hand: "right" };
-      try {
-        var wallSaved = JSON.parse((window.Store ? window.Store.get("relaxing-wall-shop-v1") : localStorage.getItem("relaxing-wall-shop-v1")) || "null");
+      function isPlace(id) { return PLACES.some(function (q) { return q[0] === id; }); }
+      function read(key) { try { return JSON.parse((window.Store ? window.Store.get(key) : localStorage.getItem(key)) || "null"); } catch (e) { return null; } }
+      (function () {
+        var mine = read(PLACE_KEY), wallSaved = read("relaxing-wall-shop-v1");
         if (wallSaved && typeof wallSaved === "object") {
-          if (typeof wallSaved.bg === "string" && wallSaved.owned && wallSaved.owned.indexOf(wallSaved.bg) >= 0 && /^(plain|home|balcony-(summer|winter)|bedroom-(summer|winter))$/.test(wallSaved.bg)) place.bg = wallSaved.bg;
+          if (isPlace(wallSaved.bg) && wallSaved.owned && wallSaved.owned.indexOf(wallSaved.bg) >= 0) place.bg = wallSaved.bg;
           if (wallSaved.hand === "left") place.hand = "left";
         }
-      } catch (e) {}
+        if (mine && typeof mine === "object") { if (isPlace(mine.bg)) place.bg = mine.bg; if (mine.hand === "left" || mine.hand === "right") place.hand = mine.hand; }
+      })();
+      function keepPlace() { try { var text = JSON.stringify(place); if (window.Store) window.Store.set(PLACE_KEY, text); else localStorage.setItem(PLACE_KEY, text); } catch (e) {} }
+      if (api.fresh) atHome = true;                        // just opened from the menu: start on the home page
 
       var g = {
         mode: savedMode, cols: 4, rows: 5, cell: 38, ox: 0, oy: GRID_TOP,
@@ -74,6 +93,8 @@
         lid: false, openK: 0,                // the lid has been lifted, and how far off it is (0 shut to 1 off)
         built: 0, need: 1, ready: false,     // seconds since the run began to build itself, how long that takes, and whether it is done
         aim: null, aimT: 0,                  // what your hand is reaching for, and for how much longer
+        home: atHome, lookK: atHome ? 1 : 0, // on the home page, and how far your head is up to look round the room (0 down at the box to 1 up)
+        tint: [],                            // the colour of the pipe in each square
         token: {}, three: false
       };
 
@@ -171,6 +192,9 @@
         try { localStorage.setItem(MODE_KEY, mode); } catch (e) {}
         g.roll = null; g.fall = null; g.note = ""; g.noteT = 0; g.tries = 0; g.cleared = false;
         if (mode === "build") makeBuild(); else makeLevel();
+        // Every square has its pipe colour ready: no two neighbours alike, so the run is easy to read.
+        g.tint = [];
+        for (var tr = 0; tr < g.rows; tr++) { g.tint.push([]); for (var tc = 0; tc < g.cols; tc++) { var pick = rand(PIPE_COLOURS.length); for (var again = 0; again < 6 && ((tc && g.tint[tr][tc - 1] === PIPE_COLOURS[pick]) || (tr && g.tint[tr - 1][tc] === PIPE_COLOURS[pick])); again++) pick = (pick + 1 + rand(PIPE_COLOURS.length - 1)) % PIPE_COLOURS.length; g.tint[tr].push(PIPE_COLOURS[pick]); } }
         // A new box, with its lid on.
         g.lid = false; g.openK = 0; g.built = 0; g.ready = false; g.aim = null; g.aimT = 0; g.token = {};
         refresh();
@@ -273,8 +297,8 @@
         var ok = view.drawRun(ctx, {
           W: W, H: H, token: g.token, bg: place.bg, paper: col.paper, dark: !!(window.RelaxBackground && window.RelaxBackground.isDark && window.RelaxBackground.isDark()), reduce: api.reduceMotion, hand: place.hand,
           label: g.mode === "build" ? "Build" : "Level " + (n + 1), lid: g.mode === "build" ? "#7d8791" : LIDS[n % LIDS.length],
-          cols: g.cols, rows: g.rows, grid: g.grid, joined: g.joined, startCol: g.startCol, cupCol: g.cupCol,
-          sit: g.sitK, open: g.openK, built: g.built, marble: marble,
+          cols: g.cols, rows: g.rows, grid: g.grid, joined: g.joined, tint: g.tint, startCol: g.startCol, cupCol: g.cupCol,
+          sit: g.sitK, look: g.lookK, open: g.openK, built: g.built, marble: marble,
           aim: g.aimT > 0 ? g.aim : null, push: g.aimT > 0 ? clamp((0.55 - g.aimT) / 0.12, 0, 1) * clamp(g.aimT / 0.15, 0, 1) : 0,
           go: col.go, pipe: col.brick, ball: col.signal, ink: col.ink
         });
@@ -327,7 +351,7 @@
               ctx.quadraticCurveTo(m.x, m.y, ends[1].x, ends[1].y);   // a straight pipe comes out straight, a bend comes out curved
               ctx.stroke();
             }
-            ctx.strokeStyle = g.joined[cc + "," + rr] ? col.go : col.brick;
+            ctx.strokeStyle = g.joined[cc + "," + rr] ? col.go : (g.tint[rr] && g.tint[rr][cc]) || col.brick;
             ctx.lineWidth = cell * 0.46; tube();
             ctx.globalAlpha = 0.28; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = cell * 0.14; tube();   // a shine along the pipe
             ctx.globalAlpha = 1;
@@ -340,9 +364,45 @@
         else drawMarble(ctx, fx, g.oy - 20);
       }
 
+      // ---- The home page: the room behind, and over it the play button, the hand and the six places.
+      function goHome(on) { g.home = atHome = on; g.note = ""; g.noteT = 0; sfx("tap"); }
+      function choosePlace(id) { if (place.bg !== id) { place.bg = id; keepPlace(); } sfx("tap"); }
+      function drawHome(ctx) {
+        var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif";
+        if (!g.three) { ctx.fillStyle = col.paper; ctx.fillRect(0, 0, W, H); }
+        var shade = ctx.createLinearGradient(0, 0, 0, H); shade.addColorStop(0, "rgba(0,0,0,0.46)"); shade.addColorStop(0.2, "rgba(0,0,0,0.16)"); shade.addColorStop(0.5, "rgba(0,0,0,0.2)"); shade.addColorStop(0.62, "rgba(0,0,0,0.5)"); shade.addColorStop(1, "rgba(0,0,0,0.56)");
+        ctx.fillStyle = shade; ctx.fillRect(0, 0, W, H);
+        ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = "#ffffff";
+        ctx.font = "700 26px 'Bricolage Grotesque', 'Avenir Next', sans-serif"; ctx.fillText("Marble pipes", W / 2, 58);
+        ctx.fillStyle = col.go; ctx.beginPath(); ctx.arc(PLAY.x, PLAY.y, PLAY.r, 0, Math.PI * 2); ctx.fill();          // the play button
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(PLAY.x - 11, PLAY.y - 18); ctx.lineTo(PLAY.x + 20, PLAY.y); ctx.lineTo(PLAY.x - 11, PLAY.y + 18); ctx.closePath(); ctx.fill();
+        button(ctx, HAND, "Hand: " + place.hand, false);
+        ctx.fillStyle = "#ffffff"; ctx.font = "700 14" + font; ctx.textAlign = "left"; ctx.fillText("Background", 10, PLACE_Y - 9);
+        ctx.textAlign = "right"; ctx.font = "400 11.5" + font; ctx.fillText("all free", W - 10, PLACE_Y - 9);
+        PLACES.forEach(function (q, k) {
+          var b = placeBox(k), on = place.bg === q[0];
+          ctx.fillStyle = on ? col.paper : col.card; ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeStyle = on ? col.go : col.line; ctx.lineWidth = on ? 3 : 1.5; ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.fillStyle = q[0] === "plain" ? col.paper : q[2]; ctx.fillRect(b.x + 7, b.y + 8, 28, 28); ctx.strokeStyle = col.line; ctx.lineWidth = 1; ctx.strokeRect(b.x + 7, b.y + 8, 28, 28);      // a chip of the place's colour
+          if (/winter/.test(q[0])) { ctx.fillStyle = "#ffffff"; [[13, 15], [24, 12], [29, 22], [15, 26], [22, 31]].forEach(function (f) { ctx.beginPath(); ctx.arc(b.x + f[0], b.y + f[1], 1.6, 0, Math.PI * 2); ctx.fill(); }); }
+          else if (/summer/.test(q[0])) { ctx.fillStyle = "#ffe08a"; ctx.beginPath(); ctx.arc(b.x + 27, b.y + 16, 5, 0, Math.PI * 2); ctx.fill(); }
+          ctx.textAlign = "left"; ctx.fillStyle = col.ink; ctx.font = (on ? "700 " : "400 ") + "12" + font; ctx.fillText(q[1], b.x + 42, b.y + (on ? 20 : 26), b.w - 48);
+          if (on) { ctx.fillStyle = col.go; ctx.font = "700 10.5" + font; ctx.fillText("In use", b.x + 42, b.y + 34); }
+        });
+      }
+      function homeTap(pos) {
+        var dx = pos.x - PLAY.x, dy = pos.y - PLAY.y;
+        if (dx * dx + dy * dy <= (PLAY.r + 6) * (PLAY.r + 6)) { goHome(false); return; }
+        if (inside(pos, HAND)) { place.hand = place.hand === "left" ? "right" : "left"; keepPlace(); sfx("tap"); return; }
+        for (var k = 0; k < PLACES.length; k++) { var b = placeBox(k); if (pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h) { choosePlace(PLACES[k][0]); return; } }
+      }
+
       return {
         state: g,
-        layout: { TABS: TABS, TAB_Y: TAB_Y, DROP: DROP, TOOLS: TOOLS, FLAT_BOX: FLAT_BOX },
+        place: place,
+        layout: { TABS: TABS, TAB_Y: TAB_Y, DROP: DROP, TOOLS: TOOLS, FLAT_BOX: FLAT_BOX, HOME: HOME, PLAY: PLAY, HAND: HAND, placeBox: placeBox, PLACES: PLACES },
+        destroy: function () { clearTimeout(window.WALL_AIR_T); window.WALL_AIR_T = setTimeout(function () { if (window.Sfx && window.Sfx.ambient) window.Sfx.ambient(null); }, 400); },      // the sound of the place stops when you leave (not between levels)
         cellCentre: centre,
         solves: function (grid) { return trace(grid).ok; },
         view: function () { return { three: g.three }; },
@@ -350,6 +410,9 @@
         step: function (dt) {
           g.t += dt;
           if (g.noteT > 0) g.noteT -= dt;
+          clearTimeout(window.WALL_AIR_T);                 // the sound of the place you are in
+          if (window.Sfx && window.Sfx.ambient) window.Sfx.ambient(AIR[place.bg] || null);
+          g.lookK = api.reduceMotion ? (g.home ? 1 : 0) : clamp(g.lookK + (g.home ? 1 : -1) * dt / 0.6, 0, 1);
           // Sitting down and standing up, the lid coming off, and the run building itself.
           g.sitK = api.reduceMotion ? (g.sit ? 1 : 0) : clamp(g.sitK + (g.sit ? 1 : -1) * dt / 0.55, 0, 1);
           if (g.lid && g.openK < 1) g.openK = Math.min(1, g.openK + dt / (api.reduceMotion ? 0.05 : 0.7));
@@ -386,8 +449,10 @@
 
         draw: function (ctx) {
           g.three = drawPov(ctx);
+          if (g.home) { drawHome(ctx); return; }
           if (!g.three) { if (g.openK < 1) flatBox(ctx); else flatBoard(ctx); }
           TABS.forEach(function (tab) { button(ctx, { x: tab.x, y: TAB_Y, w: TAB_W, h: TAB_H }, tab.label, tab.mode === g.mode); });
+          button(ctx, HOME, "Home", false);
           // Buttons, once the run is built
           if (g.ready) {
             if (g.mode === "build") TOOLS.forEach(function (tb) { button(ctx, tb, tb.label, tb.tool === g.tool); });
@@ -402,6 +467,8 @@
         },
 
         down: function (pos) {
+          if (g.home) { homeTap(pos); return; }
+          if (pos.x >= HOME.x && pos.x <= HOME.x + HOME.w && pos.y >= HOME.y - 4 && pos.y <= HOME.y + HOME.h + 6) { if (!g.roll) goHome(true); return; }
           for (var i = 0; i < TABS.length; i++) {
             if (pos.x >= TABS[i].x && pos.x <= TABS[i].x + TAB_W && pos.y >= TAB_Y - 4 && pos.y <= TAB_Y + TAB_H + 6) {
               if (TABS[i].mode !== g.mode && !g.roll) setMode(TABS[i].mode);
@@ -426,15 +493,16 @@
           if (at) tapCell(at);
         },
         key: function (key, isDown, e) {
-          if (key === "ArrowDown" || key === "ArrowUp") { if (isDown && !(e && e.repeat)) { if (key === "ArrowDown") sitDown(); else standUp(); } return true; }
+          if (key === "ArrowDown" || key === "ArrowUp") { if (isDown && !(e && e.repeat) && !g.home) { if (key === "ArrowDown") sitDown(); else standUp(); } return true; }
           if (key !== " " && key !== "Enter") return false;
-          if (isDown && !(e && e.repeat)) { if (!g.lid) boxTap(); else if (g.ready && g.sit) drop(); }
+          if (isDown && !(e && e.repeat)) { if (g.home) goHome(false); else if (!g.lid) boxTap(); else if (g.ready && g.sit) drop(); }
           return true;
         },
         status: function () {
           var pipes = 0;
           g.grid.forEach(function (row) { row.forEach(function (m) { if (m) pipes++; }); });
           var joined = Object.keys(g.joined).length;
+          if (g.home) return ["Choose a background, then tap play", g.mode === "build" ? "Build your own run" : "Level " + (n + 1)];
           if (g.cleared) return ["In the cup", g.tries + (g.tries === 1 ? " drop" : " drops")];
           if (!g.lid) return [g.sit ? "Tap the lid to open the box" : "Press the down arrow to sit down by the box", g.mode === "build" ? "Build your own run" : "Level " + (n + 1)];
           if (!g.ready) return ["The run is building itself", g.mode === "build" ? "Build your own run" : "Level " + (n + 1)];

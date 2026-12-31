@@ -82,9 +82,25 @@
       c.fillStyle = "rgba(96,86,66,0.22)"; c.beginPath(); c.arc(w / 2, h / 2, 2.2, 0, Math.PI * 2); c.fill();
     }],
     plaster: [64, 64, function (c, w, h, r) { c.fillStyle = "#ffffff"; c.fillRect(0, 0, w, h); c.fillStyle = "rgba(0,0,0,0.035)"; for (var i = 0; i < 900; i++) c.fillRect(r() * w, r() * h, 1, 1); }],
-    paving: [128, 128, function (c, w, h, r) {
-      c.fillStyle = "#cdc3b2"; c.fillRect(0, 0, w, h); c.fillStyle = "rgba(60,50,40,0.07)"; for (var i = 0; i < 1400; i++) c.fillRect(r() * w, r() * h, 1, 1);
-      c.fillStyle = "#9d9384"; c.fillRect(0, 0, w, 2); c.fillRect(0, 64, w, 2); c.fillRect(0, 0, 2, h); c.fillRect(64, 0, 2, h);
+    // The balcony floor: stone slabs with fine chips of darker and paler stone in them, under a clear coat.
+    paving: [256, 256, function (c, w, h, r) {
+      c.fillStyle = "#c9bfae"; c.fillRect(0, 0, w, h);
+      for (var s = 0; s < 4; s++) { var v = Math.round(r() * 14) - 7; c.fillStyle = "rgba(" + (v > 0 ? "255,250,240," : "40,34,28,") + (Math.abs(v) / 90).toFixed(3) + ")"; c.fillRect((s % 2) * w / 2, Math.floor(s / 2) * h / 2, w / 2, h / 2); }      // no two slabs quite the same
+      for (var i = 0; i < 5200; i++) { var dark = r() < 0.6, a = 0.06 + r() * 0.16; c.fillStyle = dark ? "rgba(58,50,44," + a + ")" : "rgba(250,246,236," + a + ")"; c.fillRect(r() * w, r() * h, 1 + r() * 1.6, 1 + r() * 1.6); }
+      c.fillStyle = "#8d8476"; c.fillRect(0, 0, w, 3); c.fillRect(0, h / 2, w, 3); c.fillRect(0, 0, 3, h); c.fillRect(w / 2, 0, 3, h);
+      c.fillStyle = "rgba(255,255,255,0.2)"; c.fillRect(0, 3, w, 1); c.fillRect(0, h / 2 + 3, w, 1); c.fillRect(3, 0, 1, h); c.fillRect(w / 2 + 3, 0, 1, h);
+    }],
+    // Sunlight through a window, lying on the floor: four bright panes with soft edges.
+    sunpatch: [128, 128, function (c, w, h) {
+      c.fillStyle = "#000000"; c.fillRect(0, 0, w, h);
+      c.shadowColor = "#fff3d6"; c.shadowBlur = 9; c.fillStyle = "#fff3d6";
+      [[22, 20], [68, 20], [22, 68], [68, 68]].forEach(function (q) { c.fillRect(q[0], q[1], 38, 40); });
+    }],
+    // Frost creeping in from the corners of a winter window, and snow lying along the bottom of the glass.
+    frost: [128, 128, function (c, w, h, r) {
+      [[0, 0, 62], [w, 0, 56], [0, h, 50], [w, h, 54]].forEach(function (q) { var g = c.createRadialGradient(q[0], q[1], 4, q[0], q[1], q[2]); g.addColorStop(0, "rgba(255,255,255,0.92)"); g.addColorStop(0.6, "rgba(240,247,255,0.4)"); g.addColorStop(1, "rgba(240,247,255,0)"); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+      c.fillStyle = "rgba(255,255,255,0.75)"; for (var i = 0; i < 260; i++) { var x = r() * w, y = r() * h, edge = Math.min(x, w - x, y, h - y); if (edge < 30 * r()) c.fillRect(x, y, 1.4, 1.4); }
+      c.fillStyle = "#ffffff"; c.beginPath(); c.moveTo(0, h); c.lineTo(0, h - 13); for (var bx = 0; bx <= w; bx += 16) c.quadraticCurveTo(bx + 8, h - 15 - r() * 9, bx + 16, h - 12 - r() * 4); c.lineTo(w, h); c.fill();
     }],
     snow: [128, 128, function (c, w, h, r) {
       c.fillStyle = "#f3f6fa"; c.fillRect(0, 0, w, h);
@@ -137,13 +153,30 @@
   // A material. o.tex: a texture from the list above; o.bump: how rough it looks; o.glow: its own light.
   function M(css, o) {
     o = o || {};
-    var m = new THREE.MeshStandardMaterial({ color: C(css), roughness: o.rough === undefined ? 0.9 : o.rough, metalness: o.metal || 0 });
+    var m = o.coat ? new THREE.MeshPhysicalMaterial({ color: C(css), roughness: o.rough === undefined ? 0.9 : o.rough, metalness: o.metal || 0, clearcoat: o.coat, clearcoatRoughness: 0.08 })      // a hard, glossy clear coat over the top
+      : new THREE.MeshStandardMaterial({ color: C(css), roughness: o.rough === undefined ? 0.9 : o.rough, metalness: o.metal || 0 });
     if (o.tex) { m.map = T(o.tex, o.rx, o.ry); if (o.bump) { m.bumpMap = m.map; m.bumpScale = o.bump; } }
     if (o.glow) { m.emissive = C(o.glow); m.emissiveIntensity = o.glowK === undefined ? 1 : o.glowK; }
     if (o.alpha) { m.transparent = true; m.opacity = o.alpha; }
     return m;
   }
   function lit(key, rx, ry) { return new THREE.MeshBasicMaterial({ map: T(key, rx, ry) }); }      // shows its picture at full brightness: a screen, a window
+  // ---- Shiny floors. A polished floor shows the room upside down in it. Before each picture the
+  // room is drawn once more, turned over, into a small hidden picture ("tMirror"), and the floor
+  // mixes that in: strongly at a shallow angle, weakly straight down, the way real polish and
+  // wet stone do. uNear makes one part of the floor (by a window) shinier than the rest.
+  var SHINE = [
+    "if (uOn > 0.0) {",
+    "  vec2 suv = gl_FragCoord.xy / uRes, px = vec2(uBlur) / uRes;",
+    "  vec3 rf = sRGBToLinear(texture2D(tMirror, suv)).rgb * 0.24",
+    "    + sRGBToLinear(texture2D(tMirror, suv + px * vec2(1.0, 0.4))).rgb * 0.19 + sRGBToLinear(texture2D(tMirror, suv + px * vec2(-1.0, -0.4))).rgb * 0.19",
+    "    + sRGBToLinear(texture2D(tMirror, suv + px * vec2(0.4, -1.0))).rgb * 0.19 + sRGBToLinear(texture2D(tMirror, suv + px * vec2(-0.4, 1.0))).rgb * 0.19;",
+    "  float nv = clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);",
+    "  float nb = 1.0 - smoothstep(uNear.z, uNear.w, distance(vWPos.xz, uNear.xy));",
+    "  float f = clamp(uOn * uShine * mix(uFar, 1.0, nb) * (uStraight + (1.0 - uStraight) * pow(1.0 - nv, 3.0)), 0.0, 0.92);",
+    "  gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - 0.75 * f) + rf * f;",
+    "}"
+  ].join("\n");
 
   function make(W, H) {
     var THREE = window.THREE;
@@ -156,6 +189,32 @@
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0015; sun.shadow.normalBias = 1.2;
     var sc = sun.shadow.camera; sc.left = -380; sc.right = 380; sc.top = 380; sc.bottom = -380; sc.near = 20; sc.far = 1000; sc.updateProjectionMatrix();
     scene.add(hemi, sun, sun.target, lamp);
+    // The hidden upside-down picture that shiny floors show (see SHINE above).
+    var mirrorRT = new THREE.WebGLRenderTarget(256, 256, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    mirrorRT.texture.encoding = THREE.sRGBEncoding;
+    var mirrorU = { tMirror: { value: mirrorRT.texture }, uRes: { value: new THREE.Vector2(1, 1) }, uOn: { value: 0 } };
+    // Make a floor material shiny. k: how strong; blur: how soft the reflection is; straight: how much
+    // still shows when you look straight down; near: [x, z, full within, gone by, strength far away].
+    function shiny(m, k, blur, straight, near) {
+      var n = near || [0, 0, 1e5, 2e5, 1], u = { uShine: { value: k }, uBlur: { value: blur }, uStraight: { value: straight }, uNear: { value: new THREE.Vector4(n[0], n[1], n[2], n[3]) }, uFar: { value: n[4] } };
+      m.userData.shine = u;
+      m.onBeforeCompile = function (sh) {
+        sh.uniforms.tMirror = mirrorU.tMirror; sh.uniforms.uRes = mirrorU.uRes; sh.uniforms.uOn = mirrorU.uOn;
+        for (var id in u) sh.uniforms[id] = u[id];
+        sh.vertexShader = "varying vec3 vWPos;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+        sh.fragmentShader = "uniform sampler2D tMirror;\nuniform vec2 uRes;\nuniform float uOn, uShine, uBlur, uStraight, uFar;\nuniform vec4 uNear;\nvarying vec3 vWPos;\n" + sh.fragmentShader.replace("#include <tonemapping_fragment>", SHINE + "\n#include <tonemapping_fragment>");
+      };
+      return m;
+    }
+    function reflect() {
+      if (!room || !room.shine) { mirrorU.uOn.value = 0; return; }
+      var hide = room.under, was = hide.map(function (m) { return m.visible; });
+      hide.forEach(function (m) { m.visible = false; });         // the floor itself is not in its own reflection
+      scene.scale.y = -1;                                        // everything else is turned over, lights and all
+      gl.setRenderTarget(mirrorRT); gl.render(scene, camera); gl.setRenderTarget(null);
+      scene.scale.y = 1; hide.forEach(function (m, i) { m.visible = was[i]; });
+      mirrorU.uOn.value = 1;
+    }
     var BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 24), SPH = new THREE.SphereGeometry(1, 20, 14), UP = new THREE.Vector3(0, 1, 0);
     function mesh(geo, mat, parent, shadow) { var m = new THREE.Mesh(geo, mat); m.castShadow = shadow !== false; m.receiveShadow = true; parent.add(m); return m; }
     // Stretch a one-unit-long piece so that it runs from point a to point b.
@@ -164,13 +223,14 @@
     // ================= The room =================
     var room = null, roomKey = "";
     function buildRoom(id, paper) {
-      var g = new THREE.Group(), R = { group: g, swaps: [], glows: [], snow: null, hands: null, lampAt: [0, 250, -180], day: [0.8, 0.55], night: [0.42, 0.1, 0.95], sunAt: [140, 320, 120] };
+      var g = new THREE.Group(), R = { group: g, swaps: [], glows: [], shine: false, under: [], dayOnly: [], snow: null, hands: null, lampAt: [0, 250, -180], day: [0.8, 0.55], night: [0.42, 0.1, 0.95], sunAt: [140, 320, 120] };
       var kind = id.indexOf("balcony") === 0 ? "balcony" : (id.indexOf("bedroom") === 0 ? "bedroom" : (id === "plain" ? "plain" : "home")), winter = id.indexOf("winter") > 0;
       R.kind = kind; R.winter = winter;
       function B(w, h, d, mat, x, y, z, parent, shadow) { var m = mesh(BOX, mat, parent || g, shadow); m.scale.set(w, h, d); m.position.set(x, y, z); return m; }
       function shell(w, zBack, zFront, h, floor, wall, ceil) {
         var d = zFront - zBack, zm = (zFront + zBack) / 2;
-        B(w, 2, d, floor, 0, -1, zm, g, false); if (ceil) B(w, 2, d, ceil, 0, h + 1, zm, g, false);
+        R.under.push(B(w, 2, d, floor, 0, -1, zm, g, false)); if (ceil) B(w, 2, d, ceil, 0, h + 1, zm, g, false);
+        if (floor.userData.shine) R.shine = true;
         if (wall) { B(w, h, 2, wall, 0, h / 2, zBack - 1, g, false); B(w, h, 2, wall, 0, h / 2, zFront + 1, g, false); B(2, h, d, wall, -w / 2 - 1, h / 2, zm, g, false); B(2, h, d, wall, w / 2 + 1, h / 2, zm, g, false); }
       }
       // A window: a bright picture of outdoors, with a white frame. It has a daytime and a night picture.
@@ -181,6 +241,7 @@
         var white = M("#f7f6f2", { rough: 0.6 });
         B(w + 8, 4, 5, white, 0, h / 2 + 2, 1, o); B(w + 8, 4, 5, white, 0, -h / 2 - 2, 1, o); B(4, h, 5, white, -w / 2 - 2, 0, 1, o); B(4, h, 5, white, w / 2 + 2, 0, 1, o);
         B(2.5, h, 3, white, 0, 0, 1, o); B(w, 2.5, 3, white, 0, 0, 1, o); B(w + 16, 3, 12, white, 0, -h / 2 - 5, 4, o);
+        if (dayKey === "winSnowDay") { var ice = lit("frost"); ice.transparent = true; ice.depthWrite = false; var fr = mesh(new THREE.PlaneGeometry(w, h), ice, o, false); fr.receiveShadow = false; fr.position.z = 0.6; }      // frost on the glass, and snow along the sill outside
         return o;
       }
       // The clock, set into the wall. Its three hands are turned to the real time on every picture.
@@ -202,6 +263,11 @@
         [-109, 109].forEach(function (ax) { B(18, 44, 86, cloth, ax, 31, 0, o); });
         [[-100, 34], [100, 34], [-100, -34], [100, -34]].forEach(function (l) { B(5, 9, 5, leg, l[0], 4.5, l[1], o); });
         B(34, 34, 10, M("#c9744f", { tex: "cloth", rx: 1, ry: 1, bump: 0.3, rough: 1 }), -76, 58, -6, o).rotation.set(-0.35, 0.3, 0.1);
+        if (winter && kind === "balcony") {                // snow left on the back, the arms and the seat
+          var sn = M("#ffffff", { tex: "snow", rx: 1, ry: 1, rough: 1 });
+          function heap(x, y, z, w, h, d) { var m = mesh(SPH, sn, o, false); m.scale.set(w, h, d); m.position.set(x, y, z); }
+          heap(0, 79, -36, 98, 4, 10); heap(-109, 53, 2, 9, 3.5, 40); heap(109, 53, 2, 9, 3.5, 40); heap(40, 42, 12, 46, 3, 22); heap(-30, 42, 20, 22, 2.2, 14);
+        }
       }
       function plant(x, z, k) {
         var o = new THREE.Group(); o.position.set(x, 0, z); o.scale.set(k, k, k); g.add(o);
@@ -219,12 +285,43 @@
       }
       function ceilingLight(x, z, y) { var m = M("#ffffff", { glow: "#fff1cf", glowK: 0.2 }), d = mesh(CYL, m, g, false); d.scale.set(20, 3, 20); d.position.set(x, y - 1.5, z); R.glows.push([m, 0.25, 1.3]); R.lampAt = [x, y - 30, z]; }
 
+      // Summer sun through a window, lying on the floor. It is only there by day.
+      function sunPatch(x, z, w, d, ry, skew) {
+        var mat = new THREE.MeshBasicMaterial({ map: T("sunpatch"), color: 0xffe9bd, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.42, depthWrite: false });
+        var geo = new THREE.PlaneGeometry(w, d); geo.rotateX(-Math.PI / 2); var at = geo.attributes.position; for (var i = 0; i < at.count; i++) at.setX(i, at.getX(i) + at.getZ(i) * skew);
+        var m = mesh(geo, mat, g, false); m.receiveShadow = false; m.position.set(x, 1.1, z); m.rotation.y = ry; R.dayOnly.push(m); R.under.push(m);
+      }
+      // Snow left lying after the fall: low mounds, banked up where nobody walks, and a thin dusting between them.
+      function snowResidue(x0, x1, z0, z1, keep) {
+        var r = rnd(4127), white = M("#ffffff", { tex: "snow", rx: 1, ry: 1, rough: 1 }), dust = new THREE.MeshStandardMaterial({ color: 0xffffff, map: T("flake"), transparent: true, opacity: 0.8, depthWrite: false, roughness: 1 });
+        var DISC = new THREE.PlaneGeometry(1, 1); DISC.rotateX(-Math.PI / 2);
+        // One heap is a few low, overlapping humps, so it has an uneven edge and top like real drifted snow.
+        function mound(x, z, w, h, d) {
+          var turn = r() * 3;
+          for (var part = 0; part < 3; part++) { var m = mesh(SPH, white, g, false), k = part ? 0.45 + r() * 0.35 : 1; m.scale.set(w * k, h * (part ? 0.5 + r() * 0.6 : 1), d * k); m.position.set(x + (part ? (r() - 0.5) * w * 1.3 : 0), 0, z + (part ? (r() - 0.5) * d * 1.3 : 0)); m.rotation.y = turn + r(); }
+        }
+        function clear(x, z, pad) { return x > keep[0] - pad && x < keep[1] + pad && z > keep[2] - pad && z < keep[3] + pad; }
+        for (var x = x0 + 10; x < x1; x += 30 + r() * 16) { mound(x, z0 + 7 + r() * 6, 26 + r() * 18, 2.6 + r() * 3.4, 10 + r() * 8); mound(x + 12, z1 - 8 - r() * 6, 22 + r() * 16, 2.5 + r() * 3, 11 + r() * 8); }      // banked against the railing and the house wall
+        for (var z = z0 + 20; z < z1; z += 32 + r() * 16) { mound(x0 + 8 + r() * 6, z, 11 + r() * 8, 2.5 + r() * 3.5, 22 + r() * 14); mound(x1 - 8 - r() * 6, z, 11 + r() * 8, 2.5 + r() * 3.5, 22 + r() * 14); }
+        for (var i = 0; i < 70; i++) {                                 // patches left on the floor, away from where you stand and sit
+          var px = x0 + 20 + r() * (x1 - x0 - 40), pz = z0 + 20 + r() * (z1 - z0 - 40), big = 6 + r() * 15;
+          if (clear(px, pz, big * 1.6)) continue;
+          mound(px, pz, big, 0.5 + r() * 1.1, big * (0.6 + r() * 0.5));
+        }
+        for (var k = 0; k < 60; k++) {                                 // the thin dusting: almost melted, the wet floor shows through
+          var dx = x0 + 10 + r() * (x1 - x0 - 20), dz = z0 + 10 + r() * (z1 - z0 - 20), ds = 26 + r() * 62;
+          if (clear(dx, dz, ds * 0.32)) continue;
+          var dm = mesh(DISC, dust, g, false); dm.scale.set(ds, 1, ds * (0.6 + r() * 0.5)); dm.position.set(dx, 0.12 + k * 0.004, dz); dm.rotation.y = r() * 3; dm.receiveShadow = false;
+        }
+      }
       if (kind === "plain") {                              // a bare room in the page's own colour
         R.paper = M(paper, { tex: "plaster", rx: 6, ry: 4 });
         shell(540, -430, 220, 265, R.paper, R.paper, R.paper);
       } else if (kind === "home") {                        // the living room
         var wall = M("#efe8dc", { tex: "plaster", rx: 8, ry: 4 }), oak = M("#b8905f", { tex: "wood", rx: 1, ry: 1, rough: 0.6 });
-        shell(540, -430, 220, 265, M("#ffffff", { tex: "wood", rx: 5, ry: 6, rough: 0.55 }), wall, M("#f8f6f1", { tex: "plaster", rx: 6, ry: 6 }));
+        // The floor is polished wood: it shines, most of all over by the window.
+        shell(540, -430, 220, 265, shiny(M("#ffffff", { tex: "wood", rx: 5, ry: 6, rough: 0.34 }), 0.72, 2.6, 0.2, [250, -230, 190, 520, 0.6]), wall, M("#f8f6f1", { tex: "plaster", rx: 6, ry: 6 }));
+        sunPatch(176, -232, 150, 170, Math.PI / 2, 0.35);
         B(540, 9, 1.5, M("#fbfaf7"), 0, 4.5, -429.2, g, false);                                   // skirting board
         win(269.4, 150, -230, 150, 125, -Math.PI / 2, "winDay", "winNight");
         B(230, 0.8, 160, M("#8fa3ad", { tex: "cloth", rx: 5, ry: 4, rough: 1 }), 0, 0.4, -290, g, false);     // rug
@@ -241,7 +338,9 @@
         floorLamp(-244, -396); plant(232, -398, 1.1); ceilingLight(0, -210, 265);
       } else if (kind === "bedroom") {
         var bw = M(winter ? "#eadfd6" : "#e1e9e3", { tex: "plaster", rx: 8, ry: 4 }), pine = M("#a57f58", { tex: "wood", rx: 1, ry: 1, rough: 0.6 });
-        shell(450, -400, 220, 260, M("#ffffff", { tex: "wood", rx: 4, ry: 6, rough: 0.6 }), bw, M("#f8f6f1", { tex: "plaster", rx: 6, ry: 6 }));
+        // In summer the floor is polished and the sun lies on it under the window. In winter it is left dull.
+        shell(450, -400, 220, 260, winter ? M("#ffffff", { tex: "wood", rx: 4, ry: 6, rough: 0.6 }) : shiny(M("#ffffff", { tex: "wood", rx: 4, ry: 6, rough: 0.32 }), 0.74, 2.6, 0.2, [-160, -330, 200, 520, 0.6]), bw, M("#f8f6f1", { tex: "plaster", rx: 6, ry: 6 }));
+        if (!winter) sunPatch(-128, -300, 118, 150, 0, -0.3);
         win(-160, 160, -400, 105, 115, 0, winter ? "winSnowDay" : "winDay", winter ? "winSnowNight" : "winNight");
         B(170, 96, 8, pine, 20, 48, -395); B(162, 26, 206, pine, 20, 13, -292);
         B(156, 17, 200, M("#fbfaf6", { tex: "cloth", rx: 3, ry: 4, rough: 1 }), 20, 34.5, -292);
@@ -255,8 +354,11 @@
         R.lampAt = [-98, 95, -360];
         if (winter) snow(R, [-210, -110, 104, 216, -399.4, -399.2], 70, 5);
       } else {                                             // the balcony: open air, with the town far away
-        var deck = winter ? M("#ffffff", { tex: "snow", rx: 4, ry: 4, rough: 1 }) : M("#ffffff", { tex: "paving", rx: 5, ry: 4, rough: 0.8 }), render = M("#ded7cb", { tex: "plaster", rx: 4, ry: 4 });
-        B(520, 2, 420, deck, 0, -1, 10, g, false); B(520, 2, 420, M("#f1eee8"), 0, 266, 10, g, false);
+        // The floor: stone under a clear coat, so it is glossy and shows the sky, the railing and you.
+        // In winter it is wet and darker, with the snow that is left lying on it.
+        var deck = shiny(M(winter ? "#b3b1ad" : "#ffffff", { tex: "paving", rx: 5, ry: 4, rough: winter ? 0.2 : 0.26, coat: 1, bump: 0.25 }), winter ? 0.8 : 0.8, winter ? 2.6 : 2, winter ? 0.34 : 0.28), render = M("#ded7cb", { tex: "plaster", rx: 4, ry: 4 });
+        R.under.push(B(520, 2, 420, deck, 0, -1, 10, g, false)); R.shine = true; B(520, 2, 420, M("#f1eee8"), 0, 266, 10, g, false);
+        if (winter) snowResidue(-258, 258, -196, 218, [-62, 62, -112, 46]);
         B(2, 265, 420, render, -261, 132.5, 10, g, false); B(2, 265, 420, render, 261, 132.5, 10, g, false); B(520, 265, 2, render, 0, 132.5, 221, g, false);
         var rail = M("#30373e", { rough: 0.4, metal: 0.5 });
         B(520, 5, 7, rail, 0, 103, -198); B(520, 4, 5, rail, 0, 8, -198); for (var rx = -258; rx <= 258; rx += 86) B(4, 100, 4, rail, rx, 52, -198);
@@ -379,11 +481,12 @@
     var cubeRT = new THREE.WebGLCubeRenderTarget(128, { format: THREE.RGBFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     var cubeCam = new THREE.CubeCamera(5, 12000, cubeRT), pmrem = new THREE.PMREMGenerator(gl), envRT = null, envTex = null, needEnv = true;
     function bakeEnv() {
-      wall.visible = false; me.visible = false; run.visible = false;
+      wall.visible = false; me.visible = false; run.visible = false; mirrorU.uOn.value = 0;
       cubeCam.position.set(0, WALL_Y, WALL_Z + 4); cubeCam.update(gl, scene);
       var fresh = pmrem.fromCubemap(cubeRT.texture); if (envRT) envRT.dispose(); envRT = fresh; envTex = fresh.texture;
       wall.visible = true; me.visible = true; needEnv = false;
       for (var id in tileMats) { tileMats[id].envMap = envTex; tileMats[id].needsUpdate = true; }
+      for (var rid in runMats) { runMats[rid].envMap = envTex; runMats[rid].needsUpdate = true; }
     }
     // A brick's own colouring is never one flat colour: it shades from light to deep across the face,
     // with soft clouds in it like glazed tile, and a pale streak of sheen.
@@ -411,10 +514,10 @@
     var run = new THREE.Group(); scene.add(run); run.visible = false;
     var runMats = {}, labelTexs = {};
     // Shiny plastic in any colour. alpha under 1 makes it see-through.
-    function plastic(css, alpha) {
-      var id = css + "|" + alpha;
+    function plastic(css, alpha, glow) {
+      var id = css + "|" + alpha + "|" + (glow || 0);
       if (!runMats[id]) {
-        var c = C(css), m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.18, metalness: 0.05, emissive: c, emissiveIntensity: 0.1 });
+        var c = C(css), m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.16, metalness: 0.05, emissive: c, emissiveIntensity: glow || 0.1, envMap: envTex, envMapIntensity: 0.75 });
         if (alpha < 1) { m.transparent = true; m.opacity = alpha; m.side = THREE.DoubleSide; if (alpha < 0.5) m.depthWrite = false; }
         runMats[id] = m;
       }
@@ -465,7 +568,9 @@
       var fn = mesh(FUNNEL, ink, f); fn.scale.set(cell, cell, cell); fn.position.set((s.startCol + 0.5 - s.cols / 2) * cell, top + cell * 0.3, 0);
       var cx = (s.cupCol + 0.5 - s.cols / 2) * cell, cup = mesh(CUP, ink, f); cup.scale.set(cell, cell, cell); cup.position.set(cx, bottom - cell * 0.45, 0);
       var base = mesh(CYL, ink, f); base.scale.set(cell * 0.3, cell * 0.06, cell * 0.3); base.position.set(cx, bottom - cell * 0.82, 0);
-      R.marble = mesh(SPH, new THREE.MeshStandardMaterial({ color: C(s.ball), roughness: 0.12, metalness: 0.3, emissive: C(s.ball), emissiveIntensity: 0.15 }), run);
+      var glassId = "marble|" + s.ball;
+      if (!runMats[glassId]) runMats[glassId] = new THREE.MeshStandardMaterial({ color: C(s.ball), roughness: 0.06, metalness: 0.35, emissive: C(s.ball), emissiveIntensity: 0.18, envMap: envTex, envMapIntensity: 1.3 });
+      R.marble = mesh(SPH, runMats[glassId], run);
     }
     function makePipe(kind, idx) {
       var g = new THREE.Group(), turner = new THREE.Group(), parts = [], r = rnd(idx * 7919 + 13); r(); r(); r(); g.add(turner); run.add(g);
@@ -493,7 +598,8 @@
         var cx = (c + 0.5 - s.cols / 2) * cell, cy = R.top - (r + 0.5) * cell;
         p.g.position.set(p.pile[0] + (cx - p.pile[0]) * e, p.pile[1] + (cy - p.pile[1]) * e + Math.sin(Math.PI * e) * 7, p.pile[2] + (RUN_Z - p.pile[2]) * e);
         p.g.rotation.set(p.rx * (1 - e), p.ry * (1 - e), 0); p.g.scale.set(cell, cell, cell); p.turner.rotation.z = p.ang;
-        var mat = plastic(e >= 1 && s.joined[c + "," + r] ? s.go : s.pipe, 0.8);
+        // Every pipe has its own colour. One that is joined to the funnel turns green and glows a little.
+        var mat = e >= 1 && s.joined[c + "," + r] ? plastic(s.go, 0.86, 0.32) : plastic(s.tint ? s.tint[r][c] : s.pipe, 0.8);
         for (var k = 0; k < p.parts.length; k++) p.parts[k].material = mat;
       }
     }
@@ -512,6 +618,7 @@
         lamp.position.set(room.lampAt[0], room.lampAt[1], room.lampAt[2]);
         room.swaps.forEach(function (w) { w[0].material = s.dark ? w[2] : w[1]; });
         room.glows.forEach(function (w) { w[0].emissiveIntensity = s.dark ? w[2] : w[1]; });
+        room.dayOnly.forEach(function (m) { m.visible = !s.dark; });
         scene.background = C(s.dark ? "#0a0e1c" : "#dfe6ee");
       }
       // The clock in the wall shows the real time.
@@ -530,11 +637,35 @@
       camera.updateProjectionMatrix();
     }
     // The picture is made as sharp as the screen needs, up to a limit that keeps it smooth.
-    function show(ctx, w, h) {
+    function show(ctx, w, h, dark) {
       var a = ctx.getTransform ? ctx.getTransform().a : 1, want = Math.max(1, Math.min(3.5, a)), key = w + "x" + h + "@" + want;
-      if (key !== size) { size = key; gl.setPixelRatio(1); gl.setSize(Math.round(w * want), Math.round(h * want), false); }
+      if (key !== size) {
+        size = key; gl.setPixelRatio(1);
+        var bw = Math.round(w * want), bh = Math.round(h * want); gl.setSize(bw, bh, false);
+        mirrorRT.setSize(Math.max(64, Math.round(bw * 0.5)), Math.max(64, Math.round(bh * 0.5))); mirrorU.uRes.value.set(bw, bh);      // the reflection is soft, so half the sharpness is plenty
+      }
+      reflect();
       gl.render(scene, camera);
       ctx.drawImage(gl.domElement, 0, 0, w, h);
+      grade(ctx, w, h, dark);
+    }
+    // The last touch, over the whole picture: by day a little warmth from above and cool depth
+    // below, by night a cool blue cast, and the corners eased darker so the eye rests in the middle.
+    var gradeKey = "", gradeTone = null, gradeEdge = null;
+    function grade(ctx, w, h, dark) {
+      var key = w + "x" + h + (dark ? "n" : "d");
+      if (key !== gradeKey) {
+        gradeKey = key;
+        gradeTone = ctx.createLinearGradient(0, 0, 0, h);
+        if (dark) { gradeTone.addColorStop(0, "rgba(126,146,226,0.16)"); gradeTone.addColorStop(1, "rgba(18,22,58,0.22)"); }
+        else { gradeTone.addColorStop(0, "rgba(255,230,186,0.2)"); gradeTone.addColorStop(0.55, "rgba(255,240,220,0.05)"); gradeTone.addColorStop(1, "rgba(50,62,104,0.18)"); }
+        gradeEdge = ctx.createRadialGradient(w / 2, h * 0.48, Math.min(w, h) * 0.34, w / 2, h * 0.5, Math.max(w, h) * 0.8);
+        gradeEdge.addColorStop(0, "rgba(66,58,82,0)"); gradeEdge.addColorStop(1, "rgba(66,58,82,0.34)");
+      }
+      ctx.save();
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "soft-light"; ctx.fillStyle = gradeTone; ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = gradeEdge; ctx.fillRect(0, 0, w, h);
+      ctx.restore();
     }
 
     var last = 0, aimKey = "", aimAt = null, size = 0, wasDark = null, ray = new THREE.Vector3(), target = new THREE.Vector3(), shoulder = new THREE.Vector3(), pole = new THREE.Vector3();
@@ -604,7 +735,7 @@
             if (o.life <= 0) { wall.remove(o.m); loose.splice(li, 1); }
           }
           if (needEnv) bakeEnv();
-          show(ctx, W, H);
+          show(ctx, W, H, s.dark);
           return true;
         } catch (e) { if (window.console) console.warn("Pressure wall 3D view failed:", e); return false; }
       },
@@ -635,6 +766,7 @@
           R.marble.scale.set(mr, mr, mr);
           // You: standing over the box, or sitting on the floor with a leg either side of it, looking at the run.
           var pitch = 0.98 + (Math.atan2(EYE - SEAT - ((R.top + R.bottom) / 2 - 1.5), -RUN_Z) - 0.98) * sit, lift = SEAT * sit;
+          var look = Math.max(0, Math.min(1, s.look || 0)); look = look * look * (3 - 2 * look); pitch += (0.3 - pitch) * look;      // on the home page you look up, round the room
           camera.position.set(0, EYE - lift, 0); camera.rotation.set(-pitch, 0, 0); camera.updateMatrixWorld();
           me.position.set(0, -lift, 0);
           legs.forEach(function (l) {
@@ -645,7 +777,7 @@
           var arm = side < 0 ? arms.left : arms.right, other = side < 0 ? arms.right : arms.left, aiming = 0;
           if (s.aim && s.aim.kind === "cell") { target.set((s.aim.c + 0.5 - s.cols / 2) * cell + side * 2.2, R.top - (s.aim.r + 0.5) * cell - 8.6 + lift, RUN_Z + 2.6 + (1 - (s.push || 0)) * 4.5); aiming = 1; }
           else if (s.aim && s.aim.kind === "box") target.set(side * 5, BOX_H + 7 + 8 * Math.min(1, s.open / 0.35) + lift, RUN_Z + 17);
-          else target.set(side * (20 + 9 * sit), 122 - 14 * sit, -32 + 8 * sit);      // out of the way, low and to the side
+          else target.set(side * (20 + 9 * sit), 122 - 14 * sit - 34 * look, -32 + 8 * sit + 14 * look);      // out of the way, low and to the side
           arm.wrist.lerp(target, ease); arm.k += (aiming - arm.k) * ease;
           qT.copy(qRest[side]).slerp(qAim[side], arm.k);
           shoulder.set(side * 19, 141, 5); pole.set(side * 0.75, -1, 0.25);
@@ -653,7 +785,8 @@
           target.set(-side * (23 + 6 * sit), 86, 6 - 12 * sit); other.wrist.lerp(target, ease); other.k += (0 - other.k) * ease;     // your other hand: by your side, or on the floor
           shoulder.set(-side * 19, 141, 6); pole.set(-side * 0.3, 0, 1);
           poseArm(other, shoulder, other.wrist, pole, qHang[-side]);
-          show(ctx, s.W, s.H);
+          if (needEnv) { bakeEnv(); wall.visible = false; run.visible = true; }
+          show(ctx, s.W, s.H, s.dark);
           return true;
         } catch (e) { if (window.console) console.warn("Marble pipes 3D view failed:", e); return false; }
       },

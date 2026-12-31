@@ -559,7 +559,10 @@
       return {
         state: g,
         view: function () { return { three: !!st && !v3.failed }; },
-        destroy: function () { if (st) { st.dispose(); st = null; } if (surf) { surf.dispose(); surf = null; } },
+        destroy: function () {
+          if (st) { st.dispose(); st = null; } if (surf) { surf.dispose(); surf = null; }
+          clearTimeout(window.WALL_AIR_T); window.WALL_AIR_T = setTimeout(function () { if (window.Sfx && window.Sfx.ambient) window.Sfx.ambient(null); }, 400);      // the wind stops when you leave
+        },
         target: target, matches: matches, toScreen: function (x, y, z) { return onScreen(x, y, z); },
         slime: function () { return surf && !surfFailed ? surf.info() : null; },
         layout: { CX: CX, CY: CY, BOWL: BOWL, TILE_X: TILE_X, TILE_Y: TILE_Y, TILE_W: TILE_W, TILE_H: TILE_H, TILE_GAP: TILE_GAP,
@@ -569,6 +572,9 @@
         step: function (dt) {
           g.t += dt;
           if (g.noteT > 0) g.noteT -= dt;
+          // The wind of the place you are in: a breeze on the summer balcony, wind and snow in winter, and the same heard through the window indoors.
+          clearTimeout(window.WALL_AIR_T);
+          if (window.Sfx && window.Sfx.ambient) window.Sfx.ambient({ "balcony-summer": "wind", "balcony-winter": "snow", "bedroom-summer": "wind-in", "bedroom-winter": "snow-in", "home": "wind-in" }[sceneId] || null);
           if (g.phase === "stir" && g.keyStir) stirBy(dt * Math.PI * 2 * 0.6);
           if (g.phase === "done" && g.blob) blobStep(dt);
           if (g.phase === "done" && surf && !surfFailed) { surf.step(dt); if (surf.snapped()) { sfx("crack"); g.note = "It snapped. Hold Merge to join it again"; g.noteT = 3; } }
