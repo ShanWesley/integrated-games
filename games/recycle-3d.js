@@ -1,7 +1,8 @@
 // Recycle sort's recycling hall as a real 3D place, drawn with three.js.
 //
-// You stand in the hall and look at the back wall. The fetching machine is in the middle with
-// five wheelie bins on each side, each under its own hanging sign. Surfaces have painted
+// You stand in the hall and look at the back wall. The dispenser is in the middle (a hole in the
+// wall, a clear pipe down to the pump inside a clear box, and a red button over it) with five wheelie bins on
+// each side, each under its own hanging sign. Surfaces have painted
 // textures, the bins and the machine have a glossy clear coat that reflects the hall, the sealed
 // floor mirrors what stands on it, and the sun through the roof lights casts real shadows.
 // The last touch is a soft colour grade over the whole picture.
@@ -246,28 +247,49 @@
       return { group: g, lid: lid, plastic: plastic, face: face, open: 0, glow: 0 };
     });
 
-    // ================= The fetching machine =================
+    // ================= The dispenser =================
+    // A hole in the wall, a clear pipe from it down into a clear box on a stand, and over the box
+    // a red button. Press the button and everything for this level pours into the box.
     var mach = new THREE.Group(); mach.position.set(0, 0, -30); scene.add(mach);
     var yellow = M("#f2b632", { rough: 0.36, coat: 1, coatRough: 0.08 });
-    lie(P(134, 74, new THREE.MeshStandardMaterial({ map: hazardTex(2, 1), roughness: 0.5 }), 0, 0.2, -28, scene)).userData.under = true;      // the striped plate it stands on
-    [-53.5, 53.5].forEach(function (x) { B(9, 212, 9, darkSteel, x, 106, 0, mach); B(18, 3, 18, darkSteel, x, 1.5, 0, mach); });
-    B(124, 12, 12, darkSteel, 0, 214, 0, mach);
-    B(80, 30, 28, yellow, 0, 235, 0, mach);
-    P(74, 24, new THREE.MeshStandardMaterial({ map: board(444, 144, function (c, w, h) { c.fillStyle = "#1b1b1b"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "700 84px " + FONT; c.fillText("FETCHER", w / 2, h / 2 + 6); c.lineWidth = 6; c.strokeStyle = "#1b1b1b"; c.strokeRect(6, 6, w - 12, h - 12); }), transparent: true, roughness: 0.4, depthWrite: false }), 0, 235, 14.3, mach);
-    var lampMat = new THREE.MeshBasicMaterial({ color: 0x35d07f }); var statusLamp = mesh(SPH, lampMat, mach, false); statusLamp.scale.set(3.2, 3.2, 3.2); statusLamp.position.set(30, 252, 6);
-    B(8, 4, 8, darkSteel, 30, 250, 6, mach, false);
-    // The hatch in the wall that the rubbish comes through, with a rubber strip curtain.
-    B(92, 78, 4, darkSteel, 0, 150, WALL_Z + 32, mach); B(80, 66, 1, black, 0, 150, WALL_Z + 34.2, mach, false);
-    for (var st = 0; st < 8; st++) B(9, 60 - (st % 3) * 5, 0.8, M("#2a3033", { rough: 0.4, coat: 0.6 }), -35 + st * 10, 153 + (st % 3) * 2.5, WALL_Z + 35.2, mach, false);
-    // The tray on its stand.
-    var TRAY = 60;
-    C(6, TRAY - 3, darkSteel, 0, (TRAY - 3) / 2, 0, mach); C(15, 3, darkSteel, 0, 1.5, 0, mach);
-    C(38, 3.4, steel, 0, TRAY - 1.7, 0, mach); var rim = mesh(new THREE.TorusGeometry(38, 1.7, 10, 40), steel, mach); rim.rotation.x = Math.PI / 2; rim.position.y = TRAY + 0.4;
-    var trayShadow = lie(P(30, 30, new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }), 0, TRAY + 0.3, 0, mach));
-    // The cable and the claw.
-    var cable = C(0.8, 1, black, 0, 0, 0, mach, false), claw = new THREE.Group(); mach.add(claw); cable.userData.live = true; claw.userData.live = true; trayShadow.userData.live = true;
-    C(5.5, 4, darkSteel, 0, 0, 0, claw);
-    var fingers = [0, 1, 2].map(function (k) { var pivot = new THREE.Group(); pivot.rotation.y = k * Math.PI * 2 / 3 + 0.5; claw.add(pivot); var f = new THREE.Group(); f.position.set(5, -1, 0); f.userData.live = true; pivot.add(f); B(2.2, 15, 3.4, steel, 0, -7.5, 0, f); B(4.5, 2.2, 3.4, steel, -1.6, -15, 0, f); return f; });
+    lie(P(176, 74, new THREE.MeshStandardMaterial({ map: hazardTex(2.6, 1), roughness: 0.5 }), 0, 0.2, -28, scene)).userData.under = true;      // the striped plate it stands on
+    [-72, 72].forEach(function (x) { B(9, 196, 9, darkSteel, x, 98, 0, mach); B(18, 3, 18, darkSteel, x, 1.5, 0, mach); });
+    B(162, 10, 12, darkSteel, 0, 196, 0, mach);
+    B(70, 48, 26, yellow, 0, 213, 0, mach);                                  // the yellow housing of the button
+    P(60, 12, new THREE.MeshStandardMaterial({ map: board(360, 72, function (c, w, h) { c.fillStyle = "#1b1b1b"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "700 56px " + FONT; c.fillText("START", w / 2, h / 2 + 4); }), transparent: true, roughness: 0.4, depthWrite: false }), 0, 196.5, 13.3, mach);
+    var ring = mesh(new THREE.TorusGeometry(13.2, 1.5, 10, 36), steel, mach); ring.position.set(0, 219, 13.4);
+    var redMat = M("#d92b21", { rough: 0.28, coat: 1, coatRough: 0.06, glow: "#ff2a1a", glowK: 0.12 }); redMat.userData.envSet = true; redMat.envMapIntensity = 0.6;
+    var knob = new THREE.Group(); knob.userData.live = true; knob.position.set(0, 219, 13.2); mach.add(knob);
+    var cap = mesh(SPH, redMat, knob); cap.scale.set(11.5, 11.5, 5.2); cap.position.z = 2.2; var neck = mesh(CYL, redMat, knob, false); neck.rotation.x = Math.PI / 2; neck.scale.set(10.6, 4, 10.6); neck.position.z = 0.6;
+    var lampMat = new THREE.MeshBasicMaterial({ color: 0x7a8388 }); var statusLamp = mesh(SPH, lampMat, mach, false); statusLamp.scale.set(3.2, 3.2, 3.2); statusLamp.position.set(26, 241, 6);
+    B(8, 4, 8, darkSteel, 26, 238.5, 6, mach, false);
+    // The hole in the wall, and the clear pipe from it down into the box. The pipe ends in the
+    // pump, which stands inside the box and pushes the rubbish out of its spout.
+    var HOLE_Y = 150, wallAt = WALL_Z + 30, PUMP_Z = -11;
+    var mouth = mesh(new THREE.CircleGeometry(16.5, 40), black, mach, false); mouth.position.set(0, HOLE_Y, wallAt + 0.5);
+    var collar = mesh(new THREE.TorusGeometry(18, 3, 12, 44), darkSteel, mach); collar.position.set(0, HOLE_Y, wallAt + 1.5);
+    var glass = new THREE.MeshPhysicalMaterial({ color: lin("#d6ecf7"), transparent: true, opacity: 0.2, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
+    var edge = M("#eef4f6", { rough: 0.3, coat: 1, coatRough: 0.1 });
+    var bendPath = new THREE.CatmullRomCurve3([new THREE.Vector3(0, HOLE_Y, wallAt + 1), new THREE.Vector3(0, HOLE_Y - 1, wallAt + 14), new THREE.Vector3(0, HOLE_Y - 10, wallAt + 30), new THREE.Vector3(0, HOLE_Y - 30, PUMP_Z - 2), new THREE.Vector3(0, 112, PUMP_Z), new THREE.Vector3(0, 70, PUMP_Z)]);
+    var pipeGlass = glass.clone(); pipeGlass.opacity = 0.3; pipeGlass.color = lin("#c4e2f2");
+    mesh(new THREE.TubeGeometry(bendPath, 32, 15, 28, false), pipeGlass, mach, false);
+    [0.16, 0.42, 0.7].forEach(function (k) { var at = bendPath.getPointAt(k), dir = bendPath.getTangentAt(k), band = mesh(new THREE.TorusGeometry(15.7, 1.2, 8, 36), edge, mach, false); band.position.copy(at); band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir); });
+    // The pump: a round body on the floor of the box, a motor cap, a yellow band, and a spout at the front.
+    C(13.5, 26, darkSteel, 0, 40 + 13 + 1.6, PUMP_Z, mach); C(15, 5, yellow, 0, 40 + 20, PUMP_Z, mach); C(16, 3.4, darkSteel, 0, 40 + 3.3, PUMP_Z, mach);
+    C(15.6, 4, steel, 0, 40 + 29.6, PUMP_Z, mach);
+    var spout = mesh(CYL, steel, mach); spout.rotation.x = Math.PI / 2; spout.scale.set(8.5, 7, 8.5); spout.position.set(0, 40 + 11, PUMP_Z + 14.5);
+    var spoutHole = mesh(new THREE.CircleGeometry(6.6, 28), black, mach, false); spoutHole.position.set(0, 40 + 11, PUMP_Z + 18.1);
+    [-1, 1].forEach(function (k) { B(4, 4, 4, steel, k * 15.5, 40 + 3.6, PUMP_Z + 9, mach, false); });
+
+    // The clear box on its stand.
+    var BX = 128, BY0 = 40, BY1 = 110, BD = 52, bh = BY1 - BY0, bm = (BY0 + BY1) / 2;
+    B(BX, 1.6, BD, glass, 0, BY0 + 0.8, 0, mach, false);
+    [-1, 1].forEach(function (k) { B(BX, bh, 1.4, glass, 0, bm, k * BD / 2, mach, false); B(1.4, bh, BD, glass, k * BX / 2, bm, 0, mach, false); });
+    [-1, 1].forEach(function (kx) { [-1, 1].forEach(function (kz) { B(2.4, bh + 2, 2.4, edge, kx * BX / 2, bm, kz * BD / 2, mach); }); });
+    [BY0, BY1].forEach(function (y) { [-1, 1].forEach(function (k) { B(BX + 2.4, 2.4, 2.4, edge, 0, y, k * BD / 2, mach); B(2.4, 2.4, BD + 2.4, edge, k * BX / 2, y, 0, mach); }); });
+    B(BX + 8, 3, BD + 6, darkSteel, 0, BY0 - 2.7, 0, mach);
+    [-1, 1].forEach(function (kx) { [-1, 1].forEach(function (kz) { B(5, BY0 - 4, 5, darkSteel, kx * (BX / 2 - 2), (BY0 - 4) / 2, kz * (BD / 2 - 2), mach); }); });
+    B(BX - 4, 3, 3, darkSteel, 0, 12, BD / 2 - 2, mach, false);
 
     // ---- The rubbish itself: each thing is its picture, always turned to face you.
     var picture = {};
@@ -277,7 +299,8 @@
       return (picture[e] = new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: 0.08 }));
     }
     function thing(size) { var s = new THREE.Sprite(emoji("\u267B\uFE0F")); s.scale.set(size, size, 1); s.visible = false; scene.add(s); return s; }
-    var trayThing = thing(44), heldThing = thing(13.5), flyThing = thing(13.5), fly = null, lastDrop = 0;
+    var boxThings = [], heldThings = [thing(13.5), thing(13.5), thing(13.5)], flyThing = thing(13.5), fly = null, lastDrop = 0, pressK = 0;
+    for (var bt = 0; bt < 16; bt++) boxThings.push(thing(31));
 
     // ---- Things standing about at the two ends of the hall.
     var bale = M("#ffffff", { map: baleTex, rough: 0.9 }), wood = M("#ffffff", { map: woodTex, rough: 0.8 });
@@ -373,7 +396,7 @@
       });
     }
     bake(scene);
-    binParts.forEach(function (b) { bake(b.lid); }); fingers.forEach(bake); bake(claw); hands.forEach(function (h) { bake(h.group); });
+    binParts.forEach(function (b) { bake(b.lid); }); hands.forEach(function (h) { bake(h.group); });
     scene.traverse(function (o) { if (o.userData.under) under.push(o); if (o.userData.dayOnly) dayOnly.push(o); });
     // The stand-in hall lights everything a little as well; how much is set here for every material.
     scene.traverse(function (o) { var ms = o.material ? (o.material.length ? o.material : [o.material]) : []; ms.forEach(function (m) { if (m.envMapIntensity !== undefined && !m.userData.envSet) { m.envMapIntensity = m.clearcoat ? 0.5 : 0.3; m.userData.envSet = true; } }); });
@@ -392,7 +415,7 @@
 
     // In an expanded window the picture can be wider than the game: "wide" game units of extra
     // room on each side. The camera then sees more of the hall to the left and the right.
-    var wide = 0, lensKey = "", size = "", wasDark = null, last = 0, clawAt = 1, t = 0;
+    var wide = 0, lensKey = "", size = "", wasDark = null, last = 0, t = 0;
     function lens() {
       var key = String(wide); if (key === lensKey) return; lensKey = key;
       var fw = W + 2 * wide; camera.aspect = fw / H;
@@ -418,10 +441,12 @@
     var v3 = new THREE.Vector3();
 
     return {
-      // s: px (where you stand), walkT (seconds walking, 0 when still), hold (what you carry, or null),
-      // tray (what the machine has, or null), fetch (1 just started fetching .. 0 ready), facing (the bin
-      // you stand at, or -1), flash / bad (bins lit green / red, or -1), drop { i, e, n } (the last
-      // thing binned), dark, reduce (less motion).
+      // s: px (where you stand), walkT (seconds walking, 0 when still), hold (the things you carry: up to
+      // three), sel (which of them goes into a bin next), spots (how far left or right each is held),
+      // box (what is in the clear box: [{ e, x, y }]), poured (the button has been pressed), pouring
+      // (things are still falling in), press (the button is held in), facing (the bin you stand at,
+      // or -1), flash / bad (bins lit green / red, or -1), drop { i, e, n } (the last thing binned),
+      // dark, reduce (less motion).
       draw: function (ctx, s) {
         try {
           var tr = ctx.getTransform ? ctx.getTransform() : null, a = tr ? tr.a : 1;
@@ -431,38 +456,46 @@
           if (s.dark !== wasDark) { wasDark = s.dark; light(s.dark); }
           camera.position.set(s.px, EYE, D); camera.updateMatrixWorld();
 
+          var count = s.hold ? s.hold.length : 0;
           // The bins: a lid lifts while you stand at its bin with something to put in.
           var flying = fly ? fly.i : -1;
           binParts.forEach(function (b, i) {
-            var want = (s.hold && s.facing === i) || flying === i ? 1 : 0;
+            var want = (count && s.facing === i) || flying === i ? 1 : 0;
             b.open += (want - b.open) * Math.min(1, dt * (want ? 12 : 5)); b.lid.rotation.x = -1.2 * b.open;
             var lit = s.flash === i ? 1 : 0; b.glow += (lit - b.glow) * Math.min(1, dt * 8);
             b.plastic.emissiveIntensity = 0.3 * b.glow;
           });
 
-          // The machine: the claw comes down with the next thing, lets go of it over the tray and goes back up.
-          var it = s.tray, onTray = it && s.fetch <= 0.2, down = it && !onTray ? Math.sin(Math.min(1, (1 - s.fetch) * 1.25) * Math.PI / 2) : 0;
-          clawAt += ((it && !onTray ? down : 0) - clawAt) * Math.min(1, dt * (it && !onTray ? 30 : 4));
-          var clawY = 196 - (196 - (TRAY + 58)) * clawAt;
-          claw.position.y = clawY; cable.scale.y = 208 - clawY; cable.position.y = (208 + clawY) / 2;
-          var grip = it && !onTray ? 0.12 : 0.62; fingers.forEach(function (f) { f.rotation.z += (grip - f.rotation.z) * Math.min(1, dt * 10); });
-          lampMat.color.set(it && !onTray ? 0xffb020 : (it ? 0x35d07f : 0x7a8388));
-          trayThing.visible = !!it; trayShadow.visible = !!onTray;
-          if (it) { trayThing.material = emoji(it.e); trayThing.position.set(0, onTray ? TRAY + 23 : clawY - 28, -30); }
+          // The dispenser: the red button glows until it is pressed, and sinks in when you press it.
+          pressK += ((s.press ? 1 : 0) - pressK) * Math.min(1, dt * 22);
+          knob.position.z = 13.2 - 3.4 * pressK;
+          redMat.emissiveIntensity = s.poured ? 0.05 : 0.22 + (s.reduce ? 0 : 0.2 * Math.sin(t * 4.2));
+          lampMat.color.set(!s.poured ? 0x7a8388 : (s.pouring ? 0xffb020 : 0x35d07f));
+          // What is in the clear box: s.box [{ e, x, y }], measured across the hall and up from the floor.
+          for (var bi = 0; bi < boxThings.length; bi++) {
+            var item = s.box && s.box[bi], bt2 = boxThings[bi];
+            bt2.visible = !!item;
+            if (item) { bt2.material = emoji(item.e); bt2.position.set(item.x, item.y, -30 + 9 + (bi % 5) * 2.2 + (bi % 2) * 1.1); }
+          }
 
-          // Your arms, and what you carry.
-          holdK += ((s.hold ? 1 : 0) - holdK) * Math.min(1, dt * 9);
+          // Your arms, and what you carry: up to three things, the one you will bin next held up in the middle.
+          holdK += ((count ? 1 : 0) - holdK) * Math.min(1, dt * 9);
           var bob = s.walkT && !s.reduce ? Math.sin(s.walkT * 11) * 1.2 : 0, sway = s.walkT && !s.reduce ? Math.cos(s.walkT * 5.5) * 0.8 : 0;
           arms.position.set(s.px, EYE, D);
           hands.forEach(function (h) {
-            var spread = 29 - 17.5 * holdK;
+            var spread = 29 - 17.5 * holdK + 3.2 * Math.max(0, count - 1) * holdK;
             h.group.position.set(h.sgn * spread + sway, -62 + 8.5 * holdK + bob * (h.sgn > 0 ? 1 : -1) * (1 - holdK) + bob * holdK, -69);
           });
-          heldThing.visible = !!s.hold;
-          if (s.hold) { heldThing.material = emoji(s.hold.e); heldThing.position.set(s.px + sway, EYE - 55 + bob, D - 73); }
+          heldThings.forEach(function (ht, k) {
+            var it = count > k ? s.hold[k] : null; ht.visible = !!it;
+            if (!it) return;
+            var front = k === s.sel || count === 1, sz = front ? 13.5 : 10.5;
+            ht.material = emoji(it.e); ht.scale.set(sz, sz, 1);
+            ht.position.set(s.px + sway + s.spots[k], EYE - 55 + bob + (front ? 0.8 : -1.2), D - 73 + (front ? 0.4 : 0));
+          });
 
           // The thing you have just let go of flies into its bin.
-          if (s.drop && s.drop.n !== lastDrop) { lastDrop = s.drop.n; fly = { i: s.drop.i, e: s.drop.e, k: 0, from: [s.px, EYE - 55, D - 73] }; if (s.reduce) fly.k = 0.99; }
+          if (s.drop && s.drop.n !== lastDrop) { lastDrop = s.drop.n; fly = { i: s.drop.i, e: s.drop.e, k: 0, from: [s.px + (s.drop.dx || 0), EYE - 55, D - 73] }; if (s.reduce) fly.k = 0.99; }
           if (fly) {
             fly.k += dt / 0.42;
             if (fly.k >= 1) { fly = null; flyThing.visible = false; }

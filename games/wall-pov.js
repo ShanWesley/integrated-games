@@ -22,7 +22,8 @@
   var DEPTH = 3.4;          // how thick a brick is
   // The marble run.
   var RUN_Z = -60;          // how far in front of you the box and the run stand
-  var BOX_W = 46, BOX_D = 26, BOX_H = 15;      // the plastic box: width, depth and height
+  var BOX_W = 46, BOX_D = 32, BOX_H = 15;      // the plastic box: width, depth and height
+  var BOX_Z = RUN_Z + 4;                       // the middle of the box: the frame stands towards its back, and the loose pipes lie in front of it
   var SEAT = 80;            // how far your eyes come down when you sit on the floor
   var RISE = 0.5, FLY = 0.35;                  // seconds for the frame to stand up, and for one pipe to fly from the box to its place
   function gapFor(n) { return Math.min(0.07, 1.6 / Math.max(1, n)); }      // seconds between one pipe leaving the box and the next
@@ -536,15 +537,15 @@
     var STRAIGHT = new THREE.CylinderGeometry(0.23, 0.23, 1, 18, 1, true), BEND = new THREE.TorusGeometry(0.5, 0.23, 12, 18, Math.PI / 2), COLLAR = new THREE.TorusGeometry(0.25, 0.05, 8, 20);
     var FUNNEL = new THREE.CylinderGeometry(0.52, 0.2, 0.55, 24, 1, true), CUP = new THREE.CylinderGeometry(0.36, 0.3, 0.8, 24, 1, true);
     var R = { tok: null, lid: null, frame: null, pipes: [], marble: null, cols: 0, rows: 0, cell: 5, top: 0, bottom: 0 }, runW = 320, runH = 430;
-    var hitRay = new THREE.Ray(), boxBounds = new THREE.Box3(new THREE.Vector3(-BOX_W / 2 - 3, 0, RUN_Z - BOX_D / 2 - 3), new THREE.Vector3(BOX_W / 2 + 3, BOX_H + 6, RUN_Z + BOX_D / 2 + 3));
+    var hitRay = new THREE.Ray(), boxBounds = new THREE.Box3(new THREE.Vector3(-BOX_W / 2 - 3, 0, BOX_Z - BOX_D / 2 - 3), new THREE.Vector3(BOX_W / 2 + 3, BOX_H + 6, BOX_Z + BOX_D / 2 + 3));
     function buildRun(s) {
       while (run.children.length) run.remove(run.children[0]);
-      R.pipes = [];
+      R.pipes = []; R.pieces = {};
       var cell = Math.min(5.2, 36 / s.cols, 46 / s.rows), gw = s.cols * cell, gh = s.rows * cell, bottom = BOX_H + 5.5, top = bottom + gh;
       R.cols = s.cols; R.rows = s.rows; R.cell = cell; R.top = top; R.bottom = bottom;
       function P(w, h, d, mat, x, y, z, parent, shadow) { var m = mesh(BOX, mat, parent, shadow); m.scale.set(w, h, d); m.position.set(x, y, z); return m; }
       // The box: clear walls you can see the pieces through, a white rim, and a coloured lid with a handle at each end.
-      var b = new THREE.Group(); b.position.set(0, 0, RUN_Z); run.add(b);
+      var b = new THREE.Group(); b.position.set(0, 0, BOX_Z); run.add(b);
       var clear = plastic("#d9eefb", 0.24), rim = plastic("#f3f7f9", 1), lidM = plastic(s.lid, 1), lidTop = plastic("#ffffff", 0.32), t = 0.7;
       P(BOX_W, t, BOX_D, clear, 0, t / 2, 0, b, false);
       [-1, 1].forEach(function (k) {
@@ -578,7 +579,7 @@
       if (kind === "s") { part(STRAIGHT); [0.45, -0.45].forEach(function (y) { var c = part(COLLAR); c.rotation.x = Math.PI / 2; c.position.y = y; }); }
       else { var bend = part(BEND); bend.position.set(0.5, -0.5, 0); bend.rotation.z = Math.PI / 2; var c1 = part(COLLAR); c1.rotation.y = Math.PI / 2; c1.position.x = 0.45; var c2 = part(COLLAR); c2.rotation.x = Math.PI / 2; c2.position.y = -0.45; }
       // Where it lies in the box before it is used: flat, among the others.
-      return { kind: kind, g: g, turner: turner, parts: parts, pile: [(r() - 0.5) * (BOX_W - 13), 2.4 + r() * 6.5, RUN_Z + (r() - 0.5) * (BOX_D - 10)], rx: Math.PI / 2 + (r() - 0.5) * 0.7, ry: r() * 6.2, t0: 0, ang: 0, want: 0, mask: 0 };
+      return { kind: kind, g: g, turner: turner, parts: parts, pile: [(r() - 0.5) * (BOX_W - 13), 2.4 + r() * 6.5, BOX_Z + (r() - 0.5) * (BOX_D - 10)], rx: Math.PI / 2 + (r() - 0.5) * 0.7, ry: r() * 6.2, t0: 0, ang: 0, want: 0, mask: 0 };
     }
     // The turn that shows which sides a pipe is open to (a quarter turn clockwise is minus a quarter circle).
     function angleOf(mask) { return mask === 5 ? 0 : (mask === 10 ? -Math.PI / 2 : -Math.max(0, [6, 12, 9, 3].indexOf(mask)) * Math.PI / 2); }
@@ -598,9 +599,48 @@
         var cx = (c + 0.5 - s.cols / 2) * cell, cy = R.top - (r + 0.5) * cell;
         p.g.position.set(p.pile[0] + (cx - p.pile[0]) * e, p.pile[1] + (cy - p.pile[1]) * e + Math.sin(Math.PI * e) * 7, p.pile[2] + (RUN_Z - p.pile[2]) * e);
         p.g.rotation.set(p.rx * (1 - e), p.ry * (1 - e), 0); p.g.scale.set(cell, cell, cell); p.turner.rotation.z = p.ang;
-        // Every pipe has its own colour. One that is joined to the funnel turns green and glows a little.
-        var mat = e >= 1 && s.joined[c + "," + r] ? plastic(s.go, 0.86, 0.32) : plastic(s.tint ? s.tint[r][c] : s.pipe, 0.8);
+        // Every pipe has its own colour, and keeps it. One that is joined to the funnel glows a little.
+        var mat = e >= 1 && s.joined[c + "," + r] ? plastic(s.tint ? s.tint[r][c] : s.pipe, 0.88, 0.34) : plastic(s.tint ? s.tint[r][c] : s.pipe, 0.8);
         for (var k = 0; k < p.parts.length; k++) p.parts[k].material = mat;
+      }
+    }
+
+    // Levels: every pipe is a piece of its own. It lies loose in the box, is in your hand, or is on
+    // the board. s.pieces: [{ id, kind "s" or "b", where "pile" / "hand" / "board", c, r, mask, fixed, colour, slot }].
+    // The fixed ones are part of the run from the start: they fly out of the box when the lid comes off.
+    function holdSpot(side, out) { return out.set(side * 10.5, BOX_H + 15.5, BOX_Z + BOX_D / 2 - 2); }      // where a pipe in your hand is held: over the front corner of the box
+    function syncPieces(s, dt) {
+      var cell = R.cell, list = s.pieces, fixed = 0, order = 0, side = s.hand === "left" ? -1 : 1, k;
+      function to(v, goal, rate) { return s.reduce ? goal : (goal > v ? Math.min(goal, v + dt * rate) : Math.max(goal, v - dt * rate)); }
+      function smooth(v) { return v * v * (3 - 2 * v); }
+      for (k = 0; k < list.length; k++) if (list[k].fixed) fixed++;
+      var gap = gapFor(fixed), across = list.length - fixed <= 10 ? 5 : 7, pitch = across === 5 ? 8.2 : 5.8, grow = across === 5 ? 1.5 : 1.15;      // a few pipes lie well apart and are shown larger; many lie closer
+      holdSpot(side, v2);
+      for (k = 0; k < list.length; k++) {
+        var q = list[k], p = R.pieces[q.id];
+        if (!p) {
+          p = R.pieces[q.id] = makePipe(q.kind, q.id);
+          // Its own place in the heap: five or seven across, two deep, and as many layers as it takes.
+          var r = rnd(q.id * 7919 + 31), col = q.slot % across, row = Math.floor(q.slot / across) % 2, layer = Math.floor(q.slot / (across * 2));
+          p.pile = [(col - (across - 1) / 2) * pitch + (r() - 0.5) * 1.8, 2.6 * grow + layer * 3.1 * grow + r() * 0.9, BOX_Z + 3.6 + row * (across === 5 ? 7.4 : 6.4) + (r() - 0.5) * 1.6];
+          p.rx = -0.95 + (r() - 0.5) * 0.5; p.ry = (r() - 0.5) * 1.1; p.rz = r() * 6.28;      // lying back, so that you can see from above which kind it is, and turned any way round
+          p.e = 0; p.h = 0; p.bx = 0; p.by = R.top; p.mask = q.mask; p.ang = p.want = angleOf(q.mask); p.id = q.id;
+        }
+        if (q.fixed) { p.e = Math.max(0, Math.min(1, (s.built - (RISE + order * gap)) / FLY)); order++; }
+        else p.e = to(p.e, q.where === "board" ? 1 : 0, 1 / FLY);
+        p.h = to(p.h, q.where === "hand" ? 1 : (q.where === "board" && p.e < 1 ? p.h : 0), 1 / 0.2);
+        p.where = q.fixed ? "fixed" : q.where;
+        if (q.where === "board") { p.bx = (q.c + 0.5 - s.cols / 2) * cell; p.by = R.top - (q.r + 0.5) * cell; }
+        if (p.mask !== q.mask) { var period = q.kind === "s" ? Math.PI : Math.PI * 2, goal = angleOf(q.mask); p.want = goal + period * Math.floor((p.want - 0.01 - goal) / period); p.mask = q.mask; }
+        p.ang += (p.want - p.ang) * (s.reduce ? 1 : Math.min(1, dt * 18));
+        var e = smooth(p.e), h = smooth(p.h);
+        var ax = p.pile[0] + (v2.x - p.pile[0]) * h, ay = p.pile[1] + (v2.y - p.pile[1]) * h + Math.sin(Math.PI * h) * 2.5, az = p.pile[2] + (v2.z - p.pile[2]) * h;
+        p.g.position.set(ax + (p.bx - ax) * e, ay + (p.by - ay) * e + Math.sin(Math.PI * e) * 7 * (1 - h * 0.6), az + (RUN_Z - az) * e);
+        var flat = (1 - e) * (1 - h), loose = grow + (1.4 - grow) * h, big = cell * (loose + (1 - loose) * e);
+        p.g.rotation.set(p.rx * flat, p.ry * flat, p.rz * flat); p.g.scale.set(big, big, big); p.turner.rotation.z = p.ang;
+        // A fixed pipe is grey. A loose one has its own colour and keeps it on the board. One that is joined to the funnel glows a little.
+        var mat = q.where === "board" && p.e >= 1 && s.joined[q.c + "," + q.r] ? plastic(q.colour, 0.88, 0.34) : plastic(q.colour, 0.8);
+        for (var m = 0; m < p.parts.length; m++) p.parts[m].material = mat;
       }
     }
 
@@ -758,7 +798,7 @@
           wide = sideOf(ctx); scenery(s, now, dt); lens("run", s.W, s.H); wall.visible = false; run.visible = true; runW = s.W; runH = s.H;
           var first = R.tok !== s.token || R.cols !== s.cols || R.rows !== s.rows;
           if (first) { buildRun(s); R.tok = s.token; }
-          syncPipes(s, first, dt);
+          if (s.pieces) syncPieces(s, dt); else syncPipes(s, first, dt);
           var cell = R.cell, sit = s.sit, side = s.hand === "left" ? -1 : 1, ease = s.reduce ? 1 : Math.min(1, dt * 12);
           // The lid lifts, slides away behind the box and is laid on the floor there.
           var up = Math.min(1, s.open / 0.35), back = Math.max(0, (s.open - 0.35) / 0.65); up = up * up * (3 - 2 * up); back = back * back * (3 - 2 * back);
@@ -767,7 +807,7 @@
           var rise = Math.max(0, Math.min(1, s.built / RISE)); rise = rise * rise * (3 - 2 * rise);
           R.frame.visible = s.built > 0; R.frame.scale.y = Math.max(0.02, rise);
           var mr = 0.17 * cell;
-          if (s.built < RISE || !s.marble) R.marble.position.set(7, 2.6 + mr, RUN_Z + 4);          // still lying in the box
+          if (s.built < RISE || !s.marble) R.marble.position.set(19, 1.2 + mr, BOX_Z - 9);          // still lying in the box
           else R.marble.position.set((s.marble.gx - s.cols / 2) * cell, Math.max(mr + 0.9, R.top - s.marble.gy * cell), RUN_Z);
           R.marble.scale.set(mr, mr, mr);
           // You: standing over the box, or sitting on the floor with a leg either side of it, looking at the run.
@@ -782,7 +822,9 @@
           // Your hand goes to the pipe you tapped, or to the lid. Otherwise it waits in front of you.
           var arm = side < 0 ? arms.left : arms.right, other = side < 0 ? arms.right : arms.left, aiming = 0;
           if (s.aim && s.aim.kind === "cell") { target.set((s.aim.c + 0.5 - s.cols / 2) * cell + side * 2.2, R.top - (s.aim.r + 0.5) * cell - 8.6 + lift, RUN_Z + 2.6 + (1 - (s.push || 0)) * 4.5); aiming = 1; }
-          else if (s.aim && s.aim.kind === "box") target.set(side * 5, BOX_H + 7 + 8 * Math.min(1, s.open / 0.35) + lift, RUN_Z + 17);
+          else if (s.aim && s.aim.kind === "box") target.set(side * 5, BOX_H + 7 + 8 * Math.min(1, s.open / 0.35) + lift, BOX_Z + BOX_D / 2 + 4);
+          else if (s.aim && s.aim.kind === "pile") target.set(s.aim.x + side * 2.2, BOX_H - 4 + lift, s.aim.z + 5);      // into the box, for a loose pipe
+          else if (s.held) { holdSpot(side, target); target.x += side * 2.6; target.y += lift - 11.5; target.z -= 3.2; aiming = 1; }      // holding a pipe up over the box
           else target.set(side * (20 + 9 * sit), 122 - 14 * sit - 34 * look, -32 + 8 * sit + 14 * look);      // out of the way, low and to the side
           arm.wrist.lerp(target, ease); arm.k += (aiming - arm.k) * ease;
           qT.copy(qRest[side]).slerp(qAim[side], arm.k);
@@ -808,6 +850,17 @@
         }
         hitRay.set(camera.position, ray);
         return hitRay.intersectsBox(boxBounds) ? { kind: "box" } : null;
+      },
+      // The loose pipe in the box that is nearest to a point of the picture: { id, x, z }, or null when the box is empty.
+      runPiece: function (pos) {
+        var best = null, far = 1e9;
+        for (var id in R.pieces) {
+          var p = R.pieces[id]; if (p.where !== "pile") continue;
+          v3.copy(p.g.position).project(camera);
+          var dx = (v3.x + 1) / 2 * (runW + 2 * wide) - wide - pos.x, dy = (1 - v3.y) / 2 * runH - pos.y, d = dx * dx + dy * dy;
+          if (d < far) { far = d; best = { id: p.id, x: p.pile[0], z: p.pile[2] }; }
+        }
+        return best;
       },
       // Where a point of the room shows in the marble run's picture.
       runPoint: function (x, y, z) { v3.set(x, y, z).project(camera); return { x: (v3.x + 1) / 2 * (runW + 2 * wide) - wide, y: (1 - v3.y) / 2 * runH }; },

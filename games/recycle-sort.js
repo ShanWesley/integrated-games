@@ -1,7 +1,8 @@
 // Game 4: Recycle sort.
-// You stand in a recycling centre. A fetching machine in the middle brings out one piece of
-// rubbish at a time. Walk to it, pick the item up, carry it to the right one of ten labelled
-// bins and drop it in. Everything must be binned before the clock runs out. A wrong bin keeps
+// You stand in a recycling centre. In the middle a clear pipe comes out of a hole in the wall and
+// down to a pump inside a clear box, with a red button above it. Press the button and the pump
+// pushes everything for the level out into the box. Pick the things up one at a time (you can carry three), carry them
+// to the right ones of ten labelled bins and drop them in. Everything must be binned before the clock runs out. A wrong bin keeps
 // the item and tells you where it belonged; three wrong bins end the level. The levels never end.
 // Blue, yellow and brown are Hong Kong's paper, metal and plastic bin colours. The other
 // seven colours are this game's own choice.
@@ -10,7 +11,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
   id: "recycle-sort",
   name: "Recycle sort",
   tagline: "Walk the recycling centre and bin everything before the clock runs out.",
-  how: "Tap the play button to start. You are standing in a recycling centre, looking at a fetching machine with five labelled bins on each side of it. The machine brings out one item at a time. Tap the machine to walk over and pick the item up, then tap the bin it belongs in to carry it there and drop it. Tap the floor to walk without doing anything. The four arrow buttons under the picture do the same job, and so do the arrow keys: left and right walk, down picks the item up when you are at the machine, and up puts it in the bin you are standing in front of, which has a dashed white frame. The number keys 1 to 9 and 0 choose a bin and M or Space chooses the machine. The ten bins are paper, metal, plastic, glass, cartons, food waste, batteries, electricals, lamps and other waste. Everything must be sorted before the time at the top runs out. A wrong bin still takes the item: it counts as one wrong, you are told which bin it should have gone in, and you carry on with the next item. Three wrong bins and the level is over. Each level has more items and less time for each one, and the levels never end. The i button shows the rules, and the back arrow leaves the level.",
+  how: "Tap the play button to start. You are standing in a recycling centre. In the middle a clear pipe comes out of a hole in the wall and down to a pump inside a clear box, with a big red button above it, and there are five labelled bins on each side. Tap the red button to start the level: the pump pushes everything out into the clear box at once, and the clock starts. Tap the box to walk over and pick one thing up; tap a thing in the box to take that one. Each tap takes one more, and you can carry up to three at a time. Then tap the bin a thing belongs in to carry it there and drop it. When you carry more than one, the bigger one with the white ring goes into the bin next: tap another thing in your hands, or press C, to choose that one instead. Tap the floor to walk without doing anything. The four arrow buttons under the picture do the same job, and so do the arrow keys: left and right walk, down presses the red button and then picks things up when you are at the box, and up puts a thing in the bin you are standing in front of, which has a dashed white frame. The number keys 1 to 9 and 0 choose a bin and M or Space chooses the box. The ten bins are paper, metal, plastic, glass, cartons, food waste, batteries, electricals, lamps and other waste. Everything must be sorted before the time at the top runs out. A wrong bin still takes the thing: it counts as one wrong, you are told which bin it should have gone in, and you carry on. Three wrong bins and the level is over. Each level has more items and less time for each one, and the levels never end. The i button shows the rules, and the back arrow leaves the level.",
   width: 320,
   height: 370,
   wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
@@ -79,26 +80,37 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       if (queue.length && batch[0] === queue[queue.length - 1]) batch.push(batch.shift());
       queue = queue.concat(batch);
     }
-    var H = 370, FLOOR = 200, BASE = 272, SPEED = 260, MAX_WRONG = 3, FETCH = 1.0;
+    var H = 370, FLOOR = 200, BASE = 272, SPEED = 260, MAX_WRONG = 3, MAX_HOLD = 3;
+    var BOX_Y0 = 40, BOX_Y1 = 110, HOLE_Y = 150, BTN_Y = 219;      // the clear box (bottom and top), the hole in the wall and the red button: heights above the floor
+    function spots(n) { return n <= 1 ? [0] : (n === 2 ? [-6.5, 6.5] : [-11.5, 0, 11.5]); }      // how far left or right of the middle each thing in your hands is held
+    function heldSpot(k) { return { x: 160 + spots(g.hold.length)[k] * 3.84, y: 333 }; }       // and where that is on the picture
     var SAMPLE = { paper: "\uD83D\uDCF0", metal: "\uD83E\uDD6B", plastic: "\uD83E\uDDF4", glass: "\uD83C\uDF7E", carton: "\uD83E\uDDC3", food: "\uD83C\uDF4E", battery: "\uD83D\uDD0B", electric: "\uD83D\uDD0C", lamp: "\uD83D\uDCA1", other: "\uD83D\uDDD1\uFE0F" };
     var EMOJI = "px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif", FONT = "px 'Atkinson Hyperlegible', Arial, sans-serif";
     function binX(i) { return i < 5 ? -520 + i * 100 : 120 + (i - 5) * 100; }     // five bins each side of the machine, which stands at 0
     function sideRoom() { return api.side ? api.side() : 0; }                     // in an expanded window the picture is wider than the game: this much more on each side
     // The hall as a real 3D place (see recycle-3d.js). False if this device cannot draw it: then the flat drawing below is used.
-    var dropN = 0;
+    var dropN = 0, view3 = null;
     function draw3d(ctx) {
       var view = window.Recycle3D ? window.Recycle3D.get(BINS.map(function (b) { return { label: b.label, colour: b.colour, text: b.text, sample: SAMPLE[b.key] }; }), binX) : null;
+      view3 = null;
       if (!view) return false;
-      var f = g.screen === "play" && !g.done && !g.over ? facing() : null;
-      return view.draw(ctx, {
-        px: g.px, walkT: g.walk ? g.walkT : 0, hold: g.screen === "play" ? g.hold : null, tray: trayItem(), fetch: Math.max(0, g.fetch) / FETCH,
+      var f = g.screen === "play" && !g.done && !g.over ? facing() : null, playing = g.screen === "play";
+      var ok = view.draw(ctx, {
+        px: g.px, walkT: g.walk ? g.walkT : 0, hold: playing ? g.hold : [], sel: g.sel, spots: spots(g.hold.length),
+        box: boxItems().map(function (b) { return { e: b.it.e, x: b.x, y: b.y }; }), poured: g.poured, pouring: pouring(), press: g.press > 0,
         facing: f && f.kind === "bin" ? f.i : -1, flash: g.flashT > 0 ? g.flash : -1, drop: g.drop,
         dark: !!(window.Stage3D && window.Stage3D.dark()), reduce: api.reduceMotion
       });
+      if (ok) view3 = view;
+      return ok;
     }
+    // Where a point of the dispenser (so far across the hall, so far up from the floor) shows on the picture.
+    function spot(x, y) { return view3 ? view3.toScreen(x, y, -30) : { x: sx(x), y: BASE - y }; }
     var g = {
       screen: RECYCLE_NEXT ? "play" : "home", info: false,
-      queue: queue.slice(0, COUNT), sorted: 0, mistakes: 0, tray: 0, fetch: FETCH, hold: null,
+      queue: queue.slice(0, COUNT), sorted: 0, mistakes: 0,
+      poured: false, press: 0, box: [],                    // the red button has been pressed, how much longer it stays in, and what is in the clear box
+      hold: [], sel: 0,                                    // what you carry (up to three), and which of them goes into a bin next
       px: 0, target: null, intent: null, walk: 0, keyDir: 0,
       left: LIMIT, flash: -1, flashT: 0, bad: -1, note: "", noteT: 0,
       started: false, done: false, over: ""
@@ -107,18 +119,52 @@ var RECYCLE_NEXT = null;                                 // set by the round but
     function labelOf(key) { for (var i = 0; i < BINS.length; i++) if (BINS[i].key === key) return BINS[i].label; return ""; }
     function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
     function begin() { if (!g.started) { g.started = true; api.start(); } }
-    function trayItem() { return g.tray >= 0 && g.tray < g.queue.length ? g.queue[g.tray] : null; }
-    function pickUp() {
-      if (g.hold) { say("Your hands are full: bin it first"); return; }
-      if (!trayItem()) { say("The machine is empty"); return; }
-      if (g.fetch > 0) { say("Wait: the machine is still fetching"); return; }
-      g.hold = trayItem(); g.tray++; g.fetch = FETCH; sfx("tap");          // and the machine goes for the next one
+    // ---- The dispenser. Pressing the red button pours everything for the level into the clear box, and starts the clock.
+    function press() {
+      if (g.poured) { say("Everything is in the box already"); return; }
+      begin(); g.poured = true; g.press = 0.3; sfx("confirm");
+      var cols = [];
+      g.queue.forEach(function (it, k) {
+        if (k % 5 === 0) { cols = [0, 1, 2, 3, 4]; for (var j = 4; j > 0; j--) { var q = api.rand(j + 1), t = cols[j]; cols[j] = cols[q]; cols[q] = t; } }
+        g.box.push({ it: it, col: cols[k % 5], jx: api.rand(7) - 3, x: api.rand(9) - 4, y: BOX_Y0 + 14, vy: 190 + api.rand(110), wait: 0.1 + k * 0.06, still: false });      // out of the pump's spout, up and over, and down to where it will lie
+      });
+    }
+    function boxItems() { return g.box.filter(function (b) { return b.wait <= 0; }); }      // what the pump has pushed out so far
+    function pouring() { return g.box.some(function (b) { return !b.still; }); }
+    function settle(dt) {                                  // things fall to the bottom of the box, or onto what lies under them
+      var stack = [0, 0, 0, 0, 0];
+      g.box.forEach(function (b) {
+        var tx = (b.col - 2) * 23 + b.jx, ty = BOX_Y0 + 17 + stack[b.col] * 20; stack[b.col]++;
+        if (b.wait > 0) { b.wait -= dt; return; }
+        b.x += (tx - b.x) * Math.min(1, dt * 6);
+        if (b.y > ty || b.vy > 0) {
+          b.vy -= 900 * dt; b.y += b.vy * dt;
+          if (b.y <= ty) { b.y = ty; b.vy = b.vy < -150 && !api.reduceMotion ? -b.vy * 0.22 : 0; if (!b.landed) { b.landed = true; sfx("tick"); } }
+        } else { b.y = ty; b.vy = 0; }
+        b.still = b.y === ty && b.vy === 0;
+      });
+    }
+    function topOne() {                                    // the thing the down arrow takes: the one lying highest
+      var best = null;
+      boxItems().forEach(function (b) { if (!best || b.y >= best.y - 0.5) best = b; });
+      return best;
+    }
+    var tipGiven = false;
+    function pickUp(entry) {
+      if (!g.poured) { say("Press the red button first"); return; }
+      if (g.hold.length >= MAX_HOLD) { say("Your hands are full: three is the most you can carry"); return; }
+      if (!g.box.length) { say("The box is empty"); return; }
+      if (!entry || g.box.indexOf(entry) < 0 || entry.wait > 0) entry = topOne();
+      if (!entry) { say("Wait: the things are still coming out"); return; }
+      g.box.splice(g.box.indexOf(entry), 1); g.hold.push(entry.it); g.sel = g.hold.length - 1; sfx("tap");
+      if (g.hold.length === 2 && !tipGiven) { tipGiven = true; g.note = "The one with the ring goes in next. Tap another to choose it"; g.noteT = 4; }
     }
     function say(text) { g.note = text; g.noteT = 2.4; }
     function dropInto(i) {
-      if (!g.hold) { say("Pick an item up from the machine first"); return; }
-      var it = g.hold; g.hold = null;                      // right or wrong, the item goes into the bin and you move on
-      g.drop = { i: i, e: it.e, n: ++dropN };
+      if (!g.hold.length) { say(g.poured ? "Pick something up from the clear box first" : "Press the red button first"); return; }
+      var k = Math.min(g.sel, g.hold.length - 1), dx = spots(g.hold.length)[k], it = g.hold.splice(k, 1)[0];      // right or wrong, the thing goes into the bin and you move on
+      g.sel = Math.max(0, g.hold.length - 1);
+      g.drop = { i: i, e: it.e, n: ++dropN, dx: dx };
       if (BINS[i].key === it.bin) { g.sorted++; g.flash = i; g.flashT = 0.5; g.bad = -1; g.noteT = 0; sfx(BINS[i].key); }
       else {
         g.mistakes++; g.bad = i; g.flash = binOf(it.bin); g.flashT = 3.2; sfx("buzz");      // the wrong bin shows red, the right one green
@@ -135,24 +181,24 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       for (var i = 0; i < BINS.length; i++) if (Math.abs(g.px - binX(i)) <= far) { far = Math.abs(g.px - binX(i)); best = i; }
       return best >= 0 ? { kind: "bin", i: best } : null;
     }
-    // The down arrow picks up from the machine and the up arrow puts the item in the bin in front of you.
+    // The down arrow presses the red button and then picks up from the box; the up arrow puts a thing in the bin in front of you.
     function arrow(up) {
       var f = facing();
       if (!up) {
-        if (g.hold) { say("Your hands are full: walk to a bin and press \u2B06\uFE0F"); return; }
-        if (!f || f.kind !== "machine") { say("Walk to the machine first, then press \u2B07\uFE0F"); return; }
-        goTo("machine");
+        if (g.hold.length >= MAX_HOLD) { say("Your hands are full: walk to a bin and press \u2B06\uFE0F"); return; }
+        if (!f || f.kind !== "machine") { say("Walk to the clear box first, then press \u2B07\uFE0F"); return; }
+        goTo(g.poured ? "box" : "button");
       } else {
-        if (!g.hold) { say("Pick an item up at the machine first, with \u2B07\uFE0F"); return; }
+        if (!g.hold.length) { say(g.poured ? "Pick something up at the clear box first, with \u2B07\uFE0F" : "Press the red button first, with \u2B07\uFE0F"); return; }
         if (!f || f.kind !== "bin") { say("Walk in front of a bin first, then press \u2B06\uFE0F"); return; }
         goTo("bin", f.i);
       }
     }
-    function goTo(kind, i) { begin(); g.intent = { kind: kind, i: i }; g.target = kind === "machine" ? 0 : binX(i); }
+    function goTo(kind, i) { g.intent = { kind: kind, i: i }; g.target = kind === "bin" ? binX(i) : 0; }      // i: the bin, or the thing in the box
     function arrive() {
       var it = g.intent; g.intent = null; g.target = null;
       if (!it) return;
-      if (it.kind === "machine") pickUp(); else dropInto(it.i);
+      if (it.kind === "button") press(); else if (it.kind === "box") pickUp(it.i); else dropInto(it.i);
     }
     // ---- Buttons.
     var B_BACK = { x: 6, y: 5, w: 26, h: 26 }, B_INFO = { x: 288, y: 5, w: 26, h: 26 }, PLAY = { x: 160, y: 190, r: 40 }, H_INFO = { x: 110, y: 262, w: 100, h: 30 };
@@ -178,16 +224,16 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       ctx.fillText(text, b.x + b.w / 2, b.y + b.h / 2 + 1, b.w - 6); ctx.textBaseline = "alphabetic";
     }
     var RULES = [
-      "You are in a recycling centre. The fetching machine in the middle brings out one item at a time.",
-      "Tap the machine to walk over and pick the item up.",
-      "Tap a bin to carry the item there and drop it in. Every bin shows its name and an example.",
+      "In the middle of the hall a clear pipe comes out of the wall, down to the pump inside a clear box.",
+      "Tap the red button above it: the pump pushes everything for the level out into the box and the clock starts.",
+      "Tap the box to pick one thing up. Each tap takes one more: you can carry three.",
+      "Tap a bin to walk there and put a thing in. The one with the ring goes in next: tap another in your hands to choose it.",
       "Sort everything before the time runs out.",
-      "A wrong bin still takes the item: you are told where it should have gone, and you move on. Three wrong bins end the level.",
-      "Each level has more items and less time for each one. The levels never end.",
-      "Arrows under the picture: left and right walk, down picks up at the machine, up puts the item in the bin in front of you."
+      "A wrong bin still takes the thing and tells you where it belonged. Three wrong bins end the level.",
+      "Arrows: left and right walk, down presses the button and picks up, up puts a thing in the bin in front of you."
     ];
     function drawInfo(ctx) {
-      var col = api.col, y = 62;
+      var col = api.col, y = 60;
       ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = col.card; ctx.fillRect(12, 28, 296, 318); ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.strokeRect(12, 28, 296, 318);
       ctx.textAlign = "left"; ctx.fillStyle = col.ink; ctx.font = "700 15" + FONT; ctx.fillText("How to play", 24, 50);
@@ -195,9 +241,9 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       RULES.forEach(function (rule) {
         var words = rule.split(" "), line = "\u2022 ";
         words.forEach(function (wd) { if (ctx.measureText(line + wd).width > 268 && line.length > 2) { ctx.fillText(line, 24, y); y += 15; line = "   "; } line += wd + " "; });
-        ctx.fillText(line, 24, y); y += 21;
+        ctx.fillText(line, 24, y); y += 19;
       });
-      ctx.fillStyle = col.muted; ctx.textAlign = "center"; ctx.fillText("Tap anywhere to close", 160, 336);
+      ctx.fillStyle = col.muted; ctx.textAlign = "center"; ctx.fillText("Tap anywhere to close", 160, 339);
     }
     // ---- The hall, seen from where you stand. Everything slides sideways as you walk.
     function sx(wx) { return 160 + (wx - g.px); }
@@ -224,7 +270,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       if (x < -60 - sideRoom() || x > W + 60 + sideRoom()) return;
       if (lit) { ctx.strokeStyle = api.col.go; ctx.lineWidth = 4; ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); }
       else if (i === g.bad && g.flashT > 0) { ctx.strokeStyle = api.col.signal; ctx.lineWidth = 4; ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); }
-      else if (g.hold && g.screen === "play" && !g.done && !g.over) {
+      else if (g.hold.length && g.screen === "play" && !g.done && !g.over) {
         var f = facing();
         if (f && f.kind === "bin" && f.i === i) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.setLineDash([7, 5]); ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); ctx.setLineDash([]); }
       }
@@ -248,44 +294,54 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       ctx.font = "22" + EMOJI; ctx.fillText(SAMPLE[b.key], x, top + 78);
       binFrame(ctx, i);
     }
-    // The name of what is waiting on the machine's tray.
-    function trayName(ctx, y) {
-      var it = trayItem(), x = sx(0);
-      if (it && g.fetch <= FETCH * 0.2 && !g.hold && x > -90 - sideRoom() && x < W + 90 + sideRoom()) api.plate(ctx, it.n, Math.max(70, Math.min(W - 70, x)), y, "ink");
+    // What the down arrow would take now: a ring round it, and its name above the box.
+    function nextMark(ctx) {
+      var f = facing(), b = g.screen === "play" && !g.done && !g.over && g.poured && g.hold.length < MAX_HOLD && f && f.kind === "machine" && !g.walk ? topOne() : null;
+      if (!b) return;
+      var at = spot(b.x, b.y), top = spot(0, BOX_Y1 + 13);
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.arc(at.x, at.y, 17, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      if (g.noteT <= 0) api.plate(ctx, "Next: " + b.it.n, Math.max(80, Math.min(W - 80, top.x)), top.y, "ink");
     }
-    function drawMachine(ctx) {
-      var x = sx(0), it = trayItem(), f = it ? Math.max(0, g.fetch) / FETCH : 0, down = it ? Math.sin(Math.min(1, (1 - f) * 1.25) * Math.PI / 2) : 0;
-      if (x < -90 - sideRoom() || x > W + 90 + sideRoom()) return;
-      var clawY = 92 + 112 * (g.fetch > 0 ? down : 0);                       // the claw comes down with the item, lets go, and goes back up
-      ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.beginPath(); ctx.ellipse(x, BASE + 3, 70, 8, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#5c6a70"; ctx.fillRect(x - 58, 60, 9, BASE - 60); ctx.fillRect(x + 49, 60, 9, BASE - 60);       // the two posts
-      ctx.fillStyle = "#3f4a4f"; ctx.fillRect(x - 62, 52, 124, 12);                                                   // the beam
-      ctx.fillStyle = "#f2b632"; ctx.fillRect(x - 40, 22, 80, 30); ctx.strokeStyle = "#3f4a4f"; ctx.lineWidth = 2; ctx.strokeRect(x - 40, 22, 80, 30);
-      ctx.fillStyle = "#1b1b1b"; ctx.textAlign = "center"; ctx.font = "700 11" + FONT; ctx.fillText("FETCHER", x, 41);
-      ctx.strokeStyle = "#3f4a4f"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, 64); ctx.lineTo(x, clawY); ctx.stroke();  // the cable
-      ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 15, clawY + 16); ctx.lineTo(x - 11, clawY); ctx.lineTo(x + 11, clawY); ctx.lineTo(x + 15, clawY + 16); ctx.stroke();   // the claw
-      ctx.fillStyle = "#3f4a4f"; ctx.fillRect(x - 44, 236, 88, 8); ctx.fillRect(x - 8, 244, 16, BASE - 244);           // the tray on its stand
-      if (it) {
-        var onTray = g.fetch <= FETCH * 0.2, iy = onTray ? 232 : clawY + 34;
-        ctx.font = "34" + EMOJI; ctx.fillStyle = "#1b1b1b"; ctx.fillText(it.e, x, iy);
-      }
-      trayName(ctx, 176);
+    // The dispenser, in the flat drawing: the hole, the clear pipe, the clear box and the red button.
+    function drawDispenser(ctx) {
+      var x = sx(0), k;
+      if (x < -100 - sideRoom() || x > W + 100 + sideRoom()) return;
+      ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.beginPath(); ctx.ellipse(x, BASE + 3, 84, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#5c6a70"; ctx.fillRect(x - 76, 76, 9, BASE - 76); ctx.fillRect(x + 67, 76, 9, BASE - 76);       // the two posts
+      ctx.fillStyle = "#3f4a4f"; ctx.fillRect(x - 81, 71, 162, 10);                                                    // the beam
+      ctx.fillStyle = "#f2b632"; ctx.fillRect(x - 35, 35, 70, 48); ctx.strokeStyle = "#3f4a4f"; ctx.lineWidth = 2; ctx.strokeRect(x - 35, 35, 70, 48);
+      ctx.fillStyle = "#1b1b1b"; ctx.textAlign = "center"; ctx.font = "700 10" + FONT; ctx.fillText("START", x, 79);
+      ctx.fillStyle = "#8a9296"; ctx.beginPath(); ctx.arc(x, BASE - BTN_Y, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = g.poured ? "#a3271f" : "#e0281e"; ctx.beginPath(); ctx.arc(x, BASE - BTN_Y, g.press > 0 ? 10 : 11.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.beginPath(); ctx.arc(x - 3.5, BASE - BTN_Y - 4, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#16191b"; ctx.beginPath(); ctx.arc(x, BASE - HOLE_Y, 17, 0, Math.PI * 2); ctx.fill();          // the hole in the wall
+      ctx.strokeStyle = "#4d595f"; ctx.lineWidth = 5; ctx.stroke();
+      ctx.fillStyle = "rgba(196,226,242,0.45)"; ctx.fillRect(x - 15, BASE - HOLE_Y, 30, HOLE_Y - BOX_Y0 - 28);            // the clear pipe, down into the box
+      ctx.strokeStyle = "#eef4f6"; ctx.lineWidth = 2; ctx.strokeRect(x - 15, BASE - HOLE_Y, 30, HOLE_Y - BOX_Y0 - 28);
+      ctx.fillStyle = "#4d595f"; ctx.fillRect(x - 14, BASE - BOX_Y0 - 30, 28, 30); ctx.fillStyle = "#f2b632"; ctx.fillRect(x - 15, BASE - BOX_Y0 - 23, 30, 5);      // the pump inside the box
+      ctx.fillStyle = "#16191b"; ctx.beginPath(); ctx.arc(x, BASE - BOX_Y0 - 10, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#aeb6ba"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#3f4a4f"; ctx.fillRect(x - 68, BASE - BOX_Y0, 136, 4); ctx.fillRect(x - 64, BASE - BOX_Y0 + 4, 5, BOX_Y0 - 4); ctx.fillRect(x + 59, BASE - BOX_Y0 + 4, 5, BOX_Y0 - 4);      // the stand
+      ctx.fillStyle = "rgba(214,236,247,0.32)"; ctx.fillRect(x - 64, BASE - BOX_Y1, 128, BOX_Y1 - BOX_Y0);              // the clear box
+      ctx.textAlign = "center"; ctx.font = "28" + EMOJI; ctx.fillStyle = "#1b1b1b";
+      var list = boxItems(); for (k = 0; k < list.length; k++) ctx.fillText(list[k].it.e, sx(list[k].x), BASE - list[k].y + 10);
+      ctx.strokeStyle = "#eef4f6"; ctx.lineWidth = 2.5; ctx.strokeRect(x - 64, BASE - BOX_Y1, 128, BOX_Y1 - BOX_Y0);
     }
     function drawHands(ctx, real) {
-      var bob = g.walk ? Math.sin(g.walkT * 11) * 5 : 0, y = H - 34 + bob, skin = "#e8b48c", edge = "#b98360";
-      var spread = g.hold ? 44 : 118, lift = g.hold ? 0 : 26;
-      if (real) { if (g.hold) api.plate(ctx, "Carrying: " + g.hold.n, 160, H - 86, "ink"); return; }      // in 3D your arms and what you carry are part of the hall
-      [-1, 1].forEach(function (side) {                                        // two forearms coming up from the bottom corners
-        var hx = 160 + side * spread, hy = y + lift;
-        ctx.strokeStyle = edge; ctx.lineWidth = 30; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(160 + side * (spread + 46), H + 30); ctx.lineTo(hx, hy); ctx.stroke();
-        ctx.strokeStyle = skin; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(160 + side * (spread + 46), H + 30); ctx.lineTo(hx, hy); ctx.stroke();
-        ctx.fillStyle = skin; ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(hx - side * 6, hy - 8, 17, 14, side * 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      });
-      ctx.lineCap = "butt";
-      if (g.hold) {
-        ctx.textAlign = "center"; ctx.font = "50" + EMOJI; ctx.fillStyle = "#1b1b1b"; ctx.fillText(g.hold.e, 160, y - 2);
-        api.plate(ctx, "Carrying: " + g.hold.n, 160, H - 86 + bob * 0.4, "ink");
+      var bob = g.walk ? Math.sin(g.walkT * 11) * 5 : 0, y = H - 34 + bob, skin = "#e8b48c", edge = "#b98360", n = g.hold.length;
+      var spread = n ? 44 + 12 * (n - 1) : 118, lift = n ? 0 : 26, front = n ? g.hold[Math.min(g.sel, n - 1)] : null, k;
+      if (!real) {
+        [-1, 1].forEach(function (side) {                                        // two forearms coming up from the bottom corners
+          var hx = 160 + side * spread, hy = y + lift;
+          ctx.strokeStyle = edge; ctx.lineWidth = 30; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(160 + side * (spread + 46), H + 30); ctx.lineTo(hx, hy); ctx.stroke();
+          ctx.strokeStyle = skin; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(160 + side * (spread + 46), H + 30); ctx.lineTo(hx, hy); ctx.stroke();
+          ctx.fillStyle = skin; ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(hx - side * 6, hy - 8, 17, 14, side * 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        });
+        ctx.lineCap = "butt"; ctx.textAlign = "center"; ctx.fillStyle = "#1b1b1b";
+        for (k = 0; k < n; k++) { var hs = heldSpot(k), big = k === g.sel || n === 1; ctx.font = (big ? 46 : 34) + EMOJI; ctx.fillText(g.hold[k].e, hs.x, hs.y + (big ? 16 : 12) + bob * 0.4); }
       }
+      if (!n) return;                                      // in 3D your arms and what you carry are part of the hall
+      if (n > 1) { var at = heldSpot(Math.min(g.sel, n - 1)); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(at.x, at.y, 27, 0, Math.PI * 2); ctx.stroke(); }
+      api.plate(ctx, (n > 1 ? "Next into a bin: " : "Carrying: ") + front.n, 160, H - 88, "ink");
     }
     function topBar(ctx) {
       var secs = Math.ceil(g.left), low = secs <= 10;
@@ -320,14 +376,15 @@ var RECYCLE_NEXT = null;                                 // set by the round but
 
     return {
       state: g,
-      layout: { binX: binX, bins: BINS.map(function (b) { return b.key; }), limit: LIMIT, END: END, END_Y: END_Y, PLAY: PLAY },
+      layout: { binX: binX, bins: BINS.map(function (b) { return b.key; }), limit: LIMIT, END: END, END_Y: END_Y, PLAY: PLAY, spot: spot, heldSpot: heldSpot, BTN_Y: BTN_Y },
 
       step: function (dt) {
         if (g.flashT > 0) g.flashT -= dt;
         if (g.noteT > 0) g.noteT -= dt;
         if (g.screen !== "play" || g.info || g.done || g.over) return;
-        if (g.fetch > 0 && trayItem()) g.fetch -= dt;
-        if (g.started) { g.left -= dt; if (g.left <= 0) { g.left = 0; g.over = "Time is up"; g.hold = null; sfx("buzz"); return; } }
+        if (g.press > 0) g.press -= dt;
+        settle(dt);
+        if (g.started) { g.left -= dt; if (g.left <= 0) { g.left = 0; g.over = "Time is up"; g.hold = []; sfx("buzz"); return; } }
         // Walking: towards what you tapped, or the way an arrow key is held.
         var was = g.px;
         if (g.keyDir) { g.target = null; g.intent = null; g.px = api.clamp(g.px + g.keyDir * SPEED * dt, -560, 560); }
@@ -340,8 +397,8 @@ var RECYCLE_NEXT = null;                                 // set by the round but
 
       draw: function (ctx) {
         var col = api.col, real = draw3d(ctx), i;
-        if (real) { for (i = 0; i < BINS.length; i++) binFrame(ctx, i); trayName(ctx, 150); }
-        else { drawHall(ctx); for (i = 0; i < BINS.length; i++) drawBin(ctx, i); drawMachine(ctx); }
+        if (real) { for (i = 0; i < BINS.length; i++) binFrame(ctx, i); }
+        else { drawHall(ctx); for (i = 0; i < BINS.length; i++) drawBin(ctx, i); drawDispenser(ctx); }
         if (g.screen === "home") {
           ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(0, 0, W, H);
           ctx.fillStyle = col.card; ctx.fillRect(50, 48, 220, 44);
@@ -353,6 +410,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
           if (g.info) drawInfo(ctx);
           return;
         }
+        nextMark(ctx);
         drawHands(ctx, real);
         topBar(ctx);
         if (g.done || g.over) {
@@ -363,10 +421,11 @@ var RECYCLE_NEXT = null;                                 // set by the round but
           endButtons(ctx);
           if (g.noteT > 0) noteCard(ctx, 300);
         }
-        else if (g.noteT > 0) noteCard(ctx, 56);
-        else if (!g.started) api.plate(ctx, "Tap the machine to pick up the item", 160, 56, "ink");
-        else if (g.hold && !g.walk) api.plate(ctx, "Tap the bin it belongs in", 160, 56, "ink");
-        else if (!g.hold && !g.walk && trayItem() && g.fetch <= 0 && Math.abs(g.px) > 60) api.plate(ctx, "Go back to the machine for the next item", 160, 56, "ink");
+        else if (g.noteT > 0) noteCard(ctx, g.poured ? 56 : 104);
+        else if (!g.poured) { var bt = spot(0, BTN_Y - 30); api.plate(ctx, "\u2B06\uFE0F Tap the red button to start", Math.max(100, Math.min(W - 100, bt.x)), bt.y + 12, "ink"); }
+        else if (g.hold.length && !g.walk && (g.hold.length >= MAX_HOLD || !g.box.length || Math.abs(g.px) > 65)) api.plate(ctx, "Tap the bin it belongs in", 160, 56, "ink");
+        else if (!g.hold.length && !g.walk && g.box.length && Math.abs(g.px) > 65) api.plate(ctx, "Go back to the clear box for more", 160, 56, "ink");
+        else if (!g.hold.length && !g.walk && g.box.length && !pouring() && g.sorted + g.mistakes === 0) api.plate(ctx, "Tap the box to pick things up: up to three", 160, 56, "ink");
         if (g.info) drawInfo(ctx);
       },
 
@@ -381,28 +440,38 @@ var RECYCLE_NEXT = null;                                 // set by the round but
         if (inBox(pos, B_BACK)) { api.restart(); return; }
         if (inBox(pos, B_INFO)) { g.info = true; return; }
         if (pos.y < 36) return;
+        var n = g.hold.length, k;
+        if (n > 1) for (k = 0; k < n; k++) { var hs = heldSpot(k); if (Math.abs(pos.x - hs.x) < 21 && Math.abs(pos.y - hs.y) < 30) { g.sel = k; sfx("tap"); return; } }      // a thing in your hands: it goes in next
         var wx = g.px + (pos.x - 160), best = -1, far = 46;
         for (var i = 0; i < BINS.length; i++) if (Math.abs(wx - binX(i)) < far) { far = Math.abs(wx - binX(i)); best = i; }
-        if (pos.y > BASE + 12) { if (Math.abs(pos.x - 160) > 40) { begin(); g.intent = null; g.target = api.clamp(wx, -560, 560); } return; }   // the floor: walk only. A tap on what you carry does nothing.
-        if (Math.abs(wx) < 64) goTo("machine");
+        if (pos.y > BASE + 12) { if (Math.abs(pos.x - 160) > 40 + (n > 1 ? 24 : 0)) { g.intent = null; g.target = api.clamp(wx, -560, 560); } return; }   // the floor: walk only
+        if (Math.abs(wx) < 70) {                           // the dispenser: the red button at the top, the box below it
+          var btn = spot(0, BTN_Y - 34);
+          if (pos.y < btn.y || !g.poured) { goTo("button"); return; }
+          var near = null, d2 = 22 * 22;
+          boxItems().forEach(function (b) { var at = spot(b.x, b.y), d = Math.pow(at.x - pos.x, 2) + Math.pow(at.y - pos.y, 2); if (d < d2) { d2 = d; near = b; } });
+          goTo("box", near);
+        }
         else if (best >= 0 && pos.y >= 90) goTo("bin", best);
-        else { begin(); g.intent = null; g.target = api.clamp(wx, -560, 560); }
+        else { g.intent = null; g.target = api.clamp(wx, -560, 560); }
       },
       up: function () {},
       cancel: function () { g.keyDir = 0; },
       key: function (key, isDown, e) {
         if (g.info) { if (isDown) g.info = false; return true; }
         if (g.screen === "home") { if (isDown && (key === "Enter" || key === " ")) { g.screen = "play"; return true; } return false; }
-        if (key === "ArrowLeft" || key === "ArrowRight") { var dir = key === "ArrowLeft" ? -1 : 1; if (isDown) { begin(); g.keyDir = dir; } else if (g.keyDir === dir) g.keyDir = 0; return true; }
+        if (key === "ArrowLeft" || key === "ArrowRight") { var dir = key === "ArrowLeft" ? -1 : 1; if (isDown) g.keyDir = dir; else if (g.keyDir === dir) g.keyDir = 0; return true; }
         if (!isDown || (e && e.repeat) || g.done || g.over) return false;
-        if (key === "ArrowUp" || key === "ArrowDown") { begin(); arrow(key === "ArrowUp"); return true; }
-        if (key === "m" || key === "M" || key === " ") { goTo("machine"); return true; }
+        if (key === "ArrowUp" || key === "ArrowDown") { arrow(key === "ArrowUp"); return true; }
+        if (key === "m" || key === "M" || key === " " || key === "Enter") { goTo(g.poured ? "box" : "button"); return true; }
+        if (key === "c" || key === "C" || key === "Tab") { if (g.hold.length > 1) { g.sel = (g.sel + 1) % g.hold.length; sfx("tap"); } return true; }
         if (key.length === 1 && key >= "0" && key <= "9") { goTo("bin", key === "0" ? 9 : Number(key) - 1); return true; }
         return false;
       },
       status: function () {
         if (g.screen === "home") return ["Tap play to start", "Level " + (api.level + 1)];
         if (g.over) return [g.over, "Home, play again or next level"];
+        if (!g.poured) return ["Tap the red button to start", "Level " + (api.level + 1)];
         return [g.sorted + " of " + g.queue.length + " sorted right", g.mistakes + " of " + MAX_WRONG + " wrong bins"];
       }
     };

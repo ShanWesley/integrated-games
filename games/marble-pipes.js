@@ -1,13 +1,14 @@
 // Game 5: Marble pipes.
 // A marble drops from the funnel at the top and has to roll through the pipes into the cup.
-// Levels: the pipes are there but turned the wrong way. Tap a pipe to turn it, then drop the marble.
+// Levels: a few pipes are on the board already; the rest lie loose in the box. Pick each one up,
+// put it where it belongs and turn it, then drop the marble.
 // Build: an empty board. Lay your own pipes, then drop the marble to test your run.
 // A marble only rolls down or sideways, never uphill.
 //
 // You see it through your own eyes, in the same room and with the same hands as Pressure wall
 // (see wall-pov.js). Every level comes in its own clear plastic box, standing on the floor in
 // front of you with the pipes inside. Sit down by it with the down arrow, tap the lid to open
-// it, and the run builds itself out of the box. Then you turn the pipes by hand.
+// it, and the board stands up out of the box. Then you lay and turn the pipes by hand.
 //
 // The game opens on its home page, where you choose the place you play in. They are the same
 // six places as in Pressure wall, and here all of them are free.
@@ -19,7 +20,7 @@
   var PLACES = [["home", "Home", "#b8905f"], ["plain", "Plain", "#d9d4c8"], ["balcony-summer", "Balcony, summer", "#5aa7e0"], ["balcony-winter", "Balcony, winter", "#b7c6d6"], ["bedroom-summer", "Bedroom, summer", "#7fb0c9"], ["bedroom-winter", "Bedroom, winter", "#b9483c"]];
   // What you hear in each place: a breeze and birds in summer, snow and wind in winter. Indoors it comes through the window.
   var AIR = { "home": "birds-in", "balcony-summer": "birds", "balcony-winter": "snow", "bedroom-summer": "birds-in", "bedroom-winter": "snow-in" };
-  // The colours the pipes come in. None of them is green: green means "joined to the funnel".
+  // The colours the pipes come in. A pipe keeps its colour on the board; one that is joined to the funnel glows a little.
   var PIPE_COLOURS = ["#2f6fc4", "#d9534f", "#e58a3a", "#e0b21c", "#8a5cc2", "#d2579a", "#1c9fb5", "#5d6b7a"];
   var MODE_KEY = "relaxing-marble-mode-v1";              // the tab you last used is remembered in this browser
   var savedMode = "levels";
@@ -38,12 +39,12 @@
     id: "marble-pipes",
     name: "Marble pipes",
     tagline: "Open the box, turn the pipes so the marble rolls into the cup, or build your own run.",
-    how: "The game opens on its home page. Tap a background to choose the place you play in: all six are free, and your choice is remembered. Tap the Hand button to play with your left or right hand; the i beside it says what it is for. Then tap the round play button and choose a level on the level page: a level opens when the one before it is finished, and a finished level shows your best time. You are then standing in the room, with a clear plastic box on the floor in front of you. Every level has its own box, with that level's pipes inside. Press the down arrow (under the picture, or on the keyboard) to sit down by the box, then tap the lid to open it: the marble run builds itself out of the box. The up arrow stands you up again. Levels: tap a pipe and your hand turns it. The pipes come in many colours; the ones joined to the funnel turn green. When they lead all the way to the cup, tap Drop marble. Build: tap Build your own run on the level page, open its box, pick Straight, Bend or Erase, and tap squares to lay your own pipes. Tapping a pipe with the same tool turns it. A marble rolls down and sideways but never uphill. Space or Enter starts the game, opens the box, and then drops the marble. The arrow button at the top left goes back to the level page, and Back there goes to the home page; the Escape key does the same. In summer places you hear a breeze and birds, and in winter places the wind and the snow.",
+    how: "The game opens on its home page. Tap a background to choose the place you play in: all six are free, and your choice is remembered. Tap the Hand button to play with your left or right hand; the i beside it says what it is for. Then tap the round play button and choose a level on the level page: a level opens when the one before it is finished, and a finished level shows your best time. You are then standing in the room, with a clear plastic box on the floor in front of you. Every level has its own box, with that level's pipes inside. Press the down arrow (under the picture, or on the keyboard) to sit down by the box, then tap the lid to open it: the board stands up out of the box. The up arrow stands you up again. Levels: a few grey pipes are already on the board and cannot be moved; there are fewer of them on every level. The other pipes lie jumbled in the box. Tap a pipe in the box to pick it up, then tap a square to put it there; tap the box again to put it back. Tap a pipe on the board and your hand turns it. To take a pipe off the board, tap Take out and then the pipe. You have to work out where each pipe goes so that they lead from the funnel to the cup; on higher levels there are a few spare pipes you do not need. Every pipe keeps its own colour on the board; the ones joined to the funnel glow a little brighter. When they lead all the way to the cup, tap Drop marble. When the marble is in the cup a card shows your time, with round buttons for the home page, the same level again and the next level. Build: tap Build your own run on the level page, open its box, pick Straight, Bend or Erase, and tap squares to lay your own pipes. Tapping a pipe with the same tool turns it. A marble rolls down and sideways but never uphill. Space or Enter starts the game, opens the box, drops the marble, and after a win goes to the next level. The arrow button at the top left goes back to the level page, and Back there goes to the home page; the Escape key does the same. In summer places you hear a breeze and birds, and in winter places the wind and the snow.",
     width: 320,
     height: 430,
     wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
     pad: { up: "stand up", down: "sit down" },           // two arrow buttons under the picture
-    playAfterWin: true,                                  // the back arrow still works after a level is won
+    playAfterWin: true, ownButtons: true,                // when a level is won the game shows its own card, with round buttons for home, again and the next level
     ownLevels: true,                                     // levels are chosen on the game's own level page
     icon: {
       bg: "#b8691a",
@@ -62,7 +63,11 @@
       function placeBox(k) { return { x: 8 + (k % 2) * (PLACE_W + PLACE_GAP), y: PLACE_Y + Math.floor(k / 2) * (PLACE_H + PLACE_GAP), w: PLACE_W, h: PLACE_H }; }
       var GRID_TOP = 58, GRID_MAX = 300;                   // the board sits below the funnel
       var BTN_Y = H - 38, BTN_H = 30;
-      var DROP = { x: 228, y: BTN_Y, w: 86, h: BTN_H };
+      var DROP = { x: 222, y: 5, w: 92, h: 26 }, TAKE = { x: 136, y: 5, w: 82, h: 26 };      // at the top, so that the box at the bottom stays clear
+      var KINDS = [{ kind: "s", label: "Straight", x: 6, y: BTN_Y, w: 100, h: BTN_H }, { kind: "b", label: "Bend", x: 110, y: BTN_Y, w: 100, h: BTN_H }];      // shown only where the room cannot be drawn
+      var FIXED = "#6d7681";                               // the colour of the pipes that are already part of the run
+      // When a level is won: round buttons for the home page, the same level again, and the next level, as in Drive around.
+      var END_Y = 262, END = [{ what: "home", sign: "\ud83c\udfe0", x: 160 - 62 }, { what: "again", sign: "\u21ba", x: 160 }, { what: "next", sign: "\u27a1\ufe0f", x: 160 + 62 }];
       var TOOLS = [
         { tool: "straight", label: "Straight", x: 6,   y: BTN_Y, w: 54, h: BTN_H },
         { tool: "bend",     label: "Bend",     x: 63,  y: BTN_Y, w: 46, h: BTN_H },
@@ -101,6 +106,8 @@
         home: atHome, lookK: atHome || atLevels ? 1 : 0, // on the home page, and how far your head is up to look round the room (0 down at the box to 1 up)
         pick: atLevels && !atHome, page: Math.floor(n / 12),   // on the level page, and which twelve levels it shows
         tint: [],                            // the colour of the pipe in each square
+        pieces: null, who: [], held: -1,     // levels: every pipe (loose in the box, in your hand or on the board), which one is in each square, and the one in your hand
+        takeOut: false, moves: 0, clearT: 0, // Take out is switched on, how many pipes you have put on the board, and seconds since the level was won
         token: {}, three: false
       };
 
@@ -146,12 +153,13 @@
       }
       function refresh() { g.joined = trace(g.grid).cells; }
 
-      // ---- Levels: make a winding path from a funnel to a cup, add spare pipes, then turn everything.
-      // The board grows to 7 by 9. Higher levels wind more and have more spare pipes.
+      // ---- Levels: make a winding path from a funnel to a cup. A few of its pipes are already on the
+      // board (fewer on each level); the rest lie loose in the box, with a spare or two on the higher
+      // levels, and you put them where they belong. The board grows to 7 by 9.
       function makeLevel() {
         size(Math.min(7, 4 + Math.floor(n / 2)), Math.min(9, 5 + Math.floor((n + 1) / 2)));
-        var wind = Math.min(0.65, 0.3 + 0.04 * n), spare = Math.min(1, 0.12 * n);
-        var grid = blank(g.rows, g.cols);
+        var wind = Math.min(0.65, 0.3 + 0.04 * n);
+        var grid = blank(g.rows, g.cols), path = [];
         var c = rand(g.cols), r = 0, from = UP;
         g.startCol = c;
         for (var guard = 0; guard < 400; guard++) {
@@ -159,28 +167,39 @@
           if (from !== LEFT && c > 0 && !grid[r][c - 1]) sideways.push(LEFT);
           if (from !== RIGHT && c < g.cols - 1 && !grid[r][c + 1]) sideways.push(RIGHT);
           var out = (sideways.length && Math.random() < wind) ? sideways[rand(sideways.length)] : DOWN;
-          grid[r][c] = from | out;
+          grid[r][c] = from | out; path.push([c, r]);
           if (out === DOWN) {
             if (r === g.rows - 1) { g.cupCol = c; break; }
             r++; from = UP;
           } else { c += STEP[out][0]; from = OPPOSITE[out]; }
         }
-        for (var rr = 0; rr < g.rows; rr++) {
-          for (var cc = 0; cc < g.cols; cc++) {
-            if (!grid[rr][cc] && Math.random() < spare) grid[rr][cc] = Math.random() < 0.4 ? STRAIGHTS[rand(2)] : BENDS[rand(4)];
-          }
-        }
         g.solution = grid.map(function (row) { return row.slice(); });
-        for (var tries = 0; tries < 20; tries++) {         // turn every pipe a random amount
-          g.grid = grid.map(function (row) {
-            return row.map(function (mask) { for (var k = rand(4); k > 0; k--) mask = turn(mask); return mask; });
-          });
-          if (!trace(g.grid).ok) break;                    // it must not start out already solved
+        // Which pipes are there from the start: over half of them on level 1, and fewer on every level after it.
+        var len = path.length, pre = Math.min(Math.max(0, len - 2), Math.max(1, Math.round(len * Math.max(0.08, 0.6 - 0.04 * n))));
+        var order = path.map(function (q, i) { return i; }), i, j, t;
+        for (i = order.length - 1; i > 0; i--) { j = rand(i + 1); t = order[i]; order[i] = order[j]; order[j] = t; }
+        var isFixed = {}; for (i = 0; i < pre; i++) isFixed[order[i]] = true;
+        var loose = PIPE_COLOURS.filter(function (colour) { return colour !== "#5d6b7a"; }), last = -1;
+        g.grid = blank(g.rows, g.cols); g.who = blank(g.rows, g.cols).map(function (row) { return row.map(function () { return -1; }); }); g.pieces = [];
+        function add(kind, mask, at) {
+          var pick = rand(loose.length); if (pick === last) pick = (pick + 1) % loose.length; last = pick;
+          var piece = { id: g.pieces.length, kind: kind, fixed: !!at, colour: at ? FIXED : loose[pick], where: at ? "board" : "pile", c: at ? at[0] : -1, r: at ? at[1] : -1, mask: mask, slot: 0 };
+          if (at) { g.grid[at[1]][at[0]] = mask; g.who[at[1]][at[0]] = piece.id; }
+          g.pieces.push(piece);
         }
+        path.forEach(function (q, k) {
+          var mask = grid[q[1]][q[0]], straight = STRAIGHTS.indexOf(mask) >= 0;
+          if (isFixed[k]) add(straight ? "s" : "b", mask, q); else add(straight ? "s" : "b", straight ? STRAIGHTS[rand(2)] : BENDS[rand(4)], null);
+        });
+        for (i = Math.min(3, Math.floor(n / 3)); i > 0; i--) { if (rand(2)) add("s", STRAIGHTS[rand(2)], null); else add("b", BENDS[rand(4)], null); }      // spare pipes
+        // Where each one lies in the box: the loose ones jumbled at the bottom, the fixed ones on top of them.
+        var heap = g.pieces.filter(function (q) { return !q.fixed; });
+        for (i = heap.length - 1; i > 0; i--) { j = rand(i + 1); t = heap[i]; heap[i] = heap[j]; heap[j] = t; }
+        heap.concat(g.pieces.filter(function (q) { return q.fixed; })).forEach(function (q, k) { q.slot = k; });
       }
       // ---- Build: your own board, 6 by 8, funnel near the left and cup near the right.
       function makeBuild() {
-        size(6, 8); g.startCol = 1; g.cupCol = 4; g.solution = null;
+        size(6, 8); g.startCol = 1; g.cupCol = 4; g.solution = null; g.pieces = null; g.who = [];
         g.grid = blank(g.rows, g.cols);
         try {
           var saved = JSON.parse(localStorage.getItem(BUILD_KEY) || "null");
@@ -196,11 +215,12 @@
       function setMode(mode) {
         g.mode = mode; savedMode = mode;
         try { localStorage.setItem(MODE_KEY, mode); } catch (e) {}
-        g.roll = null; g.fall = null; g.note = ""; g.noteT = 0; g.tries = 0; g.cleared = false;
+        g.roll = null; g.fall = null; g.note = ""; g.noteT = 0; g.tries = 0; g.cleared = false; g.held = -1; g.takeOut = false; g.moves = 0; g.clearT = 0;
         if (mode === "build") makeBuild(); else makeLevel();
         // Every square has its pipe colour ready: no two neighbours alike, so the run is easy to read.
         g.tint = [];
         for (var tr = 0; tr < g.rows; tr++) { g.tint.push([]); for (var tc = 0; tc < g.cols; tc++) { var pick = rand(PIPE_COLOURS.length); for (var again = 0; again < 6 && ((tc && g.tint[tr][tc - 1] === PIPE_COLOURS[pick]) || (tr && g.tint[tr - 1][tc] === PIPE_COLOURS[pick])); again++) pick = (pick + 1 + rand(PIPE_COLOURS.length - 1)) % PIPE_COLOURS.length; g.tint[tr].push(PIPE_COLOURS[pick]); } }
+        if (g.pieces) g.pieces.forEach(function (q) { if (q.fixed) g.tint[q.r][q.c] = FIXED; });
         // A new box, with its lid on.
         g.lid = false; g.openK = 0; g.built = 0; g.ready = false; g.aim = null; g.aimT = 0; g.token = {};
         refresh();
@@ -220,7 +240,7 @@
       }
       // The box, when you tap it. Standing up you cannot reach the lid.
       function boxTap() { if (!g.sit) say("Press \u2B07\uFE0F to sit down by the box first"); else openLid(); }
-      function begin() { if (!g.started && g.mode === "levels") { g.started = true; api.start(); } }
+      function begin() { if (!g.started && g.mode === "levels") { g.started = true; g.startedAt = g.t; api.start(); } }
       function cellAt(pos) {
         if (g.three) { var view = pov(), hit = view && view.hitRun(pos, true); return hit && hit.kind === "cell" ? { c: hit.c, r: hit.r } : null; }
         var c = Math.floor((pos.x - g.ox) / g.cell), r = Math.floor((pos.y - g.oy) / g.cell);
@@ -233,9 +253,18 @@
       function tapCell(at) {
         var mask = g.grid[at.r][at.c];
         if (g.mode === "levels") {
-          if (!mask || g.cleared) return;
-          begin();
-          g.grid[at.r][at.c] = turn(mask); if (window.Sfx) window.Sfx.play("tick");
+          if (g.cleared) return;
+          var here = g.who[at.r][at.c] >= 0 ? g.pieces[g.who[at.r][at.c]] : null;
+          if (here && here.fixed) { say(g.takeOut ? "The grey pipes are fixed: they stay where they are" : "The grey pipes are fixed: they cannot be turned"); return; }
+          if (g.takeOut) { if (!here) { say("There is no pipe to take out here"); return; } toBox(here); sfx("tap"); }
+          else if (g.held >= 0) {                          // put the pipe in your hand here; a pipe that was here goes back into the box
+            begin();
+            if (here) toBox(here);
+            var mine = g.pieces[g.held]; g.held = -1; g.moves++;
+            mine.where = "board"; mine.c = at.c; mine.r = at.r; g.grid[at.r][at.c] = mine.mask; g.who[at.r][at.c] = mine.id; g.tint[at.r][at.c] = mine.colour; sfx("tick");
+          }
+          else if (!here) { say("Pick a pipe up from the box first"); return; }
+          else { begin(); here.mask = turn(here.mask); g.grid[at.r][at.c] = here.mask; sfx("tick"); }
         } else if (g.tool === "erase") {
           g.grid[at.r][at.c] = 0; if (window.Sfx) window.Sfx.play("tick");
         } else {
@@ -247,6 +276,57 @@
         if (g.mode === "build") saveBuild();
         g.aim = { kind: "cell", c: at.c, r: at.r }; g.aimT = 0.55;      // your hand goes to that pipe
         refresh();
+      }
+      // ---- The loose pipes: back into the box, into your hand, and out of it again.
+      function toBox(piece) { if (piece.where === "board") { g.grid[piece.r][piece.c] = 0; g.who[piece.r][piece.c] = -1; } piece.where = "pile"; refresh(); }
+      function pileLeft(kind) { return g.pieces ? g.pieces.filter(function (q) { return q.where === "pile" && (!kind || q.kind === kind); }) : []; }
+      function pickUp(piece, spot) {
+        begin(); g.held = piece.id; piece.where = "hand"; g.takeOut = false; g.note = ""; g.noteT = 0; sfx("tap");
+        if (spot) { g.aim = { kind: "pile", x: spot.x, z: spot.z }; g.aimT = 0.22; }      // your hand dips into the box for it
+      }
+      function putBack() { if (g.held >= 0) { g.pieces[g.held].where = "pile"; g.held = -1; sfx("tap"); } }
+      function pileTap(pos) {                              // a tap on the open box: put back what you hold, or pick up the pipe you tapped
+        if (g.held >= 0) { putBack(); return; }
+        var left = pileLeft(), near = g.three && pov() ? pov().runPiece(pos) : null;
+        if (!left.length) { say("The box is empty: every pipe is on the board"); return; }
+        if (near && g.pieces[near.id] && g.pieces[near.id].where === "pile") pickUp(g.pieces[near.id], near); else pickUp(left[left.length - 1], null);
+      }
+      function kindTap(kind) {                             // the flat drawing has a button for each kind of pipe instead
+        var same = g.held >= 0 && g.pieces[g.held].kind === kind, left;
+        putBack(); if (same) return;
+        left = pileLeft(kind);
+        if (!left.length) { say("There are no " + (kind === "s" ? "straight pipes" : "bends") + " left in the box"); return; }
+        pickUp(left[left.length - 1], null);
+      }
+      function nextOpen() { return g.cleared || n + 1 <= api.top; }
+      function endTap(pos) {
+        if (g.clearT < 0.9) return;                        // a short pause, so a tap meant for the board does nothing by accident
+        for (var i = 0; i < END.length; i++) {
+          var b = END[i];
+          if (Math.pow(pos.x - b.x, 2) + Math.pow(pos.y - END_Y, 2) > 26 * 26) continue;
+          sfx("confirm");
+          if (b.what === "home") { atHome = true; atLevels = false; api.restart(); }
+          else if (b.what === "again") { atHome = false; atLevels = false; api.restart(); }
+          else { atHome = false; atLevels = false; api.goto(n + 1); }
+          return;
+        }
+      }
+      function endCard(ctx) {                              // the same card as when a drive ends in Drive around
+        var best = api.best(n), k = clamp((g.clearT - 0.6) / 0.3, 0, 1);
+        if (k <= 0) return;
+        ctx.globalAlpha = 0.55 * k; ctx.fillStyle = "#000000"; ctx.fillRect(0, 34, W, H - 34); ctx.globalAlpha = k;
+        ctx.fillStyle = api.col.card; ctx.fillRect(50, 142, 220, 44);
+        api.big(ctx, "Level " + (n + 1) + " done", W / 2, 172, "go");
+        api.plate(ctx, "In the cup in " + timeText(g.wonIn) + " \u00b7 " + g.tries + (g.tries === 1 ? " drop" : " drops"), W / 2, 206, "ink");
+        if (typeof best === "number") api.plate(ctx, "Your best: " + timeText(best), W / 2, 232, "ink");
+        END.forEach(function (b) {
+          ctx.globalAlpha = k; ctx.fillStyle = api.col.card; ctx.beginPath(); ctx.arc(b.x, END_Y + 8, 22, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = api.col.go; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = api.col.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.font = (b.what === "again" ? "700 26px" : "20px") + " 'Atkinson Hyperlegible', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', Arial, sans-serif";
+          ctx.fillText(b.sign, b.x, END_Y + 9);
+        });
+        ctx.globalAlpha = 1; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
       }
       function drop() {
         if (g.roll || g.fall || g.cleared || !g.ready) return;
@@ -304,6 +384,7 @@
           W: W, H: H, token: g.token, bg: place.bg, paper: col.paper, dark: !!(window.RelaxBackground && window.RelaxBackground.isDark && window.RelaxBackground.isDark()), reduce: api.reduceMotion, hand: place.hand,
           label: g.mode === "build" ? "Build" : "Level " + (n + 1), lid: g.mode === "build" ? "#7d8791" : LIDS[n % LIDS.length],
           cols: g.cols, rows: g.rows, grid: g.grid, joined: g.joined, tint: g.tint, startCol: g.startCol, cupCol: g.cupCol,
+          pieces: g.mode === "levels" ? g.pieces : null, held: g.held >= 0,
           sit: g.sitK, look: g.lookK, open: g.openK, built: g.built, marble: marble,
           aim: g.aimT > 0 ? g.aim : null, push: g.aimT > 0 ? clamp((0.55 - g.aimT) / 0.12, 0, 1) * clamp(g.aimT / 0.15, 0, 1) : 0,
           go: col.go, pipe: col.brick, ball: col.signal, ink: col.ink
@@ -344,7 +425,7 @@
         ctx.strokeStyle = col.ink; ctx.lineWidth = 4; ctx.lineJoin = "round";
         ctx.beginPath(); ctx.moveTo(cx - cell * 0.36, bottom + 4); ctx.lineTo(cx - cell * 0.3, bottom + 28);
         ctx.lineTo(cx + cell * 0.3, bottom + 28); ctx.lineTo(cx + cell * 0.36, bottom + 4); ctx.stroke();
-        // Pipes. Those joined to the funnel are green, the rest are the wall colour.
+        // Pipes, each in its own colour. Those joined to the funnel have a brighter shine.
         ctx.lineCap = "butt";
         for (var rr = 0; rr < g.rows; rr++) {
           for (var cc = 0; cc < g.cols; cc++) {
@@ -357,9 +438,9 @@
               ctx.quadraticCurveTo(m.x, m.y, ends[1].x, ends[1].y);   // a straight pipe comes out straight, a bend comes out curved
               ctx.stroke();
             }
-            ctx.strokeStyle = g.joined[cc + "," + rr] ? col.go : (g.tint[rr] && g.tint[rr][cc]) || col.brick;
+            ctx.strokeStyle = (g.tint[rr] && g.tint[rr][cc]) || col.brick;
             ctx.lineWidth = cell * 0.46; tube();
-            ctx.globalAlpha = 0.28; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = cell * 0.14; tube();   // a shine along the pipe
+            ctx.globalAlpha = g.joined[cc + "," + rr] ? 0.62 : 0.22; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = cell * (g.joined[cc + "," + rr] ? 0.18 : 0.12); tube();   // a shine along the pipe
             ctx.globalAlpha = 1;
           }
         }
@@ -471,7 +552,7 @@
       return {
         state: g,
         place: place,
-        layout: { BACK: B_BACK, M_BACK: M_BACK, M_BUILD: M_BUILD, levelBox: levelBox, TAB_Y: TAB_Y, DROP: DROP, TOOLS: TOOLS, FLAT_BOX: FLAT_BOX, PLAY: PLAY, HAND: HAND, HAND_INFO: HAND_INFO, placeBox: placeBox, PLACES: PLACES },
+        layout: { END: END, END_Y: END_Y + 8, TAKE: TAKE, KINDS: KINDS, BACK: B_BACK, M_BACK: M_BACK, M_BUILD: M_BUILD, levelBox: levelBox, TAB_Y: TAB_Y, DROP: DROP, TOOLS: TOOLS, FLAT_BOX: FLAT_BOX, PLAY: PLAY, HAND: HAND, HAND_INFO: HAND_INFO, placeBox: placeBox, PLACES: PLACES },
         destroy: function () { clearTimeout(window.WALL_AIR_T); window.WALL_AIR_T = setTimeout(function () { if (window.Sfx && window.Sfx.ambient) window.Sfx.ambient(null); }, 400); },      // the sound of the place stops when you leave (not between levels)
         cellCentre: centre,
         solves: function (grid) { return trace(grid).ok; },
@@ -480,6 +561,7 @@
         step: function (dt) {
           g.t += dt;
           if (g.noteT > 0) g.noteT -= dt;
+          if (g.cleared) g.clearT += dt;
           clearTimeout(window.WALL_AIR_T);                 // the sound of the place you are in
           if (window.Sfx && window.Sfx.ambient) window.Sfx.ambient(AIR[place.bg] || null);
           var up = g.home || g.pick;                       // on the home page and the level page you look up, round the room
@@ -504,7 +586,7 @@
               g.roll = null; g.tries++;
               if (window.Sfx) window.Sfx.play(roll.ok ? "ping" : "thud");
               if (roll.ok) {
-                if (g.mode === "levels") { g.cleared = true; api.win(); }
+                if (g.mode === "levels") { g.cleared = true; g.clearT = 0; g.wonIn = g.t - (g.startedAt || 0); putBack(); g.takeOut = false; api.win(); }
                 else { g.note = "It works! The marble reached the cup"; g.noteT = 4; g.noteKey = "go"; }
               } else {
                 g.fall = { x: end.x, y: end.y, vy: 20 };
@@ -529,9 +611,17 @@
           if (g.ready) {
             if (g.mode === "build") TOOLS.forEach(function (tb) { button(ctx, tb, tb.label, tb.tool === g.tool); });
             if (!g.cleared) button(ctx, DROP, "Drop marble", false, "go");
+            if (g.mode === "levels" && !g.cleared) {
+              button(ctx, TAKE, "Take out", g.takeOut);
+              if (!g.three) KINDS.forEach(function (kb) { button(ctx, kb, kb.label + " \u00d7 " + pileLeft(kb.kind).length, g.held >= 0 && g.pieces[g.held].kind === kb.kind); });
+            }
           }
-          if (g.cleared) api.big(ctx, "In the cup", W / 2, BTN_Y + 22);
+          var holding = g.held >= 0 ? g.pieces[g.held] : null;
+          if (g.cleared) endCard(ctx);
           else if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 48, g.noteKey);
+          else if (g.ready && g.sit && g.takeOut) api.plate(ctx, "Tap a pipe to put it back in the box", W / 2, 48, "ink");
+          else if (g.ready && g.sit && holding && g.moves < 3) api.plate(ctx, "Tap a square to put the " + (holding.kind === "s" ? "straight pipe" : "bend") + " there", W / 2, 48, "ink");
+          else if (g.ready && g.sit && g.mode === "levels" && !holding && !g.moves && !g.roll && !g.fall) api.plate(ctx, g.three ? "Tap a pipe in the box to pick it up" : "Tap Straight or Bend to pick a pipe up", W / 2, 48, "ink");
           else if (!g.lid && !g.sit) api.plate(ctx, "Press \u2B07\uFE0F to sit down by the box", W / 2, 48, "ink");
           else if (!g.lid) { if (g.sitK > 0.9) api.plate(ctx, "Tap the lid to open the box", W / 2, 48, "ink"); }
           else if (g.ready && !g.sit) api.plate(ctx, "Press \u2B07\uFE0F to sit down and reach the pipes", W / 2, 48, "ink");
@@ -542,11 +632,16 @@
           if (g.home) { homeTap(pos); return; }
           if (g.pick) { levelsTap(pos); return; }
           if (inside(pos, B_BACK)) { if (!g.roll) openLevels(); return; }
+          if (g.cleared) { endTap(pos); return; }
           if (g.roll || g.fall) return;                    // no changes while the marble is moving
           if (!g.lid) { if (pos.y > TAB_Y + TAB_H + 8 && onBox(pos)) boxTap(); return; }      // the box is still shut: tap its lid
           if (!g.ready) return;                            // the run is still building itself
           if (!g.sit) { say("Press \u2B07\uFE0F to sit down and reach the pipes"); return; }
           if (inside(pos, DROP)) { drop(); return; }
+          if (g.mode === "levels") {
+            if (inside(pos, TAKE)) { g.takeOut = !g.takeOut; if (g.takeOut) putBack(); sfx("tap"); return; }
+            if (!g.three) for (var kb = 0; kb < KINDS.length; kb++) if (inside(pos, KINDS[kb])) { kindTap(KINDS[kb].kind); return; }
+          }
           if (g.mode === "build") {
             for (var k = 0; k < TOOLS.length; k++) {
               if (inside(pos, TOOLS[k])) {
@@ -558,12 +653,13 @@
           }
           var at = cellAt(pos);
           if (at) tapCell(at);
+          else if (g.mode === "levels" && pos.y > 40 && onBox(pos)) pileTap(pos);
         },
         key: function (key, isDown, e) {
           if (key === "ArrowDown" || key === "ArrowUp") { if (isDown && !(e && e.repeat) && !g.home && !g.pick) { if (key === "ArrowDown") sitDown(); else standUp(); } return true; }
           if (key === "Escape") { if (isDown && !(e && e.repeat)) { if (g.pick) goHome(true); else if (!g.home && !g.roll) openLevels(); } return !g.home; }
           if (key !== " " && key !== "Enter") return false;
-          if (isDown && !(e && e.repeat)) { if (g.home) goHome(false); else if (g.pick) playLevel(Math.min(n, api.top)); else if (!g.lid) boxTap(); else if (g.ready && g.sit) drop(); }
+          if (isDown && !(e && e.repeat)) { if (g.home) goHome(false); else if (g.pick) playLevel(Math.min(n, api.top)); else if (g.cleared) { if (g.clearT >= 0.9) { atHome = false; atLevels = false; api.goto(n + 1); } } else if (!g.lid) boxTap(); else if (g.ready && g.sit) drop(); }
           return true;
         },
         status: function () {
@@ -576,7 +672,8 @@
           if (!g.lid) return [g.sit ? "Tap the lid to open the box" : "Press the down arrow to sit down by the box", g.mode === "build" ? "Build your own run" : "Level " + (n + 1)];
           if (!g.ready) return ["The run is building itself", g.mode === "build" ? "Build your own run" : "Level " + (n + 1)];
           if (g.mode === "build") return [pipes + " pipes laid, " + joined + " joined to the funnel", "Build your own run"];
-          return [joined + (joined === 1 ? " pipe" : " pipes") + " joined to the funnel", g.tries + (g.tries === 1 ? " drop" : " drops")];
+          var inBox = pileLeft().length + (g.held >= 0 ? 1 : 0);
+          return [joined + (joined === 1 ? " pipe" : " pipes") + " joined to the funnel", inBox + (inBox === 1 ? " pipe" : " pipes") + " left in the box"];
         }
       };
     }
