@@ -10,10 +10,10 @@ var RECYCLE_NEXT = null;                                 // set by the round but
   id: "recycle-sort",
   name: "Recycle sort",
   tagline: "Walk the recycling centre and bin everything before the clock runs out.",
-  how: "Tap the play button to start. You are standing in a recycling centre, looking at a fetching machine with five labelled bins on each side of it. The machine brings out one item at a time. Tap the machine to walk over and pick the item up, then tap the bin it belongs in to carry it there and drop it. Tap the floor to walk without doing anything. The four arrow buttons under the picture do the same job, and so do the arrow keys: left and right walk, up picks the item up when you are at the machine, and down puts it in the bin you are standing in front of, which has a dashed white frame. The number keys 1 to 9 and 0 choose a bin and M or Space chooses the machine. The ten bins are paper, metal, plastic, glass, cartons, food waste, batteries, electricals, lamps and other waste. Everything must be sorted before the time at the top runs out. A wrong bin still takes the item: it counts as one wrong, you are told which bin it should have gone in, and you carry on with the next item. Three wrong bins and the level is over. Each level has more items and less time for each one, and the levels never end. The i button shows the rules, and the back arrow leaves the level.",
+  how: "Tap the play button to start. You are standing in a recycling centre, looking at a fetching machine with five labelled bins on each side of it. The machine brings out one item at a time. Tap the machine to walk over and pick the item up, then tap the bin it belongs in to carry it there and drop it. Tap the floor to walk without doing anything. The four arrow buttons under the picture do the same job, and so do the arrow keys: left and right walk, down picks the item up when you are at the machine, and up puts it in the bin you are standing in front of, which has a dashed white frame. The number keys 1 to 9 and 0 choose a bin and M or Space chooses the machine. The ten bins are paper, metal, plastic, glass, cartons, food waste, batteries, electricals, lamps and other waste. Everything must be sorted before the time at the top runs out. A wrong bin still takes the item: it counts as one wrong, you are told which bin it should have gone in, and you carry on with the next item. Three wrong bins and the level is over. Each level has more items and less time for each one, and the levels never end. The i button shows the rules, and the back arrow leaves the level.",
   width: 320,
   height: 370,
-  pad: { left: "walk left", up: "pick up", down: "put in bin", right: "walk right" },      // four arrow buttons under the picture
+  pad: { left: "walk left", up: "put in bin", down: "pick up", right: "walk right" },      // four arrow buttons under the picture
   playAfterWin: true, ownButtons: true,                                    // the round buttons still work after a win
   icon: {
     bg: "#1c8fa3",
@@ -119,16 +119,16 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       for (var i = 0; i < BINS.length; i++) if (Math.abs(g.px - binX(i)) <= far) { far = Math.abs(g.px - binX(i)); best = i; }
       return best >= 0 ? { kind: "bin", i: best } : null;
     }
-    // The up arrow picks up from the machine and the down arrow puts the item in the bin in front of you.
+    // The down arrow picks up from the machine and the up arrow puts the item in the bin in front of you.
     function arrow(up) {
       var f = facing();
-      if (up) {
-        if (g.hold) { say("Your hands are full: walk to a bin and press \u2B07\uFE0F"); return; }
-        if (!f || f.kind !== "machine") { say("Walk to the machine first, then press \u2B06\uFE0F"); return; }
+      if (!up) {
+        if (g.hold) { say("Your hands are full: walk to a bin and press \u2B06\uFE0F"); return; }
+        if (!f || f.kind !== "machine") { say("Walk to the machine first, then press \u2B07\uFE0F"); return; }
         goTo("machine");
       } else {
-        if (!g.hold) { say("Pick an item up at the machine first, with \u2B06\uFE0F"); return; }
-        if (!f || f.kind !== "bin") { say("Walk in front of a bin first, then press \u2B07\uFE0F"); return; }
+        if (!g.hold) { say("Pick an item up at the machine first, with \u2B07\uFE0F"); return; }
+        if (!f || f.kind !== "bin") { say("Walk in front of a bin first, then press \u2B06\uFE0F"); return; }
         goTo("bin", f.i);
       }
     }
@@ -168,7 +168,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       "Sort everything before the time runs out.",
       "A wrong bin still takes the item: you are told where it should have gone, and you move on. Three wrong bins end the level.",
       "Each level has more items and less time for each one. The levels never end.",
-      "Arrows under the picture: left and right walk, up picks up at the machine, down puts the item in the bin in front of you."
+      "Arrows under the picture: left and right walk, down picks up at the machine, up puts the item in the bin in front of you."
     ];
     function drawInfo(ctx) {
       var col = api.col, y = 62;

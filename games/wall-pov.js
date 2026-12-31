@@ -8,6 +8,10 @@
 //
 // Sizes are in centimetres. x is left and right, y is up, and you look towards minus z.
 // The game asks for one picture at a time: WallPOV.get(320, 296).draw(ctx, whatToShow).
+//
+// Marble pipes uses the same room, the same body and the same hands. There a clear plastic box
+// stands on the floor in front of you. You sit down by it, lift its lid, and the marble run
+// builds itself out of what is inside: WallPOV.get(320, 296).drawRun(ctx, whatToShow).
 (function () {
   var WALL_Z = -50;         // how far in front of you the tiles float
   var EYE = 160;            // how high your eyes are
@@ -16,6 +20,12 @@
   var WALL_Y = 152;         // the height of the middle of the wall: a little below your eyes
   var STEP = 8;             // how far you can walk to each side
   var DEPTH = 3.4;          // how thick a brick is
+  // The marble run.
+  var RUN_Z = -60;          // how far in front of you the box and the run stand
+  var BOX_W = 46, BOX_D = 26, BOX_H = 15;      // the plastic box: width, depth and height
+  var SEAT = 80;            // how far your eyes come down when you sit on the floor
+  var RISE = 0.5, FLY = 0.35;                  // seconds for the frame to stand up, and for one pipe to fly from the box to its place
+  function gapFor(n) { return Math.min(0.07, 1.6 / Math.max(1, n)); }      // seconds between one pipe leaving the box and the next
   var one = null;
 
   // ---- A repeatable "random" number maker, so every texture looks the same each time.
@@ -64,6 +74,12 @@
       c.fillStyle = "#f1f1f1"; c.fillRect(0, 0, w, h);
       for (var x = 0; x < w; x += 2) { c.fillStyle = "rgba(0,0,0," + (0.04 + r() * 0.05) + ")"; c.fillRect(x, 0, 1, h); }
       c.fillStyle = "rgba(0,0,0,0.05)"; for (var i = 0; i < 500; i++) c.fillRect(r() * w, r() * h, 1, 1);
+    }],
+    // The back board of the marble run: one pale square, with a fine line round it.
+    board: [64, 64, function (c, w, h, r) {
+      c.fillStyle = "#f3f0e8"; c.fillRect(0, 0, w, h); c.fillStyle = "rgba(90,80,60,0.03)"; for (var i = 0; i < 500; i++) c.fillRect(r() * w, r() * h, 1, 1);
+      c.strokeStyle = "rgba(96,86,66,0.3)"; c.lineWidth = 2; c.strokeRect(0, 0, w, h);
+      c.fillStyle = "rgba(96,86,66,0.22)"; c.beginPath(); c.arc(w / 2, h / 2, 2.2, 0, Math.PI * 2); c.fill();
     }],
     plaster: [64, 64, function (c, w, h, r) { c.fillStyle = "#ffffff"; c.fillRect(0, 0, w, h); c.fillStyle = "rgba(0,0,0,0.035)"; for (var i = 0; i < 900; i++) c.fillRect(r() * w, r() * h, 1, 1); }],
     paving: [128, 128, function (c, w, h, r) {
@@ -363,7 +379,7 @@
     var cubeRT = new THREE.WebGLCubeRenderTarget(128, { format: THREE.RGBFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     var cubeCam = new THREE.CubeCamera(5, 12000, cubeRT), pmrem = new THREE.PMREMGenerator(gl), envRT = null, envTex = null, needEnv = true;
     function bakeEnv() {
-      wall.visible = false; me.visible = false;
+      wall.visible = false; me.visible = false; run.visible = false;
       cubeCam.position.set(0, WALL_Y, WALL_Z + 4); cubeCam.update(gl, scene);
       var fresh = pmrem.fromCubemap(cubeRT.texture); if (envRT) envRT.dispose(); envRT = fresh; envTex = fresh.texture;
       wall.visible = true; me.visible = true; needEnv = false;
@@ -391,6 +407,136 @@
       return tileMats[id];
     }
 
+    // ================= The marble run (Marble pipes) =================
+    var run = new THREE.Group(); scene.add(run); run.visible = false;
+    var runMats = {}, labelTexs = {};
+    // Shiny plastic in any colour. alpha under 1 makes it see-through.
+    function plastic(css, alpha) {
+      var id = css + "|" + alpha;
+      if (!runMats[id]) {
+        var c = C(css), m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.18, metalness: 0.05, emissive: c, emissiveIntensity: 0.1 });
+        if (alpha < 1) { m.transparent = true; m.opacity = alpha; m.side = THREE.DoubleSide; if (alpha < 0.5) m.depthWrite = false; }
+        runMats[id] = m;
+      }
+      return runMats[id];
+    }
+    function labelTex(text) {                             // the white sticker on the box
+      if (labelTexs[text]) return labelTexs[text];
+      var cv = document.createElement("canvas"); cv.width = 256; cv.height = 96;
+      var c = cv.getContext("2d"); c.fillStyle = "#ffffff"; c.fillRect(0, 0, 256, 96); c.strokeStyle = "#2b2d30"; c.lineWidth = 6; c.strokeRect(3, 3, 250, 90);
+      c.fillStyle = "#1b1c1e"; c.font = "700 50px Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, 128, 51, 232);
+      var t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+      return (labelTexs[text] = t);
+    }
+    // The pieces, each one square across: a straight pipe (standing up), a bend (from the right
+    // side round to the bottom), the collar at a pipe's end, the funnel and the cup.
+    var STRAIGHT = new THREE.CylinderGeometry(0.23, 0.23, 1, 18, 1, true), BEND = new THREE.TorusGeometry(0.5, 0.23, 12, 18, Math.PI / 2), COLLAR = new THREE.TorusGeometry(0.25, 0.05, 8, 20);
+    var FUNNEL = new THREE.CylinderGeometry(0.52, 0.2, 0.55, 24, 1, true), CUP = new THREE.CylinderGeometry(0.36, 0.3, 0.8, 24, 1, true);
+    var R = { tok: null, lid: null, frame: null, pipes: [], marble: null, cols: 0, rows: 0, cell: 5, top: 0, bottom: 0 }, runW = 320, runH = 430;
+    var hitRay = new THREE.Ray(), boxBounds = new THREE.Box3(new THREE.Vector3(-BOX_W / 2 - 3, 0, RUN_Z - BOX_D / 2 - 3), new THREE.Vector3(BOX_W / 2 + 3, BOX_H + 6, RUN_Z + BOX_D / 2 + 3));
+    function buildRun(s) {
+      while (run.children.length) run.remove(run.children[0]);
+      R.pipes = [];
+      var cell = Math.min(5.2, 36 / s.cols, 46 / s.rows), gw = s.cols * cell, gh = s.rows * cell, bottom = BOX_H + 5.5, top = bottom + gh;
+      R.cols = s.cols; R.rows = s.rows; R.cell = cell; R.top = top; R.bottom = bottom;
+      function P(w, h, d, mat, x, y, z, parent, shadow) { var m = mesh(BOX, mat, parent, shadow); m.scale.set(w, h, d); m.position.set(x, y, z); return m; }
+      // The box: clear walls you can see the pieces through, a white rim, and a coloured lid with a handle at each end.
+      var b = new THREE.Group(); b.position.set(0, 0, RUN_Z); run.add(b);
+      var clear = plastic("#d9eefb", 0.24), rim = plastic("#f3f7f9", 1), lidM = plastic(s.lid, 1), lidTop = plastic("#ffffff", 0.32), t = 0.7;
+      P(BOX_W, t, BOX_D, clear, 0, t / 2, 0, b, false);
+      [-1, 1].forEach(function (k) {
+        P(BOX_W, BOX_H, t, clear, 0, BOX_H / 2, k * BOX_D / 2, b, false); P(t, BOX_H, BOX_D, clear, k * BOX_W / 2, BOX_H / 2, 0, b, false);
+        P(BOX_W + 1.8, 1.3, 1.3, rim, 0, BOX_H, k * BOX_D / 2, b); P(1.3, 1.3, BOX_D + 1.8, rim, k * BOX_W / 2, BOX_H, 0, b);
+      });
+      var sticker = new THREE.MeshBasicMaterial({ map: labelTex(s.label) });
+      var front = mesh(new THREE.PlaneGeometry(17, 6.4), sticker, b, false); front.position.set(0, BOX_H * 0.5, BOX_D / 2 + 0.5);
+      var lid = new THREE.Group(); b.add(lid); R.lid = lid;
+      P(BOX_W + 3.4, 1.7, BOX_D + 3.4, lidM, 0, 0.85, 0, lid); P(BOX_W - 7, 0.7, BOX_D - 7, lidTop, 0, 2.0, 0, lid, false);
+      [-1, 1].forEach(function (k) { P(3.2, 3.4, 10, lidM, k * (BOX_W / 2 + 1.8), -0.3, 0, lid); });
+      var onLid = mesh(new THREE.PlaneGeometry(20, 7.5), sticker, lid, false); onLid.rotation.x = -Math.PI / 2; onLid.position.set(0, 2.45, 1);
+      // The frame that stands in the box: a pale board, a post each side, a bar across the top,
+      // the funnel above where the marble starts and the cup below where it must end.
+      var f = new THREE.Group(); f.position.set(0, 0, RUN_Z); run.add(f); R.frame = f;
+      var white = plastic("#eceae4", 1), ink = new THREE.MeshStandardMaterial({ color: C(s.ink), roughness: 0.35, side: THREE.DoubleSide });
+      P(gw + 1.2, gh + 1.2, 0.6, M("#ffffff", { tex: "board", rx: s.cols, ry: s.rows, rough: 0.85 }), 0, (top + bottom) / 2, -1.8, f);
+      var barY = top + cell * 0.95;
+      [-1, 1].forEach(function (k) { P(1.5, barY + 0.2, 1.6, white, k * (gw / 2 + 1.4), (barY + 1.8) / 2, -1.3, f); });
+      P(gw + 4.3, 1.5, 1.6, white, 0, barY + 0.2, -1.3, f); P(gw + 4.3, 1.2, 1.6, white, 0, bottom - 0.9, -1.3, f);
+      var fn = mesh(FUNNEL, ink, f); fn.scale.set(cell, cell, cell); fn.position.set((s.startCol + 0.5 - s.cols / 2) * cell, top + cell * 0.3, 0);
+      var cx = (s.cupCol + 0.5 - s.cols / 2) * cell, cup = mesh(CUP, ink, f); cup.scale.set(cell, cell, cell); cup.position.set(cx, bottom - cell * 0.45, 0);
+      var base = mesh(CYL, ink, f); base.scale.set(cell * 0.3, cell * 0.06, cell * 0.3); base.position.set(cx, bottom - cell * 0.82, 0);
+      R.marble = mesh(SPH, new THREE.MeshStandardMaterial({ color: C(s.ball), roughness: 0.12, metalness: 0.3, emissive: C(s.ball), emissiveIntensity: 0.15 }), run);
+    }
+    function makePipe(kind, idx) {
+      var g = new THREE.Group(), turner = new THREE.Group(), parts = [], r = rnd(idx * 7919 + 13); r(); r(); r(); g.add(turner); run.add(g);
+      function part(geo) { var m = mesh(geo, plastic("#888888", 0.8), turner); parts.push(m); return m; }
+      if (kind === "s") { part(STRAIGHT); [0.45, -0.45].forEach(function (y) { var c = part(COLLAR); c.rotation.x = Math.PI / 2; c.position.y = y; }); }
+      else { var bend = part(BEND); bend.position.set(0.5, -0.5, 0); bend.rotation.z = Math.PI / 2; var c1 = part(COLLAR); c1.rotation.y = Math.PI / 2; c1.position.x = 0.45; var c2 = part(COLLAR); c2.rotation.x = Math.PI / 2; c2.position.y = -0.45; }
+      // Where it lies in the box before it is used: flat, among the others.
+      return { kind: kind, g: g, turner: turner, parts: parts, pile: [(r() - 0.5) * (BOX_W - 13), 2.4 + r() * 6.5, RUN_Z + (r() - 0.5) * (BOX_D - 10)], rx: Math.PI / 2 + (r() - 0.5) * 0.7, ry: r() * 6.2, t0: 0, ang: 0, want: 0, mask: 0 };
+    }
+    // The turn that shows which sides a pipe is open to (a quarter turn clockwise is minus a quarter circle).
+    function angleOf(mask) { return mask === 5 ? 0 : (mask === 10 ? -Math.PI / 2 : -Math.max(0, [6, 12, 9, 3].indexOf(mask)) * Math.PI / 2); }
+    function syncPipes(s, first, dt) {
+      var cell = R.cell, count = 0, order = 0, r, c;
+      for (r = 0; r < s.rows; r++) for (c = 0; c < s.cols; c++) if (s.grid[r][c]) count++;
+      var gap = gapFor(count);
+      for (r = 0; r < s.rows; r++) for (c = 0; c < s.cols; c++) {
+        var i = r * s.cols + c, mask = s.grid[r][c], p = R.pipes[i], kind = !mask ? "" : (mask === 5 || mask === 10 ? "s" : "b");
+        if (p && p.kind !== kind) { run.remove(p.g); p = R.pipes[i] = null; }
+        if (!kind) continue;
+        if (!p) { p = R.pipes[i] = makePipe(kind, i); p.t0 = first ? RISE + order * gap : Math.max(0, s.built); p.mask = mask; p.ang = p.want = angleOf(mask); }
+        order++;
+        if (p.mask !== mask) { var period = kind === "s" ? Math.PI : Math.PI * 2, to = angleOf(mask); p.want = to + period * Math.floor((p.want - 0.01 - to) / period); p.mask = mask; }     // it was turned: go round clockwise to the new position
+        p.ang += (p.want - p.ang) * (s.reduce ? 1 : Math.min(1, dt * 18));
+        var e = Math.max(0, Math.min(1, (s.built - p.t0) / FLY)); e = e * e * (3 - 2 * e);
+        var cx = (c + 0.5 - s.cols / 2) * cell, cy = R.top - (r + 0.5) * cell;
+        p.g.position.set(p.pile[0] + (cx - p.pile[0]) * e, p.pile[1] + (cy - p.pile[1]) * e + Math.sin(Math.PI * e) * 7, p.pile[2] + (RUN_Z - p.pile[2]) * e);
+        p.g.rotation.set(p.rx * (1 - e), p.ry * (1 - e), 0); p.g.scale.set(cell, cell, cell); p.turner.rotation.z = p.ang;
+        var mat = plastic(e >= 1 && s.joined[c + "," + r] ? s.go : s.pipe, 0.8);
+        for (var k = 0; k < p.parts.length; k++) p.parts[k].material = mat;
+      }
+    }
+
+    // ---- What both games share: the room and its light, how the picture is framed, and showing it.
+    var camMode = "";
+    function scenery(s, now, dt) {
+      var key = s.bg + "|" + (s.bg === "plain" ? s.paper : "");
+      if (key !== roomKey) { if (room) scene.remove(room.group); room = buildRoom(s.bg, s.paper); scene.add(room.group); roomKey = key; wasDark = null; }
+      // Light or dark: the lights, the windows, the lamps and the sky all change in the same picture.
+      if (wasDark !== s.dark) {
+        wasDark = s.dark; needEnv = true;
+        var L = s.dark ? room.night : room.day;
+        hemi.intensity = L[0]; sun.intensity = L[1]; lamp.intensity = s.dark ? L[2] : 0;
+        hemi.color.set(s.dark ? 0x8f9cc4 : 0xffffff); sun.color.set(s.dark ? 0xaebbe6 : 0xfff6e6);
+        lamp.position.set(room.lampAt[0], room.lampAt[1], room.lampAt[2]);
+        room.swaps.forEach(function (w) { w[0].material = s.dark ? w[2] : w[1]; });
+        room.glows.forEach(function (w) { w[0].emissiveIntensity = s.dark ? w[2] : w[1]; });
+        scene.background = C(s.dark ? "#0a0e1c" : "#dfe6ee");
+      }
+      // The clock in the wall shows the real time.
+      if (room.hands) { var d = new Date(), sec = d.getSeconds() + (s.reduce ? 0 : d.getMilliseconds() / 1000), min = d.getMinutes() + sec / 60, hr = (d.getHours() % 12) + min / 60; room.hands.s.rotation.z = -sec / 60 * Math.PI * 2; room.hands.m.rotation.z = -min / 60 * Math.PI * 2; room.hands.h.rotation.z = -hr / 12 * Math.PI * 2; }
+      if (room.snow && !s.reduce) {
+        var P = room.snow.pts.geometry.attributes.position, b = room.snow.box, arr = P.array;
+        for (var i = 0; i < room.snow.n; i++) { arr[i * 3 + 1] -= (26 + (i % 7) * 5) * dt; arr[i * 3] += Math.sin(now / 900 + i) * 5 * dt; if (arr[i * 3 + 1] < b[2]) arr[i * 3 + 1] = b[3]; }
+        P.needsUpdate = true;
+      }
+      sun.position.set(room.sunAt[0], room.sunAt[1], room.sunAt[2]); sun.target.position.set(0, 0, -150); sun.target.updateMatrixWorld();
+    }
+    function lens(mode, w, h) {                          // each game has its own shape of picture
+      if (camMode === mode) return;
+      camMode = mode; camera.aspect = w / h;
+      if (mode === "wall") camera.setViewOffset(w, h, 23, -18, w, h); else camera.clearViewOffset();
+      camera.updateProjectionMatrix();
+    }
+    // The picture is made as sharp as the screen needs, up to a limit that keeps it smooth.
+    function show(ctx, w, h) {
+      var a = ctx.getTransform ? ctx.getTransform().a : 1, want = Math.max(1, Math.min(3.5, a)), key = w + "x" + h + "@" + want;
+      if (key !== size) { size = key; gl.setPixelRatio(1); gl.setSize(Math.round(w * want), Math.round(h * want), false); }
+      gl.render(scene, camera);
+      ctx.drawImage(gl.domElement, 0, 0, w, h);
+    }
+
     var last = 0, aimKey = "", aimAt = null, size = 0, wasDark = null, ray = new THREE.Vector3(), target = new THREE.Vector3(), shoulder = new THREE.Vector3(), pole = new THREE.Vector3();
     return {
       // Draw one picture. s says what to show; see pressure-wall.js for where each value comes from.
@@ -399,37 +545,17 @@
         try {
           if (gl.getContext().isContextLost()) return false;
           var now = performance.now(), dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; last = now;
-          var key = s.bg + "|" + (s.bg === "plain" ? s.paper : "");
-          if (key !== roomKey) { if (room) scene.remove(room.group); room = buildRoom(s.bg, s.paper); scene.add(room.group); roomKey = key; wasDark = null; }
-          // Light or dark: the lights, the windows, the lamps and the sky all change in the same picture.
-          if (wasDark !== s.dark) {
-            wasDark = s.dark; needEnv = true;
-            var L = s.dark ? room.night : room.day;
-            hemi.intensity = L[0]; sun.intensity = L[1]; lamp.intensity = s.dark ? L[2] : 0;
-            hemi.color.set(s.dark ? 0x8f9cc4 : 0xffffff); sun.color.set(s.dark ? 0xaebbe6 : 0xfff6e6);
-            lamp.position.set(room.lampAt[0], room.lampAt[1], room.lampAt[2]);
-            room.swaps.forEach(function (w) { w[0].material = s.dark ? w[2] : w[1]; });
-            room.glows.forEach(function (w) { w[0].emissiveIntensity = s.dark ? w[2] : w[1]; });
-            scene.background = C(s.dark ? "#0a0e1c" : "#dfe6ee");
-          }
-          // The clock in the wall shows the real time.
-          if (room.hands) { var d = new Date(), sec = d.getSeconds() + (s.reduce ? 0 : d.getMilliseconds() / 1000), min = d.getMinutes() + sec / 60, hr = (d.getHours() % 12) + min / 60; room.hands.s.rotation.z = -sec / 60 * Math.PI * 2; room.hands.m.rotation.z = -min / 60 * Math.PI * 2; room.hands.h.rotation.z = -hr / 12 * Math.PI * 2; }
-          if (room.snow && !s.reduce) {
-            var P = room.snow.pts.geometry.attributes.position, b = room.snow.box, arr = P.array;
-            for (var i = 0; i < room.snow.n; i++) { arr[i * 3 + 1] -= (26 + (i % 7) * 5) * dt; arr[i * 3] += Math.sin(now / 900 + i) * 5 * dt; if (arr[i * 3 + 1] < b[2]) arr[i * 3 + 1] = b[3]; }
-            P.needsUpdate = true;
-          }
+          scenery(s, now, dt); lens("wall", W, H); wall.visible = true; run.visible = false;
           // Where you stand, and where you look.
           var camX = s.spot * STEP, amp = s.walk || 0, ph = s.phase || 0, bob = s.reduce ? 0 : Math.abs(Math.sin(ph)) * 1.1 * amp;
           // You see through your own eyes, looking straight ahead at the wall.
           var side = s.hand === "left" ? -1 : 1;
           camera.position.set(camX, EYE + bob, 0); camera.rotation.set(0, 0, 0); camera.updateMatrixWorld();
           me.position.set(camX, bob, 0);
-          sun.position.set(camX * 0 + room.sunAt[0], room.sunAt[1], room.sunAt[2]); sun.target.position.set(0, 0, -150); sun.target.updateMatrixWorld();
           legs.forEach(function (l) {
             var sw = Math.sin(ph) * l.s * 5 * amp, lift = Math.max(0, Math.cos(ph) * l.s) * 4 * amp;      // side steps: one foot out, the other follows
             v1.set(l.s * 10.5 + sw, 6 + lift, 7); v2.set(l.s * 9.6, 94, 11); place(l.leg, v1, v2);
-            l.shoe.position.set(l.s * 10.5 + sw, lift, 7);
+            l.shoe.position.set(l.s * 10.5 + sw, lift, 7); l.shoe.rotation.x = 0;
           });
           // Your pushing hand goes to the place on the wall that you tapped.
           var arm = side < 0 ? arms.left : arms.right, other = side < 0 ? arms.right : arms.left;
@@ -477,17 +603,78 @@
             var f = Math.min(1, o.life / 0.3); o.m.scale.set(TILE * f, TILE * f, DEPTH * f);
             if (o.life <= 0) { wall.remove(o.m); loose.splice(li, 1); }
           }
-          // The picture is made as sharp as the screen needs, up to a limit that keeps it smooth.
-          var a = ctx.getTransform ? ctx.getTransform().a : 1, want = Math.max(1, Math.min(3.5, a));
-          if (want !== size) { size = want; gl.setPixelRatio(1); gl.setSize(Math.round(W * size), Math.round(H * size), false); }
           if (needEnv) bakeEnv();
-          gl.render(scene, camera);
-          ctx.drawImage(gl.domElement, 0, 0, W, H);
+          show(ctx, W, H);
           return true;
         } catch (e) { if (window.console) console.warn("Pressure wall 3D view failed:", e); return false; }
       },
+      // Draw one picture of the marble run. s says what to show; see marble-pipes.js.
+      //   s.sit: 0 standing to 1 sitting on the floor. s.open: 0 lid shut to 1 lid off.
+      //   s.built: seconds since the run began to build itself (0 while the lid is shut).
+      //   s.grid[row][column]: the pipe in each square. s.joined: the squares joined to the funnel.
+      //   s.marble: where the marble is, in squares from the top left of the board.
+      //   s.aim: what your hand reaches for: { kind: "cell", c, r } or { kind: "box" }.
+      drawRun: function (ctx, s) {
+        try {
+          if (gl.getContext().isContextLost()) return false;
+          var now = performance.now(), dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; last = now;
+          scenery(s, now, dt); lens("run", s.W, s.H); wall.visible = false; run.visible = true; runW = s.W; runH = s.H;
+          var first = R.tok !== s.token || R.cols !== s.cols || R.rows !== s.rows;
+          if (first) { buildRun(s); R.tok = s.token; }
+          syncPipes(s, first, dt);
+          var cell = R.cell, sit = s.sit, side = s.hand === "left" ? -1 : 1, ease = s.reduce ? 1 : Math.min(1, dt * 12);
+          // The lid lifts, slides away behind the box and is laid on the floor there.
+          var up = Math.min(1, s.open / 0.35), back = Math.max(0, (s.open - 0.35) / 0.65); up = up * up * (3 - 2 * up); back = back * back * (3 - 2 * back);
+          R.lid.position.set(0, (BOX_H + 0.7 + 9 * up) * (1 - back * back) + 0.3 * back, -(BOX_D + 13) * back); R.lid.rotation.x = -0.28 * up * (1 - back);
+          // The frame stands up out of the box, and the marble waits in the funnel.
+          var rise = Math.max(0, Math.min(1, s.built / RISE)); rise = rise * rise * (3 - 2 * rise);
+          R.frame.visible = s.built > 0; R.frame.scale.y = Math.max(0.02, rise);
+          var mr = 0.17 * cell;
+          if (s.built < RISE || !s.marble) R.marble.position.set(7, 2.6 + mr, RUN_Z + 4);          // still lying in the box
+          else R.marble.position.set((s.marble.gx - s.cols / 2) * cell, Math.max(mr + 0.9, R.top - s.marble.gy * cell), RUN_Z);
+          R.marble.scale.set(mr, mr, mr);
+          // You: standing over the box, or sitting on the floor with a leg either side of it, looking at the run.
+          var pitch = 0.98 + (Math.atan2(EYE - SEAT - ((R.top + R.bottom) / 2 - 1.5), -RUN_Z) - 0.98) * sit, lift = SEAT * sit;
+          camera.position.set(0, EYE - lift, 0); camera.rotation.set(-pitch, 0, 0); camera.updateMatrixWorld();
+          me.position.set(0, -lift, 0);
+          legs.forEach(function (l) {
+            v1.set(l.s * (10.5 + 28.5 * sit), 6 + 80.5 * sit, 7 - 61 * sit); v2.set(l.s * 9.6, 94, 11); place(l.leg, v1, v2);
+            l.shoe.position.set(l.s * (10.5 + 28.5 * sit), 89 * sit, 7 - 67 * sit); l.shoe.rotation.x = sit * Math.PI / 2;      // sitting: heels on the floor, toes up
+          });
+          // Your hand goes to the pipe you tapped, or to the lid. Otherwise it waits in front of you.
+          var arm = side < 0 ? arms.left : arms.right, other = side < 0 ? arms.right : arms.left, aiming = 0;
+          if (s.aim && s.aim.kind === "cell") { target.set((s.aim.c + 0.5 - s.cols / 2) * cell + side * 2.2, R.top - (s.aim.r + 0.5) * cell - 8.6 + lift, RUN_Z + 2.6 + (1 - (s.push || 0)) * 4.5); aiming = 1; }
+          else if (s.aim && s.aim.kind === "box") target.set(side * 5, BOX_H + 7 + 8 * Math.min(1, s.open / 0.35) + lift, RUN_Z + 17);
+          else target.set(side * (20 + 9 * sit), 122 - 14 * sit, -32 + 8 * sit);      // out of the way, low and to the side
+          arm.wrist.lerp(target, ease); arm.k += (aiming - arm.k) * ease;
+          qT.copy(qRest[side]).slerp(qAim[side], arm.k);
+          shoulder.set(side * 19, 141, 5); pole.set(side * 0.75, -1, 0.25);
+          poseArm(arm, shoulder, arm.wrist, pole, qT);
+          target.set(-side * (23 + 6 * sit), 86, 6 - 12 * sit); other.wrist.lerp(target, ease); other.k += (0 - other.k) * ease;     // your other hand: by your side, or on the floor
+          shoulder.set(-side * 19, 141, 6); pole.set(-side * 0.3, 0, 1);
+          poseArm(other, shoulder, other.wrist, pole, qHang[-side]);
+          show(ctx, s.W, s.H);
+          return true;
+        } catch (e) { if (window.console) console.warn("Marble pipes 3D view failed:", e); return false; }
+      },
+      // What is under a point of the marble run's picture: a square of the board (only looked
+      // for when cells is true), the box, or nothing.
+      hitRun: function (pos, cells) {
+        if (!R.tok) return null;
+        ray.set(pos.x / runW * 2 - 1, 1 - pos.y / runH * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+        if (cells) {
+          var t = (RUN_Z - camera.position.z) / (ray.z || -0.001), x = camera.position.x + ray.x * t, y = camera.position.y + ray.y * t;
+          var c = Math.floor(x / R.cell + R.cols / 2), r = Math.floor((R.top - y) / R.cell);
+          if (t > 0 && c >= 0 && c < R.cols && r >= 0 && r < R.rows) return { kind: "cell", c: c, r: r };
+        }
+        hitRay.set(camera.position, ray);
+        return hitRay.intersectsBox(boxBounds) ? { kind: "box" } : null;
+      },
+      // Where a point of the room shows in the marble run's picture.
+      runPoint: function (x, y, z) { v3.set(x, y, z).project(camera); return { x: (v3.x + 1) / 2 * runW, y: (1 - v3.y) / 2 * runH }; },
+      runSizes: function () { return { z: RUN_Z, boxH: BOX_H, boxW: BOX_W, boxD: BOX_D, cell: R.cell, top: R.top, bottom: R.bottom, cols: R.cols, rows: R.rows }; },
       // For tests: where things are.
-      peek: function () { return { room: room, camera: camera, arms: arms, legs: legs, tiles: tiles, loose: loose, scene: scene }; }
+      peek: function () { return { room: room, camera: camera, arms: arms, legs: legs, tiles: tiles, loose: loose, scene: scene, run: run, R: R }; }
     };
   }
 
@@ -501,6 +688,8 @@
       return one;
     },
     failed: false,
+    // How long the marble run takes to build itself from a box of n pipes, in seconds.
+    runTime: function (n) { return RISE + n * gapFor(n) + FLY; },
     STEP: STEP
   };
 })();

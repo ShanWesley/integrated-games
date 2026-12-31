@@ -3,7 +3,13 @@
 // Levels: the pipes are there but turned the wrong way. Tap a pipe to turn it, then drop the marble.
 // Build: an empty board. Lay your own pipes, then drop the marble to test your run.
 // A marble only rolls down or sideways, never uphill.
+//
+// You see it through your own eyes, in the same room and with the same hands as Pressure wall
+// (see wall-pov.js). Every level comes in its own clear plastic box, standing on the floor in
+// front of you with the pipes inside. Sit down by it with the down arrow, tap the lid to open
+// it, and the run builds itself out of the box. Then you turn the pipes by hand.
 (function () {
+  var seated = false;                                    // once you have sat down you stay sitting, from one level to the next
   var MODE_KEY = "relaxing-marble-mode-v1";              // the tab you last used is remembered in this browser
   var savedMode = "levels";
   try { if (localStorage.getItem(MODE_KEY) === "build") savedMode = "build"; } catch (e) {}
@@ -20,10 +26,11 @@
   (window.WALL_GAMES = window.WALL_GAMES || []).push({
     id: "marble-pipes",
     name: "Marble pipes",
-    tagline: "Turn the pipes so the marble rolls into the cup, or build your own run.",
-    how: "Levels: tap a pipe to turn it. Pipes joined to the funnel turn green. When they lead all the way to the cup, tap Drop marble. Build: tap the Build tab, pick Straight, Bend or Erase, and tap squares to lay your own pipes. Tapping a pipe with the same tool turns it. A marble rolls down and sideways but never uphill. Space or Enter drops the marble.",
+    tagline: "Open the box, turn the pipes so the marble rolls into the cup, or build your own run.",
+    how: "You are standing in a room, with a clear plastic box on the floor in front of you. Every level has its own box, with that level's pipes inside. Press the down arrow (under the picture, or on the keyboard) to sit down by the box, then tap the lid to open it: the marble run builds itself out of the box. The up arrow stands you up again. Levels: tap a pipe and your hand turns it. Pipes joined to the funnel turn green. When they lead all the way to the cup, tap Drop marble. Build: tap the Build tab, open its box, pick Straight, Bend or Erase, and tap squares to lay your own pipes. Tapping a pipe with the same tool turns it. A marble rolls down and sideways but never uphill. Space or Enter opens the box, and then drops the marble. The room and the hand are the ones you chose in Pressure wall.",
     width: 320,
     height: 430,
+    pad: { up: "stand up", down: "sit down" },           // two arrow buttons under the picture
     playAfterWin: true,                                  // the tabs still work after a level is won
     icon: {
       bg: "#b8691a",
@@ -45,13 +52,29 @@
       ];
       var rand = api.rand, clamp = api.clamp;
       var n = api.level;                                   // 0 for level 1, with no top level
+      var LIDS = ["#d9534f", "#e58a3a", "#e0b21c", "#2f8f5b", "#1c8fa3", "#2f6fc4", "#6b4fa8", "#c2548f"];      // each level's box has its own lid colour
+      var FLAT_BOX = { x: 70, y: 196, w: 180, h: 96 };     // where the box is drawn when there is no 3D
+      // The room and the hand are the ones chosen in Pressure wall.
+      var place = { bg: "home", hand: "right" };
+      try {
+        var wallSaved = JSON.parse((window.Store ? window.Store.get("relaxing-wall-shop-v1") : localStorage.getItem("relaxing-wall-shop-v1")) || "null");
+        if (wallSaved && typeof wallSaved === "object") {
+          if (typeof wallSaved.bg === "string" && wallSaved.owned && wallSaved.owned.indexOf(wallSaved.bg) >= 0 && /^(plain|home|balcony-(summer|winter)|bedroom-(summer|winter))$/.test(wallSaved.bg)) place.bg = wallSaved.bg;
+          if (wallSaved.hand === "left") place.hand = "left";
+        }
+      } catch (e) {}
 
       var g = {
         mode: savedMode, cols: 4, rows: 5, cell: 38, ox: 0, oy: GRID_TOP,
         grid: [], solution: null, startCol: 0, cupCol: 0,
         joined: {},                // squares the marble would pass through right now
         roll: null, fall: null,    // the marble while it rolls, and while it falls off
-        tries: 0, tool: "straight", note: "", noteT: 0, cleared: false, started: false, t: 0
+        tries: 0, tool: "straight", note: "", noteT: 0, noteKey: "signal", cleared: false, started: false, t: 0,
+        sit: seated, sitK: seated ? 1 : 0,   // sitting on the floor by the box, and how far down you are (0 standing to 1 sitting)
+        lid: false, openK: 0,                // the lid has been lifted, and how far off it is (0 shut to 1 off)
+        built: 0, need: 1, ready: false,     // seconds since the run began to build itself, how long that takes, and whether it is done
+        aim: null, aimT: 0,                  // what your hand is reaching for, and for how much longer
+        token: {}, three: false
       };
 
       function blank(rows, cols) {
@@ -148,14 +171,34 @@
         try { localStorage.setItem(MODE_KEY, mode); } catch (e) {}
         g.roll = null; g.fall = null; g.note = ""; g.noteT = 0; g.tries = 0; g.cleared = false;
         if (mode === "build") makeBuild(); else makeLevel();
+        // A new box, with its lid on.
+        g.lid = false; g.openK = 0; g.built = 0; g.ready = false; g.aim = null; g.aimT = 0; g.token = {};
         refresh();
       }
       setMode(savedMode);
 
+      function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
+      function say(text, key) { g.note = text; g.noteT = 3; g.noteKey = key || "ink"; }
+      function pipeCount() { var k = 0; g.grid.forEach(function (row) { row.forEach(function (m) { if (m) k++; }); }); return k; }
+      function pov() { return !povFailed && window.WallPOV && !window.WallPOV.failed ? window.WallPOV.get(320, 296) : null; }
+      function sitDown() { if (g.sit) return; g.sit = seated = true; g.note = ""; g.noteT = 0; sfx("tap"); }
+      function standUp() { if (!g.sit) return; g.sit = seated = false; g.note = ""; g.noteT = 0; sfx("tap"); }
+      function openLid() {
+        if (g.lid) return;
+        g.lid = true; g.note = ""; g.noteT = 0; g.aim = { kind: "box" }; g.aimT = 0.75; sfx("pop");
+        g.need = g.three && window.WallPOV ? window.WallPOV.runTime(pipeCount()) : 0.4;       // how long the run takes to build itself
+      }
+      // The box, when you tap it. Standing up you cannot reach the lid.
+      function boxTap() { if (!g.sit) say("Press \u2B07\uFE0F to sit down by the box first"); else openLid(); }
       function begin() { if (!g.started && g.mode === "levels") { g.started = true; api.start(); } }
       function cellAt(pos) {
+        if (g.three) { var view = pov(), hit = view && view.hitRun(pos, true); return hit && hit.kind === "cell" ? { c: hit.c, r: hit.r } : null; }
         var c = Math.floor((pos.x - g.ox) / g.cell), r = Math.floor((pos.y - g.oy) / g.cell);
         return (c >= 0 && c < g.cols && r >= 0 && r < g.rows) ? { c: c, r: r } : null;
+      }
+      function onBox(pos) {
+        if (g.three) { var view = pov(), hit = view && view.hitRun(pos, false); return !!hit; }
+        return pos.x >= FLAT_BOX.x - 8 && pos.x <= FLAT_BOX.x + FLAT_BOX.w + 8 && pos.y >= FLAT_BOX.y - 30 && pos.y <= FLAT_BOX.y + FLAT_BOX.h + 8;
       }
       function tapCell(at) {
         var mask = g.grid[at.r][at.c];
@@ -169,12 +212,14 @@
           var family = g.tool === "straight" ? STRAIGHTS : BENDS;
           // The same kind of pipe is already here: turn it. Otherwise put a new one down.
           g.grid[at.r][at.c] = family.indexOf(mask) >= 0 ? family[(family.indexOf(mask) + 1) % family.length] : family[0];
+          if (window.Sfx) window.Sfx.play("tick");
         }
         if (g.mode === "build") saveBuild();
+        g.aim = { kind: "cell", c: at.c, r: at.r }; g.aimT = 0.55;      // your hand goes to that pipe
         refresh();
       }
       function drop() {
-        if (g.roll || g.fall || g.cleared) return;
+        if (g.roll || g.fall || g.cleared || !g.ready) return;
         begin();
         var path = trace(g.grid), lens = [], total = 0;
         for (var i = 1; i < path.pts.length; i++) {
@@ -217,15 +262,103 @@
         ctx.globalAlpha = 1;
       }
 
+      // ---- The picture, seen through your own eyes (see wall-pov.js).
+      var povFailed = false;
+      function drawPov(ctx) {
+        var view = pov();
+        if (!view) return false;
+        var col = api.col, at = null;
+        if (g.roll) at = marbleAt(g.roll); else if (g.fall) at = g.fall;
+        var marble = at ? { gx: (at.x - g.ox) / g.cell, gy: (at.y - g.oy) / g.cell } : (g.cleared ? { gx: g.cupCol + 0.5, gy: g.rows + 0.45 } : { gx: g.startCol + 0.5, gy: -0.45 });
+        var ok = view.drawRun(ctx, {
+          W: W, H: H, token: g.token, bg: place.bg, paper: col.paper, dark: !!(window.RelaxBackground && window.RelaxBackground.isDark && window.RelaxBackground.isDark()), reduce: api.reduceMotion, hand: place.hand,
+          label: g.mode === "build" ? "Build" : "Level " + (n + 1), lid: g.mode === "build" ? "#7d8791" : LIDS[n % LIDS.length],
+          cols: g.cols, rows: g.rows, grid: g.grid, joined: g.joined, startCol: g.startCol, cupCol: g.cupCol,
+          sit: g.sitK, open: g.openK, built: g.built, marble: marble,
+          aim: g.aimT > 0 ? g.aim : null, push: g.aimT > 0 ? clamp((0.55 - g.aimT) / 0.12, 0, 1) * clamp(g.aimT / 0.15, 0, 1) : 0,
+          go: col.go, pipe: col.brick, ball: col.signal, ink: col.ink
+        });
+        if (!ok) povFailed = true;
+        return ok;
+      }
+      // ---- No 3D on this device: the flat drawing. First the box, then the board.
+      function flatBox(ctx) {
+        var col = api.col, b = FLAT_BOX, lift = g.openK * 46, lid = g.mode === "build" ? "#7d8791" : LIDS[n % LIDS.length];
+        ctx.fillStyle = "rgba(0,0,0,0.14)"; ctx.beginPath(); ctx.ellipse(b.x + b.w / 2, b.y + b.h + 4, b.w / 2 + 8, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.55; ctx.fillStyle = "#d9eefb"; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.globalAlpha = 1;
+        // a few of the pipes, seen through the side of the box
+        ctx.lineCap = "round"; ctx.strokeStyle = col.brick; ctx.lineWidth = 13;
+        [[24, 70, 58, 62], [70, 76, 108, 70], [118, 66, 150, 76], [44, 46, 76, 50], [98, 48, 132, 44]].forEach(function (q) { ctx.beginPath(); ctx.moveTo(b.x + q[0], b.y + q[1]); ctx.lineTo(b.x + q[2], b.y + q[3]); ctx.stroke(); });
+        ctx.lineCap = "butt";
+        ctx.strokeStyle = "#8fb3c7"; ctx.lineWidth = 2; ctx.strokeRect(b.x, b.y, b.w, b.h);
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(b.x + b.w / 2 - 44, b.y + 8, 88, 24); ctx.strokeStyle = "#2b2d30"; ctx.lineWidth = 1.5; ctx.strokeRect(b.x + b.w / 2 - 44, b.y + 8, 88, 24);
+        ctx.fillStyle = "#1b1c1e"; ctx.font = "700 15px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(g.mode === "build" ? "Build" : "Level " + (n + 1), b.x + b.w / 2, b.y + 21); ctx.textBaseline = "alphabetic";
+        ctx.globalAlpha = 1 - g.openK * 0.6; ctx.fillStyle = lid; ctx.fillRect(b.x - 8, b.y - 14 - lift, b.w + 16, 16); ctx.fillRect(b.x - 14, b.y - 8 - lift, 8, 18); ctx.fillRect(b.x + b.w + 6, b.y - 8 - lift, 8, 18); ctx.globalAlpha = 1;
+      }
+      function flatBoard(ctx) {
+        var col = api.col, cell = g.cell;
+        // Board squares
+        for (var r = 0; r < g.rows; r++) {
+          for (var c = 0; c < g.cols; c++) {
+            ctx.globalAlpha = 0.5; ctx.fillStyle = col.paper;
+            ctx.fillRect(g.ox + c * cell + 1, g.oy + r * cell + 1, cell - 2, cell - 2);
+          }
+        }
+        ctx.globalAlpha = 1;
+        // Funnel above the start, cup below the end
+        var fx = centre(g.startCol, 0).x, cx = centre(g.cupCol, 0).x, bottom = g.oy + g.rows * cell;
+        ctx.fillStyle = col.ink;
+        ctx.beginPath(); ctx.moveTo(fx - cell * 0.5, g.oy - 26); ctx.lineTo(fx + cell * 0.5, g.oy - 26);
+        ctx.lineTo(fx + cell * 0.22, g.oy - 3); ctx.lineTo(fx - cell * 0.22, g.oy - 3); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = col.ink; ctx.lineWidth = 4; ctx.lineJoin = "round";
+        ctx.beginPath(); ctx.moveTo(cx - cell * 0.36, bottom + 4); ctx.lineTo(cx - cell * 0.3, bottom + 28);
+        ctx.lineTo(cx + cell * 0.3, bottom + 28); ctx.lineTo(cx + cell * 0.36, bottom + 4); ctx.stroke();
+        // Pipes. Those joined to the funnel are green, the rest are the wall colour.
+        ctx.lineCap = "butt";
+        for (var rr = 0; rr < g.rows; rr++) {
+          for (var cc = 0; cc < g.cols; cc++) {
+            var mask = g.grid[rr][cc];
+            if (!mask) continue;
+            var m = centre(cc, rr), ends = [];
+            [UP, RIGHT, DOWN, LEFT].forEach(function (side) { if (mask & side) ends.push(edge(cc, rr, side)); });
+            function tube() {
+              ctx.beginPath(); ctx.moveTo(ends[0].x, ends[0].y);
+              ctx.quadraticCurveTo(m.x, m.y, ends[1].x, ends[1].y);   // a straight pipe comes out straight, a bend comes out curved
+              ctx.stroke();
+            }
+            ctx.strokeStyle = g.joined[cc + "," + rr] ? col.go : col.brick;
+            ctx.lineWidth = cell * 0.46; tube();
+            ctx.globalAlpha = 0.28; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = cell * 0.14; tube();   // a shine along the pipe
+            ctx.globalAlpha = 1;
+          }
+        }
+        // The marble: waiting in the funnel, rolling, or falling off
+        if (g.roll) { var at = marbleAt(g.roll); drawMarble(ctx, at.x, at.y); }
+        else if (g.fall) drawMarble(ctx, g.fall.x, g.fall.y);
+        else if (g.cleared) drawMarble(ctx, cx, bottom + 17);
+        else drawMarble(ctx, fx, g.oy - 20);
+      }
+
       return {
         state: g,
-        layout: { TABS: TABS, TAB_Y: TAB_Y, DROP: DROP, TOOLS: TOOLS },
+        layout: { TABS: TABS, TAB_Y: TAB_Y, DROP: DROP, TOOLS: TOOLS, FLAT_BOX: FLAT_BOX },
         cellCentre: centre,
         solves: function (grid) { return trace(grid).ok; },
+        view: function () { return { three: g.three }; },
 
         step: function (dt) {
           g.t += dt;
           if (g.noteT > 0) g.noteT -= dt;
+          // Sitting down and standing up, the lid coming off, and the run building itself.
+          g.sitK = api.reduceMotion ? (g.sit ? 1 : 0) : clamp(g.sitK + (g.sit ? 1 : -1) * dt / 0.55, 0, 1);
+          if (g.lid && g.openK < 1) g.openK = Math.min(1, g.openK + dt / (api.reduceMotion ? 0.05 : 0.7));
+          if (g.lid && g.openK >= 0.6) {
+            var before = g.built; g.built += dt;
+            if (!g.ready && Math.floor(g.built / 0.11) > Math.floor(before / 0.11) && g.built > 0.5) sfx("tick");      // the pipes click into place
+            if (!g.ready && g.built >= g.need) g.ready = true;
+          }
+          if (g.aimT > 0) { g.aimT -= dt; if (g.aimT <= 0) g.aim = null; }
           if (g.roll) {
             var roll = g.roll;
             roll.speed = Math.min(420, roll.speed + 240 * dt);      // it picks up speed as it goes
@@ -238,10 +371,10 @@
               if (window.Sfx) window.Sfx.play(roll.ok ? "ping" : "thud");
               if (roll.ok) {
                 if (g.mode === "levels") { g.cleared = true; api.win(); }
-                else { g.note = "It works! The marble reached the cup"; g.noteT = 4; }
+                else { g.note = "It works! The marble reached the cup"; g.noteT = 4; g.noteKey = "go"; }
               } else {
                 g.fall = { x: end.x, y: end.y, vy: 20 };
-                g.note = roll.why; g.noteT = 3.5;
+                g.note = roll.why; g.noteT = 3.5; g.noteKey = "signal";
               }
             }
           }
@@ -252,59 +385,20 @@
         },
 
         draw: function (ctx) {
-          var col = api.col, cell = g.cell;
+          g.three = drawPov(ctx);
+          if (!g.three) { if (g.openK < 1) flatBox(ctx); else flatBoard(ctx); }
           TABS.forEach(function (tab) { button(ctx, { x: tab.x, y: TAB_Y, w: TAB_W, h: TAB_H }, tab.label, tab.mode === g.mode); });
-
-          // Board squares
-          for (var r = 0; r < g.rows; r++) {
-            for (var c = 0; c < g.cols; c++) {
-              ctx.globalAlpha = 0.5; ctx.fillStyle = col.paper;
-              ctx.fillRect(g.ox + c * cell + 1, g.oy + r * cell + 1, cell - 2, cell - 2);
-            }
+          // Buttons, once the run is built
+          if (g.ready) {
+            if (g.mode === "build") TOOLS.forEach(function (tb) { button(ctx, tb, tb.label, tb.tool === g.tool); });
+            if (!g.cleared) button(ctx, DROP, "Drop marble", false, "go");
           }
-          ctx.globalAlpha = 1;
-          // Funnel above the start, cup below the end
-          var fx = centre(g.startCol, 0).x, cx = centre(g.cupCol, 0).x, bottom = g.oy + g.rows * cell;
-          ctx.fillStyle = col.ink;
-          ctx.beginPath(); ctx.moveTo(fx - cell * 0.5, g.oy - 26); ctx.lineTo(fx + cell * 0.5, g.oy - 26);
-          ctx.lineTo(fx + cell * 0.22, g.oy - 3); ctx.lineTo(fx - cell * 0.22, g.oy - 3); ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = col.ink; ctx.lineWidth = 4; ctx.lineJoin = "round";
-          ctx.beginPath(); ctx.moveTo(cx - cell * 0.36, bottom + 4); ctx.lineTo(cx - cell * 0.3, bottom + 28);
-          ctx.lineTo(cx + cell * 0.3, bottom + 28); ctx.lineTo(cx + cell * 0.36, bottom + 4); ctx.stroke();
-
-          // Pipes. Those joined to the funnel are green, the rest are the wall colour.
-          ctx.lineCap = "butt";
-          for (var rr = 0; rr < g.rows; rr++) {
-            for (var cc = 0; cc < g.cols; cc++) {
-              var mask = g.grid[rr][cc];
-              if (!mask) continue;
-              var m = centre(cc, rr), ends = [];
-              [UP, RIGHT, DOWN, LEFT].forEach(function (side) { if (mask & side) ends.push(edge(cc, rr, side)); });
-              function tube() {
-                ctx.beginPath(); ctx.moveTo(ends[0].x, ends[0].y);
-                ctx.quadraticCurveTo(m.x, m.y, ends[1].x, ends[1].y);   // a straight pipe comes out straight, a bend comes out curved
-                ctx.stroke();
-              }
-              ctx.strokeStyle = g.joined[cc + "," + rr] ? col.go : col.brick;
-              ctx.lineWidth = cell * 0.46; tube();
-              ctx.globalAlpha = 0.28; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = cell * 0.14; tube();   // a shine along the pipe
-              ctx.globalAlpha = 1;
-            }
-          }
-
-          // The marble: waiting in the funnel, rolling, or falling off
-          if (g.roll) { var at = marbleAt(g.roll); drawMarble(ctx, at.x, at.y); }
-          else if (g.fall) drawMarble(ctx, g.fall.x, g.fall.y);
-          else if (g.cleared) drawMarble(ctx, cx, bottom + 17);
-          else drawMarble(ctx, fx, g.oy - 20);
-
-          // Buttons
-          if (g.mode === "build") TOOLS.forEach(function (tb) { button(ctx, tb, tb.label, tb.tool === g.tool); });
-          if (!g.cleared) button(ctx, DROP, "Drop marble", false, "go");
-
           if (g.cleared) api.big(ctx, "In the cup", W / 2, BTN_Y + 22);
-          else if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 44, g.note.indexOf("works") >= 0 ? "go" : "signal");
-          else if (g.mode === "build" && !g.tries && !Object.keys(g.joined).length) api.plate(ctx, "Tap the squares to lay pipes", W / 2, g.oy + g.rows * cell / 2, "ink");
+          else if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 48, g.noteKey);
+          else if (!g.lid && !g.sit) api.plate(ctx, "Press \u2B07\uFE0F to sit down by the box", W / 2, 48, "ink");
+          else if (!g.lid) { if (g.sitK > 0.9) api.plate(ctx, "Tap the lid to open the box", W / 2, 48, "ink"); }
+          else if (g.ready && !g.sit) api.plate(ctx, "Press \u2B07\uFE0F to sit down and reach the pipes", W / 2, 48, "ink");
+          else if (g.ready && g.mode === "build" && !g.tries && !Object.keys(g.joined).length) api.plate(ctx, "Tap the squares to lay pipes", W / 2, 48, "ink");
         },
 
         down: function (pos) {
@@ -315,6 +409,9 @@
             }
           }
           if (g.roll || g.fall) return;                    // no changes while the marble is moving
+          if (!g.lid) { if (pos.y > TAB_Y + TAB_H + 8 && onBox(pos)) boxTap(); return; }      // the box is still shut: tap its lid
+          if (!g.ready) return;                            // the run is still building itself
+          if (!g.sit) { say("Press \u2B07\uFE0F to sit down and reach the pipes"); return; }
           if (inside(pos, DROP)) { drop(); return; }
           if (g.mode === "build") {
             for (var k = 0; k < TOOLS.length; k++) {
@@ -328,9 +425,10 @@
           var at = cellAt(pos);
           if (at) tapCell(at);
         },
-        key: function (key, isDown) {
+        key: function (key, isDown, e) {
+          if (key === "ArrowDown" || key === "ArrowUp") { if (isDown && !(e && e.repeat)) { if (key === "ArrowDown") sitDown(); else standUp(); } return true; }
           if (key !== " " && key !== "Enter") return false;
-          if (isDown) drop();
+          if (isDown && !(e && e.repeat)) { if (!g.lid) boxTap(); else if (g.ready && g.sit) drop(); }
           return true;
         },
         status: function () {
@@ -338,6 +436,8 @@
           g.grid.forEach(function (row) { row.forEach(function (m) { if (m) pipes++; }); });
           var joined = Object.keys(g.joined).length;
           if (g.cleared) return ["In the cup", g.tries + (g.tries === 1 ? " drop" : " drops")];
+          if (!g.lid) return [g.sit ? "Tap the lid to open the box" : "Press the down arrow to sit down by the box", g.mode === "build" ? "Build your own run" : "Level " + (n + 1)];
+          if (!g.ready) return ["The run is building itself", g.mode === "build" ? "Build your own run" : "Level " + (n + 1)];
           if (g.mode === "build") return [pipes + " pipes laid, " + joined + " joined to the funnel", "Build your own run"];
           return [joined + (joined === 1 ? " pipe" : " pipes") + " joined to the funnel", g.tries + (g.tries === 1 ? " drop" : " drops")];
         }

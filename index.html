@@ -524,7 +524,7 @@ h2 {
     document.getElementById("restartRow").hidden = !!game.ownButtons;      // a game with its own restart button in the picture needs none under it
     var padBox = document.getElementById("pad");
     padBox.hidden = !game.pad;                             // arrow buttons, with the game's own word under each one
-    if (game.pad) [].forEach.call(padBox.querySelectorAll("button"), function (b) { var word = game.pad[b.getAttribute("data-side")] || ""; b.querySelector("small").textContent = word; b.setAttribute("aria-label", word); });
+    if (game.pad) [].forEach.call(padBox.querySelectorAll("button"), function (b) { var word = game.pad[b.getAttribute("data-side")] || ""; b.querySelector("small").textContent = word; b.setAttribute("aria-label", word); b.style.visibility = word ? "" : "hidden"; });     // a game that names only some of the arrows shows only those
     var api = {
       level: level,                                     // 0 for level 1, with no top level
       top: p.top,                                       // the highest level unlocked so far
