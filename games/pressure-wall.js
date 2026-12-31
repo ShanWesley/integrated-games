@@ -492,7 +492,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         token: g, bg: shop.bg, paper: api.col.paper, dark: !!(window.RelaxBackground && window.RelaxBackground.isDark && window.RelaxBackground.isDark()), reduce: api.reduceMotion,
         cols: g.cols, rows: g.rows, tiles: tiles, shakeX: shaking ? (Math.random() - 0.5) * 0.4 : 0, shakeY: shaking ? (Math.random() - 0.5) * 0.4 : 0,
         spot: onPlay ? (g.spot || 0) : 0, phase: g.phase || 0, walk: onPlay ? (g.walkAmp || 0) : 0,
-        hand: shop.hand, aim: onPlay && !g.cleared && !g.over && g.aim ? g.aim : null, push: g.pushT || 0
+        hand: shop.hand, aim: onPlay && !g.cleared && !g.over && g.aim ? g.aim : null, push: g.pushT || 0, pressing: !!g.holding
       });
       if (!ok) povFailed = true;
       return ok;

@@ -125,6 +125,8 @@
       var base = new THREE.Mesh(geo, material), flap = new THREE.Mesh(geo, flapMaterial);
       base.frustumCulled = false; flap.frustumCulled = false; flap.renderOrder = 2; flap.visible = false;
       scene.add(base); scene.add(flap);
+      // Light for your hand (see hand-3d.js), which is shown in this picture too. The slime has its own shine and takes no notice of it.
+      scene.add(new THREE.AmbientLight(0xffffff, 0.78)); var lamp = new THREE.DirectionalLight(0xffffff, 0.62); lamp.position.set(-140, 180, 320); scene.add(lamp);
 
       // ---- Your finger
       var finger = null;                                   // { x, y, vx, vy } while pressing
@@ -307,6 +309,7 @@
           }
         },
         lift: function () { return lift; },
+        scene: scene, THREE: THREE,
         unfold: function () { if (fold.on) { fold.held = false; fold.to.x = fold.from.x; fold.to.y = fold.from.y; squashV -= 1.4; } },
         // The crease while folded: a point on it and the direction of the part that was folded away. Otherwise null.
         crease: function () { var f = uniforms.uFold.value; return uniforms.uFoldOn.value ? { x: f.x, y: f.y, nx: f.z, ny: f.w } : null; },

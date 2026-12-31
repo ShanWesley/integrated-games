@@ -48,6 +48,9 @@
     snowstep:function () { puff("bandpass", 900, 380, 0.2, 0.26); puff("highpass", 2600, 3800, 0.09, 0.07, 0.03); puff("lowpass", 260, 110, 0.12, 0.16, 0.02); },
     // picking up and putting down
     pick:    function () { tone(520, 700, 0.05, 0.07, "triangle"); },
+    confirm: function () { tone(520, 780, 0.09, 0.13); tone(780, 1040, 0.11, 0.11, "sine", 0.08); },      // a play button
+    // "boom bang": a deep thump as a batch is fired out of the wall, then the sharper knock of it landing
+    boom:    function () { tone(118, 36, 0.34, 0.5); puff("lowpass", 900, 80, 0.3, 0.46); tone(230, 72, 0.17, 0.36, "triangle", 0.17); puff("bandpass", 2600, 480, 0.13, 0.32, 0.17); },
     thud:    function () { tone(150, 60, 0.13, 0.3); puff("lowpass", 500, 150, 0.09, 0.2); },
     tick:    function () { tone(900, 700, 0.03, 0.06, "triangle"); },
     // balls

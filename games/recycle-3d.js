@@ -1,7 +1,7 @@
 // Recycle sort's recycling hall as a real 3D place, drawn with three.js.
 //
-// You stand in the hall and look at the back wall. The dispenser is in the middle (a hole in the
-// wall, a clear pipe down to the pump inside a clear box, and a red button over it) with five wheelie bins on
+// You stand in the hall and look at the back wall. The dispenser is in the middle (a long black slot in the
+// wall, a clear box in front of it that the slot throws things into, and a red button over it) with five wheelie bins on
 // each side, each under its own hanging sign. Surfaces have painted
 // textures, the bins and the machine have a glossy clear coat that reflects the hall, the sealed
 // floor mirrors what stands on it, and the sun through the roof lights casts real shadows.
@@ -248,8 +248,8 @@
     });
 
     // ================= The dispenser =================
-    // A hole in the wall, a clear pipe from it down into a clear box on a stand, and over the box
-    // a red button. Press the button and everything for this level pours into the box.
+    // A long black slot in the wall, a clear box on a stand in front of it, and over the box a red
+    // button. Press the button and the slot throws this level's things into the box, a few at a time.
     var mach = new THREE.Group(); mach.position.set(0, 0, -30); scene.add(mach);
     var yellow = M("#f2b632", { rough: 0.36, coat: 1, coatRough: 0.08 });
     lie(P(176, 74, new THREE.MeshStandardMaterial({ map: hazardTex(2.6, 1), roughness: 0.5 }), 0, 0.2, -28, scene)).userData.under = true;      // the striped plate it stands on
@@ -263,23 +263,16 @@
     var cap = mesh(SPH, redMat, knob); cap.scale.set(11.5, 11.5, 5.2); cap.position.z = 2.2; var neck = mesh(CYL, redMat, knob, false); neck.rotation.x = Math.PI / 2; neck.scale.set(10.6, 4, 10.6); neck.position.z = 0.6;
     var lampMat = new THREE.MeshBasicMaterial({ color: 0x7a8388 }); var statusLamp = mesh(SPH, lampMat, mach, false); statusLamp.scale.set(3.2, 3.2, 3.2); statusLamp.position.set(26, 241, 6);
     B(8, 4, 8, darkSteel, 26, 238.5, 6, mach, false);
-    // The hole in the wall, and the clear pipe from it down into the box. The pipe ends in the
-    // pump, which stands inside the box and pushes the rubbish out of its spout.
-    var HOLE_Y = 150, wallAt = WALL_Z + 30, PUMP_Z = -11;
-    var mouth = mesh(new THREE.CircleGeometry(16.5, 40), black, mach, false); mouth.position.set(0, HOLE_Y, wallAt + 0.5);
-    var collar = mesh(new THREE.TorusGeometry(18, 3, 12, 44), darkSteel, mach); collar.position.set(0, HOLE_Y, wallAt + 1.5);
+    // The slot in the wall behind the box: long, black and open, in a steel frame under a yellow
+    // strip. Things are thrown straight out of it, over a short steel lip, into the box.
+    var SLOT_Y = 133, SLOT_W = 118, SLOT_H = 20, wallAt = WALL_Z + 30;
+    var slotMat = new THREE.MeshBasicMaterial({ color: 0x050607 });
+    B(SLOT_W, SLOT_H, 1, slotMat, 0, SLOT_Y, wallAt + 0.7, mach, false);
+    [-1, 1].forEach(function (k) { B(SLOT_W + 12, 4, 5, darkSteel, 0, SLOT_Y + k * (SLOT_H / 2 + 2), wallAt + 2.5, mach); B(5, SLOT_H + 8, 5, darkSteel, k * (SLOT_W / 2 + 3), SLOT_Y, wallAt + 2.5, mach); });
+    B(SLOT_W + 12, 5, 2.4, yellow, 0, SLOT_Y + SLOT_H / 2 + 8.5, wallAt + 1.2, mach, false);
+    B(SLOT_W - 4, 1.6, 31, steel, 0, 118, wallAt + 14.5, mach).rotation.x = 0.33;      // the lip, sloping down to the back of the box
     var glass = new THREE.MeshPhysicalMaterial({ color: lin("#d6ecf7"), transparent: true, opacity: 0.2, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
     var edge = M("#eef4f6", { rough: 0.3, coat: 1, coatRough: 0.1 });
-    var bendPath = new THREE.CatmullRomCurve3([new THREE.Vector3(0, HOLE_Y, wallAt + 1), new THREE.Vector3(0, HOLE_Y - 1, wallAt + 14), new THREE.Vector3(0, HOLE_Y - 10, wallAt + 30), new THREE.Vector3(0, HOLE_Y - 30, PUMP_Z - 2), new THREE.Vector3(0, 112, PUMP_Z), new THREE.Vector3(0, 70, PUMP_Z)]);
-    var pipeGlass = glass.clone(); pipeGlass.opacity = 0.3; pipeGlass.color = lin("#c4e2f2");
-    mesh(new THREE.TubeGeometry(bendPath, 32, 15, 28, false), pipeGlass, mach, false);
-    [0.16, 0.42, 0.7].forEach(function (k) { var at = bendPath.getPointAt(k), dir = bendPath.getTangentAt(k), band = mesh(new THREE.TorusGeometry(15.7, 1.2, 8, 36), edge, mach, false); band.position.copy(at); band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir); });
-    // The pump: a round body on the floor of the box, a motor cap, a yellow band, and a spout at the front.
-    C(13.5, 26, darkSteel, 0, 40 + 13 + 1.6, PUMP_Z, mach); C(15, 5, yellow, 0, 40 + 20, PUMP_Z, mach); C(16, 3.4, darkSteel, 0, 40 + 3.3, PUMP_Z, mach);
-    C(15.6, 4, steel, 0, 40 + 29.6, PUMP_Z, mach);
-    var spout = mesh(CYL, steel, mach); spout.rotation.x = Math.PI / 2; spout.scale.set(8.5, 7, 8.5); spout.position.set(0, 40 + 11, PUMP_Z + 14.5);
-    var spoutHole = mesh(new THREE.CircleGeometry(6.6, 28), black, mach, false); spoutHole.position.set(0, 40 + 11, PUMP_Z + 18.1);
-    [-1, 1].forEach(function (k) { B(4, 4, 4, steel, k * 15.5, 40 + 3.6, PUMP_Z + 9, mach, false); });
 
     // The clear box on its stand.
     var BX = 128, BY0 = 40, BY1 = 110, BD = 52, bh = BY1 - BY0, bm = (BY0 + BY1) / 2;
@@ -443,8 +436,8 @@
     return {
       // s: px (where you stand), walkT (seconds walking, 0 when still), hold (the things you carry: up to
       // three), sel (which of them goes into a bin next), spots (how far left or right each is held),
-      // box (what is in the clear box: [{ e, x, y }]), poured (the button has been pressed), pouring
-      // (things are still falling in), press (the button is held in), facing (the bin you stand at,
+      // box (what is in the clear box: [{ e, x, y, back }]), poured (the button has been pressed), pouring
+      // (things are still falling in), more (how many are still to come out of the slot), boom (it is firing now), press (the button is held in), facing (the bin you stand at,
       // or -1), flash / bad (bins lit green / red, or -1), drop { i, e, n } (the last thing binned),
       // dark, reduce (less motion).
       draw: function (ctx, s) {
@@ -470,12 +463,13 @@
           pressK += ((s.press ? 1 : 0) - pressK) * Math.min(1, dt * 22);
           knob.position.z = 13.2 - 3.4 * pressK;
           redMat.emissiveIntensity = s.poured ? 0.05 : 0.22 + (s.reduce ? 0 : 0.2 * Math.sin(t * 4.2));
-          lampMat.color.set(!s.poured ? 0x7a8388 : (s.pouring ? 0xffb020 : 0x35d07f));
+          lampMat.color.set(!s.poured ? 0x7a8388 : (s.pouring || s.more ? 0xffb020 : 0x35d07f));      // amber while there is more to come
+          slotMat.color.set(s.boom ? 0x4a3312 : 0x050607);                                           // a flash inside the slot as it fires
           // What is in the clear box: s.box [{ e, x, y }], measured across the hall and up from the floor.
           for (var bi = 0; bi < boxThings.length; bi++) {
             var item = s.box && s.box[bi], bt2 = boxThings[bi];
             bt2.visible = !!item;
-            if (item) { bt2.material = emoji(item.e); bt2.position.set(item.x, item.y, -30 + 9 + (bi % 5) * 2.2 + (bi % 2) * 1.1); }
+            if (item) { bt2.material = emoji(item.e); bt2.position.set(item.x, item.y, -30 + 9 + (bi % 5) * 2.2 + (bi % 2) * 1.1 - 62 * (item.back || 0)); }      // back: still on its way out from the wall
           }
 
           // Your arms, and what you carry: up to three things, the one you will bin next held up in the middle.

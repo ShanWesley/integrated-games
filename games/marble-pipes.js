@@ -264,7 +264,7 @@
             mine.where = "board"; mine.c = at.c; mine.r = at.r; g.grid[at.r][at.c] = mine.mask; g.who[at.r][at.c] = mine.id; g.tint[at.r][at.c] = mine.colour; sfx("tick");
           }
           else if (!here) { say("Pick a pipe up from the box first"); return; }
-          else { begin(); here.mask = turn(here.mask); g.grid[at.r][at.c] = here.mask; sfx("tick"); }
+          else { begin(); here.mask = turn(here.mask); g.grid[at.r][at.c] = here.mask; sfx("tick"); var turned = true; }
         } else if (g.tool === "erase") {
           g.grid[at.r][at.c] = 0; if (window.Sfx) window.Sfx.play("tick");
         } else {
@@ -274,7 +274,7 @@
           if (window.Sfx) window.Sfx.play("tick");
         }
         if (g.mode === "build") saveBuild();
-        g.aim = { kind: "cell", c: at.c, r: at.r }; g.aimT = 0.55;      // your hand goes to that pipe
+        g.aim = { kind: "cell", c: at.c, r: at.r, act: turned ? "turn" : "place" }; g.aimT = 0.55;      // your hand goes to that pipe: a finger to turn it, a flat hand to let it go
         refresh();
       }
       // ---- The loose pipes: back into the box, into your hand, and out of it again.
@@ -282,7 +282,7 @@
       function pileLeft(kind) { return g.pieces ? g.pieces.filter(function (q) { return q.where === "pile" && (!kind || q.kind === kind); }) : []; }
       function pickUp(piece, spot) {
         begin(); g.held = piece.id; piece.where = "hand"; g.takeOut = false; g.note = ""; g.noteT = 0; sfx("tap");
-        if (spot) { g.aim = { kind: "pile", x: spot.x, z: spot.z }; g.aimT = 0.22; }      // your hand dips into the box for it
+        if (spot) { g.aim = { kind: "pile", x: spot.x, z: spot.z }; g.aimT = api.reduceMotion ? 0.05 : 0.42; }      // your hand dips into the box for it, and closes on it
       }
       function putBack() { if (g.held >= 0) { g.pieces[g.held].where = "pile"; g.held = -1; sfx("tap"); } }
       function pileTap(pos) {                              // a tap on the open box: put back what you hold, or pick up the pipe you tapped

@@ -406,37 +406,15 @@
     var neck = mesh(CYL, skinFine, me); neck.scale.set(4.6, 12, 4.6); neck.position.set(0, 148, 10);
     var torso = mesh(BOX, shirt, me); torso.scale.set(37, 48, 19); torso.position.set(0, 118, 10);
     var belt = mesh(BOX, jeans, me); belt.scale.set(36, 11, 19.6); belt.position.set(0, 90, 10);
-    // One hand. Its wrist is at the middle; the fingers point up and the back of the hand faces you.
-    function buildHand(s) {
-      var h = new THREE.Group(); me.add(h);
-      // The back of the hand: narrow at the wrist, wide at the knuckles, with rounded edges.
-      var o = new THREE.Shape();
-      o.moveTo(-2.7 * s, -0.6); o.lineTo(2.7 * s, -0.6); o.quadraticCurveTo(4.3 * s, 0.6, 4.3 * s, 3.4); o.lineTo(4.2 * s, 7.6); o.quadraticCurveTo(4.1 * s, 8.7, 3.1 * s, 8.7);
-      o.lineTo(-3.3 * s, 9.0); o.quadraticCurveTo(-4.4 * s, 9.0, -4.4 * s, 7.9); o.lineTo(-4.5 * s, 3.6); o.quadraticCurveTo(-4.4 * s, 0.5, -2.7 * s, -0.6);
-      var slab = new THREE.ExtrudeGeometry(o, { depth: 1.3, bevelEnabled: true, bevelThickness: 0.75, bevelSize: 0.75, bevelSegments: 4, curveSegments: 10 }); slab.translate(0, 0, -0.65);
-      mesh(slab, skinBack, h);
-      var ball = mesh(SPH, skinHand, h); ball.scale.set(2.3, 3.2, 1.7); ball.position.set(-3.3 * s, 2.7, -0.5);      // the base of the thumb
-      var heel = mesh(SPH, skinHand, h); heel.scale.set(3.0, 2.2, 1.75); heel.position.set(0, -0.2, 0);
-      function finger(x, y, z, len, rad, fan, curl) {
-        var f = new THREE.Group(); f.position.set(x, y, z); f.rotation.set(curl, 0, fan); h.add(f);
-        var k = mesh(SPH, skinFine, f); k.scale.set(rad * 1.14, rad * 1.14, rad * 1.14);
-        var a = mesh(new THREE.CylinderGeometry(rad * 0.92, rad, len * 0.52, 12), skinFine, f); a.position.y = len * 0.26;
-        var j = mesh(SPH, skinFine, f); j.scale.set(rad * 0.95, rad * 0.95, rad * 0.95); j.position.y = len * 0.52;
-        var b = mesh(new THREE.CylinderGeometry(rad * 0.8, rad * 0.9, len * 0.48, 12), skinFine, f); b.position.y = len * 0.76;
-        var tip = mesh(SPH, skinFine, f); tip.scale.set(rad * 0.8, rad * 0.8, rad * 0.8); tip.position.y = len;
-        var n = mesh(SPH, nail, f, false); n.scale.set(rad * 0.62, rad * 0.8, rad * 0.24); n.position.set(0, len - rad * 0.5, rad * 0.62);
-      }
-      [[-3.25, 7.0, 0.07], [-1.1, 7.9, 0.02], [1.05, 7.3, -0.03], [3.05, 5.7, -0.1]].forEach(function (f) { finger(f[0] * s, 8.6, 0.15, f[1], 0.98, f[2] * s, -0.08); });
-      finger(-3.9 * s, 2.4, -0.2, 6.2, 1.14, 0.85 * s, -0.15);      // the thumb, on the inside
-      return h;
-    }
+    // One hand, with fingers that bend (see hand-3d.js). Its wrist is at the middle; the fingers point up and the back of the hand faces you.
+    function buildHand(s) { var hd = window.Hand3D.build(THREE, s, { back: skinBack, palm: skinHand, fine: skinFine, nail: nail }); me.add(hd.group); return hd; }
     function buildArm(s) {
       var a = { s: s };
       a.upper = mesh(new THREE.CylinderGeometry(3.9, 4.7, 1, 16), skin, me); a.sleeve = mesh(new THREE.CylinderGeometry(4.7, 5.4, 1, 16), shirt, me);
       a.cap = mesh(SPH, shirt, me); a.cap.scale.set(5.6, 5.6, 5.6);
       a.elbow = mesh(SPH, skin, me); a.elbow.scale.set(3.95, 3.95, 3.95);
       a.fore = mesh(new THREE.CylinderGeometry(2.75, 3.85, 1, 16), skin, me);
-      a.hand = buildHand(s); a.wrist = new THREE.Vector3(s * 17, 120, -30); a.k = 0;
+      a.fingers = buildHand(s); a.hand = a.fingers.group; a.wrist = new THREE.Vector3(s * 17, 120, -30); a.k = 0; a.q = null;      // q: which way the hand is turned now
       return a;
     }
     var arms = { right: buildArm(1), left: buildArm(-1) };
@@ -463,8 +441,14 @@
       place(a.upper, vS, vE); vM.copy(vS).lerp(vE, 0.55); place(a.sleeve, vS, vM); a.cap.position.copy(vS); a.elbow.position.copy(vE); place(a.fore, vE, wrist); a.fore.scale.z = 0.84;
       a.hand.position.copy(wrist); a.hand.quaternion.copy(quat);
     }
-    var qAim = {}, qRest = {}, qHang = {}, E = new THREE.Euler(), qT = new THREE.Quaternion();
+    var qAim = {}, qRest = {}, qHang = {}, qPoint = {}, qDown = {}, qHold = {}, holdOff = {}, E = new THREE.Euler(), qT = new THREE.Quaternion();
+    // Turn a hand towards a goal, a little more each frame, and bend its fingers into a shape.
+    function turnHand(arm, goal, ease, shape) { if (!arm.q) arm.q = goal.clone(); arm.q.slerp(goal, ease); arm.fingers.pose(shape, Math.min(1, ease * 1.3)); return arm.q; }
     [1, -1].forEach(function (s) {
+      qPoint[s] = new THREE.Quaternion().setFromEuler(E.set(-0.55, 0, 0.06 * s));      // one finger out, pressing: tipped forward so that the fingertip leads
+      qDown[s] = new THREE.Quaternion().setFromEuler(E.set(-1.35, 0, 0.1 * s));        // palm down, reaching into the box
+      qHold[s] = new THREE.Quaternion().setFromEuler(E.set(-0.75, 0, 0.12 * s));       // holding something up in curled fingers
+      holdOff[s] = new THREE.Vector3(-0.3 * s, 12.4, -3.7).applyQuaternion(qHold[s]);  // from the wrist to the thing it holds
       qAim[s] = new THREE.Quaternion().setFromEuler(E.set(-0.1, 0, 0.18 * s));
       qRest[s] = new THREE.Quaternion().setFromEuler(E.set(-1.05, 0, 0.12 * s));
       qHang[s] = new THREE.Quaternion().setFromEuler(E.set(0, s * Math.PI / 2, 0)).multiply(new THREE.Quaternion().setFromEuler(E.set(0, 0, Math.PI)));
@@ -628,7 +612,8 @@
         }
         if (q.fixed) { p.e = Math.max(0, Math.min(1, (s.built - (RISE + order * gap)) / FLY)); order++; }
         else p.e = to(p.e, q.where === "board" ? 1 : 0, 1 / FLY);
-        p.h = to(p.h, q.where === "hand" ? 1 : (q.where === "board" && p.e < 1 ? p.h : 0), 1 / 0.2);
+        var dipping = q.where === "hand" && s.aim && s.aim.kind === "pile";      // your hand is still on its way down to it
+        p.h = to(p.h, q.where === "hand" ? (dipping ? p.h : 1) : (q.where === "board" && p.e < 1 ? p.h : 0), 1 / 0.24);
         p.where = q.fixed ? "fixed" : q.where;
         if (q.where === "board") { p.bx = (q.c + 0.5 - s.cols / 2) * cell; p.by = R.top - (q.r + 0.5) * cell; }
         if (p.mask !== q.mask) { var period = q.kind === "s" ? Math.PI : Math.PI * 2, goal = angleOf(q.mask); p.want = goal + period * Math.floor((p.want - 0.01 - goal) / period); p.mask = q.mask; }
@@ -746,16 +731,19 @@
             }
           } else { aimKey = ""; aimAt = null; }
           var push = s.push || 0;
-          if (aimAt) target.set(aimAt.x - camX - side * 0.6, aimAt.y - 8.6, WALL_Z + DEPTH / 2 + 1.7 + (1 - push) * 5.5); else target.set(side * 15, 131, -36);
-          var ease = Math.min(1, dt * 12);
+          // Pressing, the flat hand becomes one pointing finger, and its tip is what touches the wall. Let go and it opens flat again.
+          var pressing = !!aimAt && (s.pressing === undefined ? push > 0.05 : !!s.pressing);
+          if (pressing) target.set(aimAt.x - camX + side * 3.25, aimAt.y - 13.3, WALL_Z + DEPTH / 2 + 9.3 + (1 - push) * 4.5);      // the fingertip is on the spot you press
+          else if (aimAt) target.set(aimAt.x - camX - side * 0.6, aimAt.y - 8.6, WALL_Z + DEPTH / 2 + 8.5);                         // flat, a little back from the wall
+          else target.set(side * 15, 131, -36);
+          var ease = s.reduce ? 1 : Math.min(1, dt * 12);
           arm.wrist.lerp(target, ease); arm.k += ((aimAt ? 1 : 0) - arm.k) * ease;
-          qT.copy(qRest[side]).slerp(qAim[side], arm.k);
           shoulder.set(side * 19, 141, 5); pole.set(side * 0.75, -1, 0.25);
-          poseArm(arm, shoulder, arm.wrist, pole, qT);
+          poseArm(arm, shoulder, arm.wrist, pole, turnHand(arm, pressing ? qPoint[side] : aimAt ? qAim[side] : qRest[side], ease, pressing ? "point" : "flat"));
           // Your other arm hangs by your side.
           target.set(-side * 23, 86, 6 + Math.sin(ph) * side * 4 * amp); other.wrist.lerp(target, ease); other.k += (0 - other.k) * ease;
           shoulder.set(-side * 19, 141, 6); pole.set(-side * 0.3, 0, 1);
-          poseArm(other, shoulder, other.wrist, pole, qHang[-side]);
+          poseArm(other, shoulder, other.wrist, pole, turnHand(other, qHang[-side], 1, "flat"));
           // The tiles.
           var n = s.cols * s.rows;
           if (tiles.length !== n) { tiles.forEach(function (m) { wall.remove(m); }); tiles = []; for (var q = 0; q < n; q++) { var tm = mesh(BRICK, tileMat("#888888"), wall); tm.receiveShadow = false; tiles.push(tm); } was = null; }
@@ -819,20 +807,27 @@
             v1.set(l.s * (10.5 + 28.5 * sit), 6 + 80.5 * sit, 7 - 61 * sit); v2.set(l.s * 9.6, 94, 11); place(l.leg, v1, v2);
             l.shoe.position.set(l.s * (10.5 + 28.5 * sit), 89 * sit, 7 - 67 * sit); l.shoe.rotation.x = sit * Math.PI / 2;      // sitting: heels on the floor, toes up
           });
-          // Your hand goes to the pipe you tapped, or to the lid. Otherwise it waits in front of you.
-          var arm = side < 0 ? arms.left : arms.right, other = side < 0 ? arms.right : arms.left, aiming = 0;
-          if (s.aim && s.aim.kind === "cell") { target.set((s.aim.c + 0.5 - s.cols / 2) * cell + side * 2.2, R.top - (s.aim.r + 0.5) * cell - 8.6 + lift, RUN_Z + 2.6 + (1 - (s.push || 0)) * 4.5); aiming = 1; }
-          else if (s.aim && s.aim.kind === "box") target.set(side * 5, BOX_H + 7 + 8 * Math.min(1, s.open / 0.35) + lift, BOX_Z + BOX_D / 2 + 4);
-          else if (s.aim && s.aim.kind === "pile") target.set(s.aim.x + side * 2.2, BOX_H - 4 + lift, s.aim.z + 5);      // into the box, for a loose pipe
-          else if (s.held) { holdSpot(side, target); target.x += side * 2.6; target.y += lift - 11.5; target.z -= 3.2; aiming = 1; }      // holding a pipe up over the box
+          // Your hand shows what it is doing. It reaches into the box palm down with open fingers and
+          // closes them round a pipe; it holds the pipe up in curled fingers; it opens flat as it lets the
+          // pipe go on the board; and it puts one finger out to turn a pipe. Otherwise it waits, flat.
+          var arm = side < 0 ? arms.left : arms.right, other = side < 0 ? arms.right : arms.left, goal = qRest[side], shape = "flat";
+          if (s.aim && s.aim.kind === "cell" && s.aim.act === "turn") {
+            target.set((s.aim.c + 0.5 - s.cols / 2) * cell + side * 3.25, R.top - (s.aim.r + 0.5) * cell - 13.3 + lift, RUN_Z + 10.2 + (1 - (s.push || 0)) * 3.5); goal = qPoint[side]; shape = "point";
+          }
+          else if (s.aim && s.aim.kind === "cell") { target.set((s.aim.c + 0.5 - s.cols / 2) * cell + side * 2.2, R.top - (s.aim.r + 0.5) * cell - 8.6 + lift, RUN_Z + 2.6 + (1 - (s.push || 0)) * 4.5); goal = qAim[side]; }
+          else if (s.aim && s.aim.kind === "box") { target.set(side * 5, BOX_H + 3 + 8 * Math.min(1, s.open / 0.35) + lift, BOX_Z + BOX_D / 2 + 9); goal = qDown[side]; shape = "grab"; }
+          else if (s.aim && s.aim.kind === "pile") {
+            target.set(s.aim.x + side * 0.5, 7.5 + lift, s.aim.z + 13.1); goal = qDown[side];
+            shape = arm.wrist.distanceTo(target) < 5 ? "grab" : "reach";      // open on the way in, closed when it gets there
+          }
+          else if (s.held) { holdSpot(side, target).sub(holdOff[side]); target.y += lift; goal = qHold[side]; shape = "hold"; }
           else target.set(side * (20 + 9 * sit), 122 - 14 * sit - 34 * look, -32 + 8 * sit + 14 * look);      // out of the way, low and to the side
-          arm.wrist.lerp(target, ease); arm.k += (aiming - arm.k) * ease;
-          qT.copy(qRest[side]).slerp(qAim[side], arm.k);
+          arm.wrist.lerp(target, ease);
           shoulder.set(side * 19, 141, 5); pole.set(side * 0.75, -1, 0.25);
-          poseArm(arm, shoulder, arm.wrist, pole, qT);
-          target.set(-side * (23 + 6 * sit), 86, 6 - 12 * sit); other.wrist.lerp(target, ease); other.k += (0 - other.k) * ease;     // your other hand: by your side, or on the floor
+          poseArm(arm, shoulder, arm.wrist, pole, turnHand(arm, goal, ease, shape));
+          target.set(-side * (23 + 6 * sit), 86, 6 - 12 * sit); other.wrist.lerp(target, ease);     // your other hand: by your side, or on the floor
           shoulder.set(-side * 19, 141, 6); pole.set(-side * 0.3, 0, 1);
-          poseArm(other, shoulder, other.wrist, pole, qHang[-side]);
+          poseArm(other, shoulder, other.wrist, pole, turnHand(other, qHang[-side], 1, "flat"));
           if (needEnv) { bakeEnv(); wall.visible = false; run.visible = true; }
           show(ctx, s.W, s.H, s.dark);
           return true;
