@@ -13,7 +13,8 @@
 // six places as in Pressure wall, and here all of them are free.
 (function () {
   var seated = false;                                    // once you have sat down you stay sitting, from one level to the next
-  var atHome = true;                                     // the home page shows when the game is opened, and again when you tap Home
+  var atHome = true;                                     // the home page shows when the game is opened, and again when you go back to it
+  var atLevels = false;                                  // the level page: it comes after the home page, and the back arrow returns to it
   var PLACE_KEY = "relaxing-marble-place-v1";            // the place and the hand you chose are remembered in this browser
   var PLACES = [["home", "Home", "#b8905f"], ["plain", "Plain", "#d9d4c8"], ["balcony-summer", "Balcony, summer", "#5aa7e0"], ["balcony-winter", "Balcony, winter", "#b7c6d6"], ["bedroom-summer", "Bedroom, summer", "#7fb0c9"], ["bedroom-winter", "Bedroom, winter", "#b9483c"]];
   // What you hear in each place: a breeze and birds in summer, snow and wind in winter. Indoors it comes through the window.
@@ -37,12 +38,13 @@
     id: "marble-pipes",
     name: "Marble pipes",
     tagline: "Open the box, turn the pipes so the marble rolls into the cup, or build your own run.",
-    how: "The game opens on its home page. Tap a background to choose the place you play in: all six are free, and your choice is remembered. Tap the Hand button to play with your left or right hand. Then tap the round play button. You are standing in the room, with a clear plastic box on the floor in front of you. Every level has its own box, with that level's pipes inside. Press the down arrow (under the picture, or on the keyboard) to sit down by the box, then tap the lid to open it: the marble run builds itself out of the box. The up arrow stands you up again. Levels: tap a pipe and your hand turns it. The pipes come in many colours; the ones joined to the funnel turn green. When they lead all the way to the cup, tap Drop marble. Build: tap the Build tab, open its box, pick Straight, Bend or Erase, and tap squares to lay your own pipes. Tapping a pipe with the same tool turns it. A marble rolls down and sideways but never uphill. Space or Enter starts the game, opens the box, and then drops the marble. Home, at the top right, goes back to the home page. In summer places you hear a breeze and birds, and in winter places the wind and the snow.",
+    how: "The game opens on its home page. Tap a background to choose the place you play in: all six are free, and your choice is remembered. Tap the Hand button to play with your left or right hand. Then tap the round play button and choose a level on the level page: a level opens when the one before it is finished, and a finished level shows your best time. You are then standing in the room, with a clear plastic box on the floor in front of you. Every level has its own box, with that level's pipes inside. Press the down arrow (under the picture, or on the keyboard) to sit down by the box, then tap the lid to open it: the marble run builds itself out of the box. The up arrow stands you up again. Levels: tap a pipe and your hand turns it. The pipes come in many colours; the ones joined to the funnel turn green. When they lead all the way to the cup, tap Drop marble. Build: tap Build your own run on the level page, open its box, pick Straight, Bend or Erase, and tap squares to lay your own pipes. Tapping a pipe with the same tool turns it. A marble rolls down and sideways but never uphill. Space or Enter starts the game, opens the box, and then drops the marble. The arrow button at the top left goes back to the level page, and Back there goes to the home page; the Escape key does the same. In summer places you hear a breeze and birds, and in winter places the wind and the snow.",
     width: 320,
     height: 430,
     wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
     pad: { up: "stand up", down: "sit down" },           // two arrow buttons under the picture
-    playAfterWin: true,                                  // the tabs still work after a level is won
+    playAfterWin: true,                                  // the back arrow still works after a level is won
+    ownLevels: true,                                     // levels are chosen on the game's own level page
     icon: {
       bg: "#b8691a",
       svg: '<path d="M14 5v15a8 8 0 0 0 8 8h4a8 8 0 0 1 8 8v7" stroke="#fff" stroke-width="8" fill="none"/><circle cx="14" cy="13" r="3.4" fill="#b8691a"/>'
@@ -50,9 +52,11 @@
 
     create: function (api) {
       var W = 320, H = 430;
-      var TABS = [{ mode: "levels", label: "Levels", x: 8 }, { mode: "build", label: "Build", x: 88 }];
-      var TAB_Y = 6, TAB_W = 76, TAB_H = 24;
-      var HOME = { x: 252, y: TAB_Y, w: 60, h: TAB_H };     // back to the home page
+      var TAB_Y = 6, TAB_H = 24;
+      var B_BACK = { x: 6, y: 5, w: 26, h: 26 };            // the back arrow, at the top left while you play: to the level page
+      // The level page: Back (to the home page), twelve levels at a time, and your own run under them.
+      var M_BACK = { x: 8, y: 6, w: 54, h: 24 }, M_PREV = { x: 66, y: 6, w: 62, h: 24 }, M_NEXT = { x: 250, y: 6, w: 62, h: 24 }, M_BUILD = { x: 50, y: 338, w: 220, h: 36 };
+      function levelBox(k) { return { x: 12 + (k % 4) * 76, y: 62 + Math.floor(k / 4) * 88, w: 68, h: 74 }; }
       // The home page: the play button, the hand button, and the six places.
       var PLAY = { x: 160, y: 128, r: 36 }, HAND = { x: 100, y: 180, w: 120, h: 26 }, PLACE_Y = 248, PLACE_W = 148, PLACE_H = 44, PLACE_GAP = 8;
       function placeBox(k) { return { x: 8 + (k % 2) * (PLACE_W + PLACE_GAP), y: PLACE_Y + Math.floor(k / 2) * (PLACE_H + PLACE_GAP), w: PLACE_W, h: PLACE_H }; }
@@ -82,7 +86,7 @@
         if (mine && typeof mine === "object") { if (isPlace(mine.bg)) place.bg = mine.bg; if (mine.hand === "left" || mine.hand === "right") place.hand = mine.hand; }
       })();
       function keepPlace() { try { var text = JSON.stringify(place); if (window.Store) window.Store.set(PLACE_KEY, text); else localStorage.setItem(PLACE_KEY, text); } catch (e) {} }
-      if (api.fresh) atHome = true;                        // just opened from the menu: start on the home page
+      if (api.fresh) { atHome = true; atLevels = false; }  // just opened from the menu: start on the home page
 
       var g = {
         mode: savedMode, cols: 4, rows: 5, cell: 38, ox: 0, oy: GRID_TOP,
@@ -94,7 +98,8 @@
         lid: false, openK: 0,                // the lid has been lifted, and how far off it is (0 shut to 1 off)
         built: 0, need: 1, ready: false,     // seconds since the run began to build itself, how long that takes, and whether it is done
         aim: null, aimT: 0,                  // what your hand is reaching for, and for how much longer
-        home: atHome, lookK: atHome ? 1 : 0, // on the home page, and how far your head is up to look round the room (0 down at the box to 1 up)
+        home: atHome, lookK: atHome || atLevels ? 1 : 0, // on the home page, and how far your head is up to look round the room (0 down at the box to 1 up)
+        pick: atLevels && !atHome, page: Math.floor(n / 12),   // on the level page, and which twelve levels it shows
         tint: [],                            // the colour of the pipe in each square
         token: {}, three: false
       };
@@ -366,7 +371,58 @@
       }
 
       // ---- The home page: the room behind, and over it the play button, the hand and the six places.
-      function goHome(on) { g.home = atHome = on; g.note = ""; g.noteT = 0; sfx("tap"); }
+      function goHome(on) { g.home = atHome = on; g.pick = atLevels = !on; g.page = Math.floor(n / 12); g.note = ""; g.noteT = 0; sfx("tap"); }     // leaving the home page takes you to the level page
+      // ---- The level page: choose a level, or your own run. The levels never end; it lists twelve at a time.
+      function pages() { return Math.floor(api.top / 12) + 1; }
+      function span(pg) { return (pg * 12 + 1) + "\u2013" + (pg * 12 + 12); }
+      function wonky(l, c) {                               // the tile's four corners, each pushed a little its own way
+        function j(k) { var v = Math.sin(l * 12.9898 + k * 78.233) * 43758.5453; return (v - Math.floor(v) - 0.5) * 11; }
+        return [[c.x + j(1), c.y + j(2)], [c.x + c.w + j(3), c.y + j(4)], [c.x + c.w + j(5), c.y + c.h + j(6)], [c.x + j(7), c.y + c.h + j(8)]];
+      }
+      function tile(ctx, b, text, key, bold) {
+        var col = api.col;
+        ctx.globalAlpha = 0.9; ctx.fillStyle = col.card; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.globalAlpha = 1;
+        ctx.strokeStyle = col[key || "line"]; ctx.lineWidth = 1.5; ctx.strokeRect(b.x, b.y, b.w, b.h);
+        ctx.fillStyle = col.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = (bold ? "700 13" : "400 11") + "px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.fillText(text, b.x + b.w / 2, b.y + b.h / 2 + 1, b.w - 6);
+        ctx.textBaseline = "alphabetic";
+      }
+      function timeText(t) { t = Math.round(t); return t < 60 ? t + "s" : Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); }
+      function openLevels() { g.pick = atLevels = true; g.home = atHome = false; g.page = Math.min(pages() - 1, Math.floor(n / 12)); g.note = ""; g.noteT = 0; sfx("tap"); }
+      function playLevel(l) {
+        if (l > api.top) { say("Level " + (l + 1) + " is locked: finish level " + (api.top + 1) + " first", "signal"); sfx("tap"); return; }
+        atHome = false; atLevels = false; sfx("confirm");
+        if (l === n && g.mode === "levels" && !g.cleared) { g.pick = false; g.note = ""; g.noteT = 0; return; }      // the level you were on: carry on with it
+        savedMode = "levels"; try { localStorage.setItem(MODE_KEY, "levels"); } catch (e) {}
+        api.goto(l);
+      }
+      function playBuild() { atHome = false; atLevels = false; g.pick = false; g.note = ""; g.noteT = 0; sfx("confirm"); if (g.mode !== "build") setMode("build"); }
+      function drawLevels(ctx) {
+        var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif";
+        if (!g.three) { ctx.fillStyle = col.paper; ctx.fillRect(0, 0, W, H); }
+        ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 0, W, H);
+        tile(ctx, M_BACK, "Back", "line"); if (g.page > 0) tile(ctx, M_PREV, "\u2190 " + span(g.page - 1), "line"); if (g.page < pages() - 1) tile(ctx, M_NEXT, span(g.page + 1) + " \u2192", "line");
+        ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.font = "700 15" + font; ctx.fillText(pages() > 1 ? "Levels " + span(g.page) : "Choose a level", pages() > 1 ? 189 : 160, 24);
+        for (var k = 0; k < 12; k++) {
+          var l = g.page * 12 + k, c = levelBox(k), q = wonky(l, c), open = l <= api.top, best = api.best(l), done = typeof best === "number";
+          ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (var i = 1; i < 4; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath();
+          ctx.fillStyle = !open ? "rgba(120,125,130,0.75)" : (done ? col.card : col.go); ctx.fill();
+          ctx.strokeStyle = !open ? "rgba(255,255,255,0.35)" : (done ? col.go : "#ffffff"); ctx.lineWidth = l === n && g.mode === "levels" ? 4 : 2; ctx.stroke();
+          ctx.textAlign = "center"; ctx.fillStyle = !open ? "rgba(255,255,255,0.7)" : (done ? col.ink : "#ffffff");
+          ctx.font = "700 20" + font; ctx.fillText(String(l + 1), c.x + c.w / 2, c.y + 33);
+          ctx.font = (done ? "700 13" : "400 11") + font; if (done) ctx.fillStyle = col.go;
+          ctx.fillText(done ? timeText(best) : (open ? "play" : "locked"), c.x + c.w / 2, c.y + 55);
+        }
+        button(ctx, M_BUILD, "Build your own run", g.mode === "build");
+        if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 402, g.noteKey);
+      }
+      function levelsTap(pos) {
+        if (inside(pos, M_BACK)) { goHome(true); return; }
+        if (g.page > 0 && inside(pos, M_PREV)) { g.page--; sfx("tap"); return; }
+        if (g.page < pages() - 1 && inside(pos, M_NEXT)) { g.page++; sfx("tap"); return; }
+        if (inside(pos, M_BUILD)) { playBuild(); return; }
+        for (var k = 0; k < 12; k++) { var c = levelBox(k); if (pos.x >= c.x && pos.x <= c.x + c.w && pos.y >= c.y && pos.y <= c.y + c.h) { playLevel(g.page * 12 + k); return; } }
+      }
       function choosePlace(id) { if (place.bg !== id) { place.bg = id; keepPlace(); } sfx("tap"); }
       function drawHome(ctx) {
         var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif";
@@ -402,7 +458,7 @@
       return {
         state: g,
         place: place,
-        layout: { TABS: TABS, TAB_Y: TAB_Y, DROP: DROP, TOOLS: TOOLS, FLAT_BOX: FLAT_BOX, HOME: HOME, PLAY: PLAY, HAND: HAND, placeBox: placeBox, PLACES: PLACES },
+        layout: { BACK: B_BACK, M_BACK: M_BACK, M_BUILD: M_BUILD, levelBox: levelBox, TAB_Y: TAB_Y, DROP: DROP, TOOLS: TOOLS, FLAT_BOX: FLAT_BOX, PLAY: PLAY, HAND: HAND, placeBox: placeBox, PLACES: PLACES },
         destroy: function () { clearTimeout(window.WALL_AIR_T); window.WALL_AIR_T = setTimeout(function () { if (window.Sfx && window.Sfx.ambient) window.Sfx.ambient(null); }, 400); },      // the sound of the place stops when you leave (not between levels)
         cellCentre: centre,
         solves: function (grid) { return trace(grid).ok; },
@@ -413,7 +469,8 @@
           if (g.noteT > 0) g.noteT -= dt;
           clearTimeout(window.WALL_AIR_T);                 // the sound of the place you are in
           if (window.Sfx && window.Sfx.ambient) window.Sfx.ambient(AIR[place.bg] || null);
-          g.lookK = api.reduceMotion ? (g.home ? 1 : 0) : clamp(g.lookK + (g.home ? 1 : -1) * dt / 0.6, 0, 1);
+          var up = g.home || g.pick;                       // on the home page and the level page you look up, round the room
+          g.lookK = api.reduceMotion ? (up ? 1 : 0) : clamp(g.lookK + (up ? 1 : -1) * dt / 0.6, 0, 1);
           // Sitting down and standing up, the lid coming off, and the run building itself.
           g.sitK = api.reduceMotion ? (g.sit ? 1 : 0) : clamp(g.sitK + (g.sit ? 1 : -1) * dt / 0.55, 0, 1);
           if (g.lid && g.openK < 1) g.openK = Math.min(1, g.openK + dt / (api.reduceMotion ? 0.05 : 0.7));
@@ -451,9 +508,10 @@
         draw: function (ctx) {
           g.three = drawPov(ctx);
           if (g.home) { drawHome(ctx); return; }
+          if (g.pick) { drawLevels(ctx); return; }
           if (!g.three) { if (g.openK < 1) flatBox(ctx); else flatBoard(ctx); }
-          TABS.forEach(function (tab) { button(ctx, { x: tab.x, y: TAB_Y, w: TAB_W, h: TAB_H }, tab.label, tab.mode === g.mode); });
-          button(ctx, HOME, "Home", false);
+          tile(ctx, B_BACK, "\u25c0", "line", true);        // back to the level page
+          tile(ctx, { x: 36, y: 5, w: g.mode === "build" ? 104 : 70, h: 26 }, g.mode === "build" ? "Your own run" : "Level " + (n + 1), "line", true);
           // Buttons, once the run is built
           if (g.ready) {
             if (g.mode === "build") TOOLS.forEach(function (tb) { button(ctx, tb, tb.label, tb.tool === g.tool); });
@@ -469,13 +527,8 @@
 
         down: function (pos) {
           if (g.home) { homeTap(pos); return; }
-          if (pos.x >= HOME.x && pos.x <= HOME.x + HOME.w && pos.y >= HOME.y - 4 && pos.y <= HOME.y + HOME.h + 6) { if (!g.roll) goHome(true); return; }
-          for (var i = 0; i < TABS.length; i++) {
-            if (pos.x >= TABS[i].x && pos.x <= TABS[i].x + TAB_W && pos.y >= TAB_Y - 4 && pos.y <= TAB_Y + TAB_H + 6) {
-              if (TABS[i].mode !== g.mode && !g.roll) setMode(TABS[i].mode);
-              return;
-            }
-          }
+          if (g.pick) { levelsTap(pos); return; }
+          if (inside(pos, B_BACK)) { if (!g.roll) openLevels(); return; }
           if (g.roll || g.fall) return;                    // no changes while the marble is moving
           if (!g.lid) { if (pos.y > TAB_Y + TAB_H + 8 && onBox(pos)) boxTap(); return; }      // the box is still shut: tap its lid
           if (!g.ready) return;                            // the run is still building itself
@@ -494,9 +547,10 @@
           if (at) tapCell(at);
         },
         key: function (key, isDown, e) {
-          if (key === "ArrowDown" || key === "ArrowUp") { if (isDown && !(e && e.repeat) && !g.home) { if (key === "ArrowDown") sitDown(); else standUp(); } return true; }
+          if (key === "ArrowDown" || key === "ArrowUp") { if (isDown && !(e && e.repeat) && !g.home && !g.pick) { if (key === "ArrowDown") sitDown(); else standUp(); } return true; }
+          if (key === "Escape") { if (isDown && !(e && e.repeat)) { if (g.pick) goHome(true); else if (!g.home && !g.roll) openLevels(); } return !g.home; }
           if (key !== " " && key !== "Enter") return false;
-          if (isDown && !(e && e.repeat)) { if (g.home) goHome(false); else if (!g.lid) boxTap(); else if (g.ready && g.sit) drop(); }
+          if (isDown && !(e && e.repeat)) { if (g.home) goHome(false); else if (g.pick) playLevel(Math.min(n, api.top)); else if (!g.lid) boxTap(); else if (g.ready && g.sit) drop(); }
           return true;
         },
         status: function () {
@@ -504,6 +558,7 @@
           g.grid.forEach(function (row) { row.forEach(function (m) { if (m) pipes++; }); });
           var joined = Object.keys(g.joined).length;
           if (g.home) return ["Choose a background, then tap play", g.mode === "build" ? "Build your own run" : "Level " + (n + 1)];
+          if (g.pick) return ["Choose a level", "Levels 1 to " + (api.top + 1) + " are open"];
           if (g.cleared) return ["In the cup", g.tries + (g.tries === 1 ? " drop" : " drops")];
           if (!g.lid) return [g.sit ? "Tap the lid to open the box" : "Press the down arrow to sit down by the box", g.mode === "build" ? "Build your own run" : "Level " + (n + 1)];
           if (!g.ready) return ["The run is building itself", g.mode === "build" ? "Build your own run" : "Level " + (n + 1)];

@@ -15,6 +15,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
   height: 370,
   wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
   pad: { left: "walk left", up: "put in bin", down: "pick up", right: "walk right" },      // four arrow buttons under the picture
+  padOver: true,                                       // in an expanded window they may lie over the bottom edge of the picture: it is only floor there
   playAfterWin: true, ownButtons: true,                                    // the round buttons still work after a win
   icon: {
     bg: "#1c8fa3",
