@@ -238,10 +238,12 @@
       }
       c.restore();
     },
-    "balcony-winter": function (c, W, H, t) {             // snow falling
+    "balcony-winter": function (c, W, H, t, info) {       // snow falling, right across a widened picture too
+      var more = info && info.side ? Math.ceil(info.side / (W + 10)) : 0;
       FLAKES.forEach(function (f) {
         var y = (f.y + t * f.v) % (H + 10) - 5, x = (f.x + Math.sin(t * 0.7 + f.w) * 8 + t * 4) % (W + 10) - 5;
-        c.fillStyle = "rgba(255,255,255," + (0.35 + f.s * 0.25) + ")"; c.beginPath(); c.arc(x, y, f.s, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "rgba(255,255,255," + (0.35 + f.s * 0.25) + ")";
+        for (var j = -more; j <= more; j++) { c.beginPath(); c.arc(x + j * (W + 10), (y + j * 97 + H + 10) % (H + 10) - 5, f.s, 0, Math.PI * 2); c.fill(); }
       });
     },
     "bedroom-winter": function (c, W, H, t, info) {       // string lights on the wall, each twinkling in its own time
@@ -298,31 +300,39 @@
     // Paints the place onto ctx. t: seconds, for the moving parts. quiet: leave the moving parts still.
     draw: function (ctx, id, W, H, t, dark, quiet) {
       if (!PAINT[id]) { still.info = null; return false; }
-      var scale = ctx.getTransform ? ctx.getTransform().a : 1, key = id + "|" + scale.toFixed(3) + "|" + (dark ? 1 : 0);
+      // In an expanded window the picture can be wider than the game (see fitCanvas on the page):
+      // "side" game units of extra room on each side. A 3D room is then photographed wider.
+      var tr = ctx.getTransform ? ctx.getTransform() : null, scale = tr ? tr.a : 1, side = tr && tr.a ? Math.max(0, Math.round(tr.e / tr.a * 100) / 100) : 0;
+      var rooms = window.SlimeRooms, can3d = !!(rooms && rooms.ready() && rooms.has(id));
+      if (!can3d) side = 0;
+      var key = id + "|" + scale.toFixed(3) + "|" + (dark ? 1 : 0) + "|" + side;
       if (still.key !== key) {
         var cv = still.canvas || (still.canvas = document.createElement("canvas"));
-        cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
+        cv.width = Math.round((W + 2 * side) * scale); cv.height = Math.round(H * scale);
         var c = cv.getContext("2d"); c.setTransform(scale, 0, 0, scale, 0, 0);
         // A real 3D room where the device can do it; the painted picture otherwise.
-        var rooms = window.SlimeRooms, shot = rooms && rooms.ready() && rooms.has(id) ? rooms.shoot(cv, id, cv.width, cv.height, W, H) : null;
-        c.setTransform(scale, 0, 0, scale, 0, 0);
+        var shot = can3d ? rooms.shoot(cv, id, cv.width, cv.height, W + 2 * side, H) : null;
+        if (!shot && side) { side = 0; cv.width = Math.round(W * scale); key = id + "|" + scale.toFixed(3) + "|" + (dark ? 1 : 0) + "|0"; }
+        c.setTransform(scale, 0, 0, scale, side * scale, 0);
         if (shot) {
-          shot.real = true; still.info = shot;
+          shot.bulbs.concat(shot.glows).forEach(function (q) { q.x -= side; });
+          shot.real = true; shot.side = side; still.info = shot;
           try {                                            // like a camera focused on the table: what is far away goes soft
             var soft = document.createElement("canvas"); soft.width = cv.width; soft.height = cv.height;
             var sc = soft.getContext("2d"); sc.filter = "blur(" + (0.9 * scale).toFixed(1) + "px)"; sc.drawImage(cv, 0, 0); sc.filter = "none";
             sc.globalCompositeOperation = "destination-in"; sc.setTransform(scale, 0, 0, scale, 0, 0);
-            sc.fillStyle = grad(sc, 0, 0, 0, shot.edge + 30, [[0, "rgba(0,0,0,1)"], [0.6, "rgba(0,0,0,0.85)"], [1, "rgba(0,0,0,0)"]]); sc.fillRect(0, 0, W, H);
-            c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(soft, 0, 0); c.setTransform(scale, 0, 0, scale, 0, 0);
+            sc.fillStyle = grad(sc, 0, 0, 0, shot.edge + 30, [[0, "rgba(0,0,0,1)"], [0.6, "rgba(0,0,0,0.85)"], [1, "rgba(0,0,0,0)"]]); sc.fillRect(0, 0, W + 2 * side, H);
+            c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(soft, 0, 0); c.setTransform(scale, 0, 0, scale, side * scale, 0);
           } catch (e) {}
           shot.glows.forEach(function (g) { glow(c, g.x, g.y, g.r, g.hue, 0.55); });     // the haze round each lamp
-          var v = c.createRadialGradient(W / 2, H * 0.55, H * 0.3, W / 2, H * 0.55, H * 0.85);
-          v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.3)"); c.fillStyle = v; c.fillRect(0, 0, W, H);
-        } else { still.info = { edge: EDGE, bulbs: BULBS, real: false }; PAINT[id](c, W, H); }
-        if (dark) { c.fillStyle = "rgba(6,10,26,0.34)"; c.fillRect(0, 0, W, H); }      // dark mode: evening in every place
-        still.key = key;
+          var v = c.createRadialGradient(W / 2, H * 0.55, H * 0.3, W / 2, H * 0.55, Math.max(H * 0.85, W / 2 + side));
+          v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.3)"); c.fillStyle = v; c.fillRect(-side, 0, W + 2 * side, H);
+        } else { still.info = { edge: EDGE, bulbs: BULBS, real: false, side: 0 }; PAINT[id](c, W, H); }
+        if (dark) { c.fillStyle = "rgba(6,10,26,0.34)"; c.fillRect(-side, 0, W + 2 * side, H); }      // dark mode: evening in every place
+        still.key = key; still.side = side;
       }
-      ctx.drawImage(still.canvas, 0, 0, W, H);
+      side = still.side || 0;
+      ctx.drawImage(still.canvas, -side, 0, W + 2 * side, H);
       if (LIVE[id]) LIVE[id](ctx, W, H, quiet ? 0 : t, still.info);
       return true;
     }

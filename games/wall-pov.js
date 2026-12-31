@@ -630,41 +630,47 @@
       }
       sun.position.set(room.sunAt[0], room.sunAt[1], room.sunAt[2]); sun.target.position.set(0, 0, -150); sun.target.updateMatrixWorld();
     }
+    // In an expanded window the page can make the picture wider than the game: the game stays in
+    // the middle and "wide" is how many game units of extra room there are on each side. The
+    // camera then simply sees more of the room to the left and right; the middle does not move.
+    var wide = 0;
+    function sideOf(ctx) { var t = ctx.getTransform ? ctx.getTransform() : null; return t && t.a ? Math.max(0, Math.round(t.e / t.a * 100) / 100) : 0; }
     function lens(mode, w, h) {                          // each game has its own shape of picture
-      if (camMode === mode) return;
-      camMode = mode; camera.aspect = w / h;
-      if (mode === "wall") camera.setViewOffset(w, h, 23, -18, w, h); else camera.clearViewOffset();
+      var key = mode + "|" + wide;
+      if (camMode === key) return;
+      camMode = key; camera.aspect = (w + 2 * wide) / h;
+      if (mode === "wall") camera.setViewOffset(w + 2 * wide, h, 23, -18, w + 2 * wide, h); else camera.clearViewOffset();
       camera.updateProjectionMatrix();
     }
     // The picture is made as sharp as the screen needs, up to a limit that keeps it smooth.
     function show(ctx, w, h, dark) {
-      var a = ctx.getTransform ? ctx.getTransform().a : 1, want = Math.max(1, Math.min(3.5, a)), key = w + "x" + h + "@" + want;
+      var a = ctx.getTransform ? ctx.getTransform().a : 1, fw = w + 2 * wide, want = Math.max(1, Math.min(3.5, a, Math.sqrt(2600000 / (fw * h)))), key = fw + "x" + h + "@" + want.toFixed(3);
       if (key !== size) {
         size = key; gl.setPixelRatio(1);
-        var bw = Math.round(w * want), bh = Math.round(h * want); gl.setSize(bw, bh, false);
+        var bw = Math.round(fw * want), bh = Math.round(h * want); gl.setSize(bw, bh, false);
         mirrorRT.setSize(Math.max(64, Math.round(bw * 0.5)), Math.max(64, Math.round(bh * 0.5))); mirrorU.uRes.value.set(bw, bh);      // the reflection is soft, so half the sharpness is plenty
       }
       reflect();
       gl.render(scene, camera);
-      ctx.drawImage(gl.domElement, 0, 0, w, h);
+      ctx.drawImage(gl.domElement, -wide, 0, fw, h);
       grade(ctx, w, h, dark);
     }
     // The last touch, over the whole picture: by day a little warmth from above and cool depth
     // below, by night a cool blue cast, and the corners eased darker so the eye rests in the middle.
     var gradeKey = "", gradeTone = null, gradeEdge = null;
     function grade(ctx, w, h, dark) {
-      var key = w + "x" + h + (dark ? "n" : "d");
+      var key = w + "x" + h + "+" + wide + (dark ? "n" : "d"), fw = w + 2 * wide;
       if (key !== gradeKey) {
         gradeKey = key;
         gradeTone = ctx.createLinearGradient(0, 0, 0, h);
         if (dark) { gradeTone.addColorStop(0, "rgba(126,146,226,0.16)"); gradeTone.addColorStop(1, "rgba(18,22,58,0.22)"); }
         else { gradeTone.addColorStop(0, "rgba(255,230,186,0.2)"); gradeTone.addColorStop(0.55, "rgba(255,240,220,0.05)"); gradeTone.addColorStop(1, "rgba(50,62,104,0.18)"); }
-        gradeEdge = ctx.createRadialGradient(w / 2, h * 0.48, Math.min(w, h) * 0.34, w / 2, h * 0.5, Math.max(w, h) * 0.8);
+        gradeEdge = ctx.createRadialGradient(w / 2, h * 0.48, Math.min(fw, h) * 0.34, w / 2, h * 0.5, Math.max(fw, h) * 0.8);
         gradeEdge.addColorStop(0, "rgba(66,58,82,0)"); gradeEdge.addColorStop(1, "rgba(66,58,82,0.34)");
       }
       ctx.save();
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "soft-light"; ctx.fillStyle = gradeTone; ctx.fillRect(0, 0, w, h);
-      ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = gradeEdge; ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "soft-light"; ctx.fillStyle = gradeTone; ctx.fillRect(-wide, 0, fw, h);
+      ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = gradeEdge; ctx.fillRect(-wide, 0, fw, h);
       ctx.restore();
     }
 
@@ -676,7 +682,7 @@
         try {
           if (gl.getContext().isContextLost()) return false;
           var now = performance.now(), dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; last = now;
-          scenery(s, now, dt); lens("wall", W, H); wall.visible = true; run.visible = false;
+          wide = sideOf(ctx); scenery(s, now, dt); lens("wall", W, H); wall.visible = true; run.visible = false;
           // Where you stand, and where you look.
           var camX = s.spot * STEP, amp = s.walk || 0, ph = s.phase || 0, bob = s.reduce ? 0 : Math.abs(Math.sin(ph)) * 1.1 * amp;
           // You see through your own eyes, looking straight ahead at the wall.
@@ -694,7 +700,7 @@
             var k2 = s.aim.x + "," + s.aim.y;
             if (k2 !== aimKey) {
               aimKey = k2;
-              ray.set(s.aim.x / W * 2 - 1, 1 - s.aim.y / H * 2, 0.5).unproject(camera).sub(camera.position);
+              ray.set((s.aim.x + wide) / (W + 2 * wide) * 2 - 1, 1 - s.aim.y / H * 2, 0.5).unproject(camera).sub(camera.position);
               var t = (WALL_Z - camera.position.z) / (ray.z || -0.001), hw = s.cols * PITCH / 2 + 2, hh = s.rows * PITCH / 2 + 2;
               aimAt = { x: Math.max(-hw, Math.min(hw, camera.position.x + ray.x * t)), y: Math.max(WALL_Y - hh, Math.min(WALL_Y + hh, camera.position.y + ray.y * t)) };
             }
@@ -749,7 +755,7 @@
         try {
           if (gl.getContext().isContextLost()) return false;
           var now = performance.now(), dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; last = now;
-          scenery(s, now, dt); lens("run", s.W, s.H); wall.visible = false; run.visible = true; runW = s.W; runH = s.H;
+          wide = sideOf(ctx); scenery(s, now, dt); lens("run", s.W, s.H); wall.visible = false; run.visible = true; runW = s.W; runH = s.H;
           var first = R.tok !== s.token || R.cols !== s.cols || R.rows !== s.rows;
           if (first) { buildRun(s); R.tok = s.token; }
           syncPipes(s, first, dt);
@@ -794,7 +800,7 @@
       // for when cells is true), the box, or nothing.
       hitRun: function (pos, cells) {
         if (!R.tok) return null;
-        ray.set(pos.x / runW * 2 - 1, 1 - pos.y / runH * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+        ray.set((pos.x + wide) / (runW + 2 * wide) * 2 - 1, 1 - pos.y / runH * 2, 0.5).unproject(camera).sub(camera.position).normalize();
         if (cells) {
           var t = (RUN_Z - camera.position.z) / (ray.z || -0.001), x = camera.position.x + ray.x * t, y = camera.position.y + ray.y * t;
           var c = Math.floor(x / R.cell + R.cols / 2), r = Math.floor((R.top - y) / R.cell);
@@ -804,7 +810,7 @@
         return hitRay.intersectsBox(boxBounds) ? { kind: "box" } : null;
       },
       // Where a point of the room shows in the marble run's picture.
-      runPoint: function (x, y, z) { v3.set(x, y, z).project(camera); return { x: (v3.x + 1) / 2 * runW, y: (1 - v3.y) / 2 * runH }; },
+      runPoint: function (x, y, z) { v3.set(x, y, z).project(camera); return { x: (v3.x + 1) / 2 * (runW + 2 * wide) - wide, y: (1 - v3.y) / 2 * runH }; },
       runSizes: function () { return { z: RUN_Z, boxH: BOX_H, boxW: BOX_W, boxD: BOX_D, cell: R.cell, top: R.top, bottom: R.bottom, cols: R.cols, rows: R.rows }; },
       // For tests: where things are.
       peek: function () { return { room: room, camera: camera, arms: arms, legs: legs, tiles: tiles, loose: loose, scene: scene, run: run, R: R }; }

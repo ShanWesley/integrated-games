@@ -10,6 +10,7 @@
     how: "Slime lab is free play with no levels. Tap the pots to add what you like, tap Stir it and drag round and round in the bowl. Your mix shows the ratio of paints so far. The blue i button at the top shows how to play and how to mix eight common colours. Finished slime: poke it, drag an edge to fold it, and use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
     width: 320,
     height: 370,
+    wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
     playAfterWin: true,
     open: true,                                         // free play: no levels, no clock, nothing to win
     sharp: true,                                        // the slime is drawn by the graphics chip at the screen's full sharpness                                 // the finished slime can still be touched

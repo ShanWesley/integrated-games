@@ -121,7 +121,9 @@
         }
       }
 
-      var last = 0, shake = 0, sizeW = 0, sizeH = 0, stage;
+      // In an expanded window the page can make the picture wider than the game: "side" is how many
+      // game units of extra room there are on each side. The camera sees more to the left and right.
+      var last = 0, shake = 0, sizeW = 0, sizeH = 0, side = 0, stage;
       stage = {
         THREE: THREE, scene: scene, dt: 0.016, mat: mat, put: put,
         box: function (w, h, d, material, shadow) { var m = new THREE.Mesh(unitBox, material); m.scale.set(w, h, d); return add(m, shadow); },
@@ -147,14 +149,14 @@
         },
         // The spot on the table (height 0) under a point of the screen, in game units.
         toTable: function (p) {
-          var v = new THREE.Vector3(p.x / W * 2 - 1, 1 - p.y / H * 2, 0.5).unproject(camera), from = camera.position;
+          var v = new THREE.Vector3((p.x + side) / (W + 2 * side) * 2 - 1, 1 - p.y / H * 2, 0.5).unproject(camera), from = camera.position;
           var dz = v.z - from.z, t = dz ? -from.z / dz : 0;
           return { x: from.x + (v.x - from.x) * t + W / 2, y: H / 2 - (from.y + (v.y - from.y) * t) };
         },
         // Where a point of the game (z: its height) shows on the screen.
         toScreen: function (x, y, z) {
           var v = new THREE.Vector3(x - W / 2, H / 2 - y, z || 0).project(camera);
-          return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H };
+          return { x: (v.x + 1) / 2 * (W + 2 * side) - side, y: (1 - v.y) / 2 * H };
         },
         // A burst of small chunks thrown outwards from one spot.
         burst: function (x, y, z, p) {
@@ -172,7 +174,10 @@
           try {
             var now = performance.now(), dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
             last = now; stage.dt = dt;
-            var scale = ctx.getTransform ? ctx.getTransform().a : 1, pw = Math.round(W * scale), ph = Math.round(H * scale);
+            var tr = ctx.getTransform ? ctx.getTransform() : null, scale = tr ? tr.a : 1, m = tr && tr.a ? Math.max(0, Math.round(tr.e / tr.a * 100) / 100) : 0;
+            if (m !== side) { side = m; camera.aspect = (W + 2 * side) / H; camera.updateProjectionMatrix(); }
+            scale = Math.min(scale, Math.sqrt(4200000 / ((W + 2 * side) * H)));
+            var pw = Math.round((W + 2 * side) * scale), ph = Math.round(H * scale);
             if (pw !== sizeW || ph !== sizeH || gl.domElement.width !== pw || gl.domElement.height !== ph) { sizeW = pw; sizeH = ph; gl.setSize(pw, ph, false); }
             stepLoose(dt);
             ambient.intensity = dark ? 0.42 : 0.6; sun.intensity = dark ? 0.7 : 0.85;
@@ -182,7 +187,7 @@
             if (camLook) camera.lookAt(camLook);
             camera.updateMatrixWorld();
             gl.render(scene, camera);
-            ctx.drawImage(gl.domElement, 0, 0, W, H);
+            ctx.drawImage(gl.domElement, -side, 0, W + 2 * side, H);
             return true;
           } catch (e) { return false; }
         },

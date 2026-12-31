@@ -13,6 +13,7 @@ var WALL_NEXT = null;                                    // set by the level pag
   width: 320,
   playAfterWin: true, ownButtons: true,                                  // the home, again and next buttons still work after a win
   height: 296,
+  wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
   ownLevels: true,                                     // levels are chosen on the game's own level page
   icon: {
     bg: "#2d4f73",

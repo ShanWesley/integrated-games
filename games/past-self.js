@@ -10,6 +10,7 @@
   how: "Drag anywhere to steer the blue dot: it follows the movement of your finger. A mouse or the arrow keys work too. Collect the orange sparks. Grey copies of you repeat your exact path a few seconds behind, and the faint line shows where they will go. Touch a copy and you lose a spark. Stand still and they catch up.",
   width: 320,
   height: 320,
+  wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
   icon: {
     bg: "#5b3f8c",
     svg: '<path d="M11 36C15 20 25 31 31 16" stroke="#fff" stroke-width="2.5" fill="none" opacity=".5" stroke-linecap="round"/><circle cx="12" cy="35" r="5" fill="#fff" opacity=".55"/><circle cx="31" cy="15" r="6" fill="#fff"/><rect x="34" y="29" width="8" height="8" transform="rotate(45 38 33)" fill="#ffd166"/>'

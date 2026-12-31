@@ -40,6 +40,7 @@
     how: "The game opens on its home page. Tap a background to choose the place you play in: all six are free, and your choice is remembered. Tap the Hand button to play with your left or right hand. Then tap the round play button. You are standing in the room, with a clear plastic box on the floor in front of you. Every level has its own box, with that level's pipes inside. Press the down arrow (under the picture, or on the keyboard) to sit down by the box, then tap the lid to open it: the marble run builds itself out of the box. The up arrow stands you up again. Levels: tap a pipe and your hand turns it. The pipes come in many colours; the ones joined to the funnel turn green. When they lead all the way to the cup, tap Drop marble. Build: tap the Build tab, open its box, pick Straight, Bend or Erase, and tap squares to lay your own pipes. Tapping a pipe with the same tool turns it. A marble rolls down and sideways but never uphill. Space or Enter starts the game, opens the box, and then drops the marble. Home, at the top right, goes back to the home page. In summer places you hear a breeze and birds, and in winter places the wind and the snow.",
     width: 320,
     height: 430,
+    wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
     pad: { up: "stand up", down: "sit down" },           // two arrow buttons under the picture
     playAfterWin: true,                                  // the tabs still work after a level is won
     icon: {

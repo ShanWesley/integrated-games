@@ -13,6 +13,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
   how: "Tap the play button to start. You are standing in a recycling centre, looking at a fetching machine with five labelled bins on each side of it. The machine brings out one item at a time. Tap the machine to walk over and pick the item up, then tap the bin it belongs in to carry it there and drop it. Tap the floor to walk without doing anything. The four arrow buttons under the picture do the same job, and so do the arrow keys: left and right walk, down picks the item up when you are at the machine, and up puts it in the bin you are standing in front of, which has a dashed white frame. The number keys 1 to 9 and 0 choose a bin and M or Space chooses the machine. The ten bins are paper, metal, plastic, glass, cartons, food waste, batteries, electricals, lamps and other waste. Everything must be sorted before the time at the top runs out. A wrong bin still takes the item: it counts as one wrong, you are told which bin it should have gone in, and you carry on with the next item. Three wrong bins and the level is over. Each level has more items and less time for each one, and the levels never end. The i button shows the rules, and the back arrow leaves the level.",
   width: 320,
   height: 370,
+  wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
   pad: { left: "walk left", up: "put in bin", down: "pick up", right: "walk right" },      // four arrow buttons under the picture
   playAfterWin: true, ownButtons: true,                                    // the round buttons still work after a win
   icon: {
@@ -81,6 +82,19 @@ var RECYCLE_NEXT = null;                                 // set by the round but
     var SAMPLE = { paper: "\uD83D\uDCF0", metal: "\uD83E\uDD6B", plastic: "\uD83E\uDDF4", glass: "\uD83C\uDF7E", carton: "\uD83E\uDDC3", food: "\uD83C\uDF4E", battery: "\uD83D\uDD0B", electric: "\uD83D\uDD0C", lamp: "\uD83D\uDCA1", other: "\uD83D\uDDD1\uFE0F" };
     var EMOJI = "px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif", FONT = "px 'Atkinson Hyperlegible', Arial, sans-serif";
     function binX(i) { return i < 5 ? -520 + i * 100 : 120 + (i - 5) * 100; }     // five bins each side of the machine, which stands at 0
+    function sideRoom() { return api.side ? api.side() : 0; }                     // in an expanded window the picture is wider than the game: this much more on each side
+    // The hall as a real 3D place (see recycle-3d.js). False if this device cannot draw it: then the flat drawing below is used.
+    var dropN = 0;
+    function draw3d(ctx) {
+      var view = window.Recycle3D ? window.Recycle3D.get(BINS.map(function (b) { return { label: b.label, colour: b.colour, text: b.text, sample: SAMPLE[b.key] }; }), binX) : null;
+      if (!view) return false;
+      var f = g.screen === "play" && !g.done && !g.over ? facing() : null;
+      return view.draw(ctx, {
+        px: g.px, walkT: g.walk ? g.walkT : 0, hold: g.screen === "play" ? g.hold : null, tray: trayItem(), fetch: Math.max(0, g.fetch) / FETCH,
+        facing: f && f.kind === "bin" ? f.i : -1, flash: g.flashT > 0 ? g.flash : -1, drop: g.drop,
+        dark: !!(window.Stage3D && window.Stage3D.dark()), reduce: api.reduceMotion
+      });
+    }
     var g = {
       screen: RECYCLE_NEXT ? "play" : "home", info: false,
       queue: queue.slice(0, COUNT), sorted: 0, mistakes: 0, tray: 0, fetch: FETCH, hold: null,
@@ -103,6 +117,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
     function dropInto(i) {
       if (!g.hold) { say("Pick an item up from the machine first"); return; }
       var it = g.hold; g.hold = null;                      // right or wrong, the item goes into the bin and you move on
+      g.drop = { i: i, e: it.e, n: ++dropN };
       if (BINS[i].key === it.bin) { g.sorted++; g.flash = i; g.flashT = 0.5; g.bad = -1; g.noteT = 0; sfx(BINS[i].key); }
       else {
         g.mistakes++; g.bad = i; g.flash = binOf(it.bin); g.flashT = 3.2; sfx("buzz");      // the wrong bin shows red, the right one green
@@ -202,9 +217,20 @@ var RECYCLE_NEXT = null;                                 // set by the round but
         ctx.beginPath(); ctx.moveTo(x, 40); ctx.lineTo(x, 80); ctx.stroke();
       }
     }
+    // The frame round a bin: green for the right one, red for a wrong one, dashed white for the one you would drop into now.
+    function binFrame(ctx, i) {
+      var x = sx(binX(i)), w = 78, h = 92, top = BASE - h, lit = i === g.flash && g.flashT > 0;
+      if (x < -60 - sideRoom() || x > W + 60 + sideRoom()) return;
+      if (lit) { ctx.strokeStyle = api.col.go; ctx.lineWidth = 4; ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); }
+      else if (i === g.bad && g.flashT > 0) { ctx.strokeStyle = api.col.signal; ctx.lineWidth = 4; ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); }
+      else if (g.hold && g.screen === "play" && !g.done && !g.over) {
+        var f = facing();
+        if (f && f.kind === "bin" && f.i === i) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.setLineDash([7, 5]); ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); ctx.setLineDash([]); }
+      }
+    }
     function drawBin(ctx, i) {
-      var b = BINS[i], x = sx(binX(i)), w = 78, h = 92, top = BASE - h, lit = i === g.flash && g.flashT > 0;
-      if (x < -60 || x > W + 60) return;
+      var b = BINS[i], x = sx(binX(i)), w = 78, h = 92, top = BASE - h;
+      if (x < -60 - sideRoom() || x > W + 60 + sideRoom()) return;
       ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.beginPath(); ctx.ellipse(x, BASE + 3, w / 2 + 6, 7, 0, 0, Math.PI * 2); ctx.fill();
       // The sign on the wall above it: what goes in here.
       ctx.fillStyle = b.colour; ctx.fillRect(x - 44, 96, 88, 46); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.strokeRect(x - 44, 96, 88, 46);
@@ -219,16 +245,16 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       ctx.globalAlpha = 0.28; ctx.fillStyle = "#000000"; ctx.fillRect(x - w / 2 - 3, top + 10, w + 6, 3); ctx.fillRect(x - 20, top + 20, 40, 7); ctx.globalAlpha = 1;
       ctx.fillStyle = b.text; ctx.font = "700 12" + FONT; ctx.fillText(b.label, x, top + 50, w - 14);
       ctx.font = "22" + EMOJI; ctx.fillText(SAMPLE[b.key], x, top + 78);
-      if (lit) { ctx.strokeStyle = api.col.go; ctx.lineWidth = 4; ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); }
-      else if (i === g.bad && g.flashT > 0) { ctx.strokeStyle = api.col.signal; ctx.lineWidth = 4; ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); }
-      else if (g.hold && g.screen === "play" && !g.done && !g.over) {
-        var f = facing();
-        if (f && f.kind === "bin" && f.i === i) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.setLineDash([7, 5]); ctx.strokeRect(x - w / 2 - 5, top - 3, w + 10, h + 6); ctx.setLineDash([]); }
-      }
+      binFrame(ctx, i);
+    }
+    // The name of what is waiting on the machine's tray.
+    function trayName(ctx, y) {
+      var it = trayItem(), x = sx(0);
+      if (it && g.fetch <= FETCH * 0.2 && !g.hold && x > -90 - sideRoom() && x < W + 90 + sideRoom()) api.plate(ctx, it.n, Math.max(70, Math.min(W - 70, x)), y, "ink");
     }
     function drawMachine(ctx) {
       var x = sx(0), it = trayItem(), f = it ? Math.max(0, g.fetch) / FETCH : 0, down = it ? Math.sin(Math.min(1, (1 - f) * 1.25) * Math.PI / 2) : 0;
-      if (x < -90 || x > W + 90) return;
+      if (x < -90 - sideRoom() || x > W + 90 + sideRoom()) return;
       var clawY = 92 + 112 * (g.fetch > 0 ? down : 0);                       // the claw comes down with the item, lets go, and goes back up
       ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.beginPath(); ctx.ellipse(x, BASE + 3, 70, 8, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#5c6a70"; ctx.fillRect(x - 58, 60, 9, BASE - 60); ctx.fillRect(x + 49, 60, 9, BASE - 60);       // the two posts
@@ -241,12 +267,13 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       if (it) {
         var onTray = g.fetch <= FETCH * 0.2, iy = onTray ? 232 : clawY + 34;
         ctx.font = "34" + EMOJI; ctx.fillStyle = "#1b1b1b"; ctx.fillText(it.e, x, iy);
-        if (onTray && !g.hold) api.plate(ctx, it.n, Math.max(70, Math.min(W - 70, x)), 176, "ink");
       }
+      trayName(ctx, 176);
     }
-    function drawHands(ctx) {
+    function drawHands(ctx, real) {
       var bob = g.walk ? Math.sin(g.walkT * 11) * 5 : 0, y = H - 34 + bob, skin = "#e8b48c", edge = "#b98360";
       var spread = g.hold ? 44 : 118, lift = g.hold ? 0 : 26;
+      if (real) { if (g.hold) api.plate(ctx, "Carrying: " + g.hold.n, 160, H - 86, "ink"); return; }      // in 3D your arms and what you carry are part of the hall
       [-1, 1].forEach(function (side) {                                        // two forearms coming up from the bottom corners
         var hx = 160 + side * spread, hy = y + lift;
         ctx.strokeStyle = edge; ctx.lineWidth = 30; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(160 + side * (spread + 46), H + 30); ctx.lineTo(hx, hy); ctx.stroke();
@@ -311,10 +338,9 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       },
 
       draw: function (ctx) {
-        var col = api.col;
-        drawHall(ctx);
-        for (var i = 0; i < BINS.length; i++) drawBin(ctx, i);
-        drawMachine(ctx);
+        var col = api.col, real = draw3d(ctx), i;
+        if (real) { for (i = 0; i < BINS.length; i++) binFrame(ctx, i); trayName(ctx, 150); }
+        else { drawHall(ctx); for (i = 0; i < BINS.length; i++) drawBin(ctx, i); drawMachine(ctx); }
         if (g.screen === "home") {
           ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(0, 0, W, H);
           ctx.fillStyle = col.card; ctx.fillRect(50, 48, 220, 44);
@@ -326,7 +352,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
           if (g.info) drawInfo(ctx);
           return;
         }
-        drawHands(ctx);
+        drawHands(ctx, real);
         topBar(ctx);
         if (g.done || g.over) {
           ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 34, W, H - 34);

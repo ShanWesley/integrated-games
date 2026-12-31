@@ -193,6 +193,18 @@ h2 {
   .pad button { min-height: calc(76px * var(--padk, 1)); font-size: calc(32px * var(--padk, 1)); }
   .pad button small { font-size: calc(15px * var(--padk, 1)); }
 }
+/* The picture and its arrow buttons. In an expanded window, when the picture is wider than the
+   game itself, the arrows lie over its bottom corners instead: walking on the left, the other two on the right. */
+.stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; width: fit-content; max-width: 100%; margin: 0 auto; }
+.pad.over {
+  position: absolute; left: 0; right: 0; bottom: calc(10px * var(--padk, 1)); width: auto; max-width: none; margin: 0; padding: 0 calc(12px * var(--padk, 1));
+  grid-template-columns: auto auto 1fr auto; align-items: end; pointer-events: none;
+}
+.pad.over button { pointer-events: auto; width: calc(84px * var(--padk, 1)); opacity: 0.94; }
+.pad.over [data-key="ArrowUp"] { grid-column: 4; grid-row: 1; }
+.pad.over [data-key="ArrowLeft"] { grid-column: 1; grid-row: 2; }
+.pad.over [data-key="ArrowDown"] { grid-column: 4; grid-row: 2; }
+.pad.over [data-key="ArrowRight"] { grid-column: 2; grid-row: 2; }
 .pad [data-key="ArrowUp"] { grid-column: 2; grid-row: 1; }
 .pad [data-key="ArrowLeft"] { grid-column: 1; grid-row: 2; }
 .pad [data-key="ArrowDown"] { grid-column: 2; grid-row: 2; }
@@ -253,12 +265,14 @@ h2 {
         <button type="button" id="levelUp" aria-label="Next level">&#8250;</button>
       </div>
     </div>
+    <div class="stage">
     <canvas id="game" tabindex="0" role="img" aria-labelledby="gameName" aria-describedby="gameHelp"></canvas>
     <div class="pad" id="pad" role="group" aria-label="Arrow buttons" hidden>
       <button type="button" tabindex="-1" data-key="ArrowUp" data-side="up"><span aria-hidden="true">&#11014;&#65039;</span><small></small></button>
       <button type="button" tabindex="-1" data-key="ArrowLeft" data-side="left"><span aria-hidden="true">&#11013;&#65039;</span><small></small></button>
       <button type="button" tabindex="-1" data-key="ArrowDown" data-side="down"><span aria-hidden="true">&#11015;&#65039;</span><small></small></button>
       <button type="button" tabindex="-1" data-key="ArrowRight" data-side="right"><span aria-hidden="true">&#10145;&#65039;</span><small></small></button>
+    </div>
     </div>
     <div class="status">
       <span id="statLeft"></span>
@@ -297,6 +311,7 @@ h2 {
 <script src="games/slime-rooms.js"></script>
 <script src="games/slime-3d.js"></script>
 <script src="games/slime-lab.js"></script>
+<script src="games/recycle-3d.js"></script>
 <script src="games/recycle-sort.js"></script>
 <script src="games/marble-pipes.js"></script>
 <script src="games/drive-places.js"></script>
@@ -321,6 +336,15 @@ h2 {
   var lede = document.getElementById("lede");
   var canvas = document.getElementById("game");
   var ctx = canvas.getContext("2d");
+  // In an expanded window a game's picture can be wider than the game itself: the game sits in
+  // the middle with a margin each side (see fitCanvas). Anything a game paints right across
+  // its own width, such as a background or the dimming behind a message, then reaches the edges too.
+  var fillRaw = ctx.fillRect;
+  ctx.fillRect = function (x, y, w, h) {
+    var m = cur ? cur.side : 0;
+    if (m && x <= 0 && x + w >= cur.game.width) { x -= m; w += 2 * m; }
+    return fillRaw.call(this, x, y, w, h);
+  };
   var result = document.getElementById("result");
   var levelDown = document.getElementById("levelDown");
   var levelUp = document.getElementById("levelUp");
@@ -485,27 +509,39 @@ h2 {
     if (!cur) return;
     // The game is drawn as large as the room allows: as wide as fits, but never so tall that
     // it runs off the bottom. On a phone that is the full width; in a large window it fills the height.
-    var room = gameRoom(), pageW = room.pageW, shape = cur.game.width / cur.game.height, padBox = document.getElementById("pad");
+    var room = gameRoom(), pageW = room.pageW, gw = cur.game.width, gh = cur.game.height, shape = gw / gh, padBox = document.getElementById("pad");
     function fitFor(padH) { var roomH = Math.max(240, room.h - padH); return Math.max(Math.min(400, room.w), Math.min(room.w, roomH * shape)); }   // never smaller than the old fixed size, even in a short window
     var padK = 1, padBase = cur.game.pad ? (pageW >= 700 ? 182 : 148) : 0;      // room for the arrow buttons under the picture
-    var fit = fitFor(padBase);
+    var fit = fitFor(padBase), side = 0, over = false;
     // In an expanded window the arrow buttons under the picture grow with the picture, in the same proportion.
     if (cur.game.pad && room.fill) { for (var pass = 0; pass < 3; pass++) { padK = Math.max(1, Math.min(1.8, fit / 640)); fit = fitFor(padBase * padK); } }
+    // In an expanded window that is wider than the game, a game that can show more to each side
+    // ("wide") takes the whole window: full height, and as wide as the window (up to a cinema
+    // screen's shape). The game itself stays in the middle, "side" game units from each edge,
+    // and its arrow buttons lie over the bottom corners of the picture.
+    if (room.fill && cur.game.wide && !cur.inst.relayout) {
+      var tall = Math.max(240, room.h), unit = tall / gh, m = Math.floor((Math.min(room.w / unit, gh * 2.35) - gw) / 2);
+      // The arrows grow with the picture, as far as the room beside the game allows (two of them sit side by side on the left).
+      if (m * unit >= (cur.game.pad ? 200 : 60)) { side = m; over = !!cur.game.pad; fit = unit * (gw + 2 * m); if (over) padK = Math.max(1, Math.min(1.6, tall / 560, (m * unit - 30) / 168)); }
+    }
+    cur.side = side;
+    padBox.classList.toggle("over", over);
     padBox.style.setProperty("--padk", padK.toFixed(3));
     mainEl.style.maxWidth = Math.max(440, Math.round(fit) + 40) + "px";
+    canvas.style.aspectRatio = (gw + 2 * side) + " / " + gh;
     canvas.style.width = Math.round(fit) + "px";
     if (room.fill) setTimeout(function () { if (cur) window.scrollTo(0, Math.max(0, canvas.getBoundingClientRect().top + window.scrollY - 8)); }, 0);
-    var w = canvas.clientWidth || cur.game.width;
+    var w = canvas.clientWidth || gw + 2 * side;
     var dpr = Math.min(cur.game.maxDpr || 2, [2, 1.25, 1][quality], window.devicePixelRatio || 1);   // sharper than this costs speed for little gain
     dpr = Math.min(dpr, Math.max(1, 1700 / w));
     // A game marked "sharp" is drawn by the graphics chip, so it always uses every pixel the screen has.
     if (cur.game.sharp) dpr = Math.min(3, window.devicePixelRatio || 1, Math.max(1, 3840 / w));          // a very large game is drawn a little less sharply, to stay smooth
     canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(w * cur.game.height / cur.game.width * dpr);
+    canvas.height = Math.round(w * gh / (gw + 2 * side) * dpr);
   }
   // The window changed size: a game that picks its own shape picks again, then the picture is fitted.
   function onResize() {
-    if (cur && cur.inst && cur.inst.relayout && cur.inst.relayout()) canvas.style.aspectRatio = cur.game.width + " / " + cur.game.height;
+    if (cur && cur.inst && cur.inst.relayout) cur.inst.relayout();
     fitCanvas();
   }
   function showLevel() {
@@ -520,13 +556,14 @@ h2 {
     if (cur && cur.inst && cur.inst.destroy) cur.inst.destroy();   // let the old round tidy up, such as stopping its sound
     var p = prog(game.id);
     level = game.ownLevels ? Math.max(0, level) : Math.min(p.top, Math.max(0, level));     // a game with its own level page decides which levels are open
-    var round = { game: game, level: level, started: false, won: false, elapsed: 0, inst: null, shown: "" };
+    var round = { game: game, level: level, started: false, won: false, elapsed: 0, inst: null, shown: "", side: 0 };
     document.getElementById("restartRow").hidden = !!game.ownButtons;      // a game with its own restart button in the picture needs none under it
     var padBox = document.getElementById("pad");
     padBox.hidden = !game.pad;                             // arrow buttons, with the game's own word under each one
     if (game.pad) [].forEach.call(padBox.querySelectorAll("button"), function (b) { var word = game.pad[b.getAttribute("data-side")] || ""; b.querySelector("small").textContent = word; b.setAttribute("aria-label", word); b.style.visibility = word ? "" : "hidden"; });     // a game that names only some of the arrows shows only those
     var api = {
       fresh: !cur || cur.game !== game,                 // true when the game has just been opened from the menu, false for the next level or another go
+      side: function () { return round.side; },         // in a widened picture: how many game units of margin there are on each side (0 normally)
       level: level,                                     // 0 for level 1, with no top level
       top: p.top,                                       // the highest level unlocked so far
       best: function (l) { return p.best[l]; },         // the fastest time on a level, if it has been passed
@@ -561,7 +598,6 @@ h2 {
     round.inst = game.create(api);
     cur = round;
     p.level = level; save(PROGRESS_KEY, progress);
-    canvas.style.aspectRatio = game.width + " / " + game.height;
     result.hidden = true;
     showLevel();
     fitCanvas();
@@ -642,8 +678,14 @@ h2 {
       if (r.inst.step) r.inst.step(dt);
       if (r.started && !r.won) r.elapsed += dt;
     }
-    ctx.setTransform(canvas.width / r.game.width, 0, 0, canvas.height / r.game.height, 0, 0);
-    ctx.clearRect(0, 0, r.game.width, r.game.height);
+    if (r.side) {                                       // a widened picture: the game in the middle, a margin each side
+      var unit = canvas.height / r.game.height;
+      ctx.setTransform(unit, 0, 0, unit, r.side * unit, 0);
+      ctx.globalAlpha = 1; ctx.fillStyle = col.paper; fillRaw.call(ctx, -r.side, 0, r.game.width + 2 * r.side, r.game.height);
+    } else {
+      ctx.setTransform(canvas.width / r.game.width, 0, 0, canvas.height / r.game.height, 0, 0);
+      ctx.clearRect(0, 0, r.game.width, r.game.height);
+    }
     ctx.globalAlpha = 1;
     r.inst.draw(ctx);
     var st = r.inst.status(), text = st[0] + "|" + st[1] + "|" + seconds(r.elapsed);
@@ -658,7 +700,7 @@ h2 {
   // ---- Touch, mouse and keyboard are passed to the game in game units.
   function pointerPos(e) {
     var b = canvas.getBoundingClientRect();
-    return { x: (e.clientX - b.left) / b.width * cur.game.width, y: (e.clientY - b.top) / b.height * cur.game.height };
+    return { x: (e.clientX - b.left) / b.width * (cur.game.width + 2 * cur.side) - cur.side, y: (e.clientY - b.top) / b.height * cur.game.height };
   }
   function send(name, e) {
     if (!cur || (cur.won && !cur.game.playAfterWin) || !cur.inst[name]) return;
