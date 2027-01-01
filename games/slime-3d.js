@@ -16,7 +16,9 @@
       var blob = { x: W / 2, y: H / 2, R: 90 };             // the slime is a round dome: its middle and how far it reaches
 
       // ---- The sheet: GW by GH points, CELL game units apart.
-      var GW = 97, CELL = W / (GW - 1), GH = Math.round(H / CELL) + 1, N = GW * GH;
+      // The sheet is wider than the picture (PAD points more on each side), so pieces of slime that
+      // have been pulled out to the sides are still there when you look from your seat.
+      var PAD = 20, CELL = W / 96, GW = 97 + 2 * PAD, X0 = -PAD * CELL, GH = Math.round(H / CELL) + 1, N = GW * GH;
       var h = new Float32Array(N), vel = new Float32Array(N), tmp = new Float32Array(N), rest = new Float32Array(N);
       function rnd(x, y) { var v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); }
       function smooth(x, y) {                               // gentle random hills
@@ -28,7 +30,7 @@
       // How the slime lies when left alone: soft folds, like a sheet that was poured out.
       function settle(seed) {
         for (var j = 0; j < GH; j++) for (var i = 0; i < GW; i++) {
-          var x = i * CELL, y = j * CELL;
+          var x = X0 + i * CELL, y = j * CELL;
           var bend = smooth(x / 70 + seed, y / 70) * 2.2;
           var fold = 1 - Math.abs(2 * smooth(x / 46 + bend + seed * 3, y / 46 - bend) - 1);     // ridges
           var fine = 1 - Math.abs(2 * smooth(x / 19 + seed, y / 19 + bend) - 1);
@@ -43,14 +45,16 @@
       var above = new THREE.OrthographicCamera(0, W, 0, -H, -200, 200);      // straight down, so the screen and the sheet line up
       var seat = new THREE.PerspectiveCamera(70, W / H, 5, 4000), camera = above, pov = false, viewKey = "";   // or from where you sit
       var pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), index = [];
-      for (var j = 0; j < GH; j++) for (var i = 0; i < GW; i++) { var o = (j * GW + i) * 3; pos[o] = i * CELL; pos[o + 1] = -j * CELL; }
+      for (var j = 0; j < GH; j++) for (var i = 0; i < GW; i++) { var o = (j * GW + i) * 3; pos[o] = X0 + i * CELL; pos[o + 1] = -j * CELL; }
       for (j = 0; j < GH - 1; j++) for (i = 0; i < GW - 1; i++) { var a = j * GW + i; index.push(a, a + GW, a + 1, a + 1, a + GW, a + GW + 1); }
       var geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
       geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3).setUsage(THREE.DynamicDrawUsage));
       geo.setIndex(index);
-      var uniforms = { uMid: { value: new THREE.Vector2(W / 2, H / 2) }, uR: { value: 90 }, uCol: { value: new THREE.Color(0xc0308a) }, uGlit: { value: 0.1 }, uT: { value: 0 }, uSep: { value: 0 }, uK: { value: 1 }, uDim: { value: 1 },
+      var uniforms = { uMid: { value: new THREE.Vector2(W / 2, H / 2) }, uR: { value: 90 }, uCol: { value: new THREE.Color(0xc0308a) }, uGlit: { value: 0.1 }, uT: { value: 0 }, uDim: { value: 1 },
+        uPart: { value: [] }, uShape: { value: [] }, uCount: { value: 1 },      // the pieces of the slime (see "Stretching" below): middle and half-stretch of each; its lump size and how its two lumps blend
         uFold: { value: new THREE.Vector4(0, 0, 1, 0) }, uFoldOn: { value: 0 }, uFlap: { value: 0 } };   // uFold: a point on the fold line, and which way the folded side lies
+      for (var pk = 0; pk < 8; pk++) { uniforms.uPart.value.push(new THREE.Vector4(W / 2, H / 2, 0, 0)); uniforms.uShape.value.push(new THREE.Vector2(60, 1)); }
       // The slime is drawn twice when it is folded: once as it lies, with the folded part cut
       // away, and once more for the flap, which is that part flipped over the fold line.
       function makeMaterial(flap) {
@@ -73,11 +77,15 @@
           "precision highp float;",
           "varying vec3 vN; varying vec2 vP; varying float vH; varying float vSide;",
           "uniform vec4 uFold; uniform float uFoldOn; uniform float uFlap;",
-          "uniform vec3 uCol; uniform float uGlit; uniform float uT; uniform float uDim; uniform vec2 uMid; uniform float uR; uniform float uSep; uniform float uK;",
-          // The outline is two round lumps blended together. Sitting on the same spot they make one
-          // circle; pulled apart they make a neck between them, and with no blending, two blobs.
-          "float reach(vec2 p) { float a = length(p - uMid - vec2(uSep, 0.0)), b = length(p - uMid + vec2(uSep, 0.0)), k = max(uK, 0.001);",
-          "  float t = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, t) - k * t * (1.0 - t); }",
+          "uniform vec3 uCol; uniform float uGlit; uniform float uT; uniform float uDim; uniform vec2 uMid; uniform float uR;",
+          "uniform vec4 uPart[8]; uniform vec2 uShape[8]; uniform float uCount;",
+          // The slime is up to eight pieces. Each piece is two round lumps blended together. Sitting
+          // on the same spot they make one circle; pulled apart they make a neck between them.
+          // within: how far inside the outline of the nearest piece this point is (below 0: outside).
+          "float within(vec2 p) { float m = -1000.0;",
+          "  for (int i = 0; i < 8; i++) { if (float(i) < uCount) { vec4 q = uPart[i]; float a = length(p - q.xy - q.zw), b = length(p - q.xy + q.zw), k = max(uShape[i].y, 0.001);",
+          "    float t = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); m = max(m, uShape[i].x - (mix(b, a, t) - k * t * (1.0 - t))); } }",
+          "  return m; }",
           "float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
           "float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
           "  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }",
@@ -114,7 +122,7 @@
           "  if (uFlap > 0.5) col *= 0.82 + 0.18 * smoothstep(0.0, 7.0, vSide);",
           "  else if (uFoldOn > 0.5) { vec2 r = vP - 2.0 * vSide * uFold.zw; col *= 1.0 - 0.38 * smoothstep(uR + 8.0, uR - 3.0, length(r - uMid)) * smoothstep(0.0, -2.0, vSide); }",
           // only the round blob is drawn: the edge fades out over a pixel or two so it is smooth
-          "  float edge = smoothstep(uR, uR - 1.2, reach(vP));",
+          "  float edge = smoothstep(0.0, 1.2, within(vP));",
           "  if (edge <= 0.0) discard;",
           "  gl_FragColor = vec4(col * uDim * edge, edge);",
           "}"
@@ -132,14 +140,14 @@
       var finger = null;                                   // { x, y, vx, vy } while pressing
       var sizeW = 0, sizeH = 0, time = 0, pokes = 0;
       function dab(x, y, vx, vy, dt) {
-        var R = 15, reach = Math.ceil(R * 3 / CELL), ci = Math.round(x / CELL), cj = Math.round(y / CELL);
+        var R = 15, reach = Math.ceil(R * 3 / CELL), ci = Math.round((x - X0) / CELL), cj = Math.round(y / CELL);
         var speed = Math.sqrt(vx * vx + vy * vy), ux = speed > 1 ? vx / speed : 0, uy = speed > 1 ? vy / speed : 0;
         var carry = Math.min(speed * dt, CELL * 2.5);       // how far the surface is dragged this step
         var i, j, k;
         // 1. drag the surface along with the finger: this is what draws out the folds
         if (carry > 0.01) {
           for (j = Math.max(1, cj - reach); j <= Math.min(GH - 2, cj + reach); j++) for (i = Math.max(1, ci - reach); i <= Math.min(GW - 2, ci + reach); i++) {
-            var dx = i * CELL - x, dy = j * CELL - y, w = Math.exp(-(dx * dx + dy * dy) / (R * R * 1.6));
+            var dx = X0 + i * CELL - x, dy = j * CELL - y, w = Math.exp(-(dx * dx + dy * dy) / (R * R * 1.6));
             var sx = i - ux * carry * w / CELL, sy = j - uy * carry * w / CELL;
             var x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
             x0 = Math.max(0, Math.min(GW - 2, x0)); y0 = Math.max(0, Math.min(GH - 2, y0)); k = y0 * GW + x0;
@@ -150,7 +158,7 @@
         // 2. push a dent under the finger, and pile the slime it pushed out round the edge (more in front)
         var push = (26 + speed * 0.25) * dt;
         for (j = Math.max(0, cj - reach); j <= Math.min(GH - 1, cj + reach); j++) for (i = Math.max(0, ci - reach); i <= Math.min(GW - 1, ci + reach); i++) {
-          dx = i * CELL - x; dy = j * CELL - y;
+          dx = X0 + i * CELL - x; dy = j * CELL - y;
           var d = Math.sqrt(dx * dx + dy * dy) / R, ahead = d > 0.01 ? (dx * ux + dy * uy) / (d * R) : 0;
           k = j * GW + i;
           var dent = Math.exp(-d * d * 1.4), rim = Math.exp(-(d - 1.55) * (d - 1.55) * 3.2) * (0.55 + 0.6 * ahead);
@@ -195,36 +203,104 @@
         uniforms.uFoldOn.value = showing ? 1 : 0; flap.visible = showing;
         if (showing) uniforms.uFold.value.set((fold.from.x + fold.at.x) / 2, (fold.from.y + fold.at.y) / 2, dx / d, dy / d);
       }
-      // ---- Stretching: the slime is two lumps, sep apart from the middle. Normally they sit on
-      // the same spot. Hold stretch and they move apart with a neck between them; past a point
-      // the neck snaps and there are two blobs. Hold merge and they creep back and join again.
-      var sep = 0, joinK = 1, lobe = 60, apart = false, pulling = false, merging = false, snaps = 0, joins = 0, snapped = false;
+      // ---- Stretching. The slime is a family of pieces. It starts as one piece. A piece is two
+      // lumps, "sep" apart from its middle along its own direction (across the table, or away from
+      // you); normally they sit on the same spot and make one round blob. Hold stretch and the
+      // lumps of the chosen piece move apart with a neck between them. Let go and the piece
+      // STAYS as it is. Pulled too far, the neck snaps: the piece becomes two smaller round
+      // pieces, which you can choose (touch one) and stretch again, the other way. Hold merge and
+      // the chosen piece is pushed back together, and then joined with the piece it came from.
+      // A piece: cx, cy (its middle, from the middle of the whole slime), full (its radius as one
+      // round blob), ax (0: its lumps part sideways; 1: away from you), sep, k (how strongly its
+      // lumps blend), apart (its neck has just snapped), up (the piece it came from), kids (the
+      // two pieces it became, or null while it is one piece).
+      var MOST = 8, SMALLEST = 40;                          // never more pieces than this; a piece smaller than this cannot be pulled in two
+      var root = null, sel = null, bits = [], shapes = [], lobe = 60, pulling = false, merging = false, snaps = 0, joins = 0, snapped = false, tooSmall = false, letGo = false;      // letGo: it has just snapped, and nothing is pulled until you let go of Stretch
+      function piece(cx, cy, full, ax, up) { return { cx: cx, cy: cy, full: full, ax: ax, sep: 0, k: 1.1 * full, apart: false, up: up, kids: null }; }
+      function gather(n, out) { if (n.kids) { gather(n.kids[0], out); gather(n.kids[1], out); } else out.push(n); return out; }
+      function isRound(n) { return !n.kids && !n.apart && n.sep < 0.5; }
+      function holds(n, m) { while (m) { if (m === n) return true; m = m.up; } return false; }      // is piece m part of what n became?
       function blend(a, b, k) { k = Math.max(k, 0.001); var t = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / k)); return b + (a - b) * t - k * t * (1 - t); }
-      function reach(x, y) {
-        var dy = y - blob.y, ax = x - blob.x - sep, bx = x - blob.x + sep;
-        return blend(Math.sqrt(ax * ax + dy * dy), Math.sqrt(bx * bx + dy * dy), joinK);
+      // Each piece as it is drawn right now: squashing and squeezing make the whole slime a little bigger or smaller.
+      function measure() {
+        var f = blob.R / Math.max(1, size);
+        bits = gather(root, []); shapes.length = 0;
+        for (var i = 0; i < bits.length; i++) {
+          var n = bits[i], s = n.sep * f, l = n.full * 0.725 * f, k = n.k * f;
+          var q = { x: blob.x + n.cx, y: blob.y + n.cy, sx: n.ax ? 0 : s, sy: n.ax ? s : 0, sep: s, lobe: l, k: k, full: n.full * f, deep: l - blend(0, 2 * s, k), n: n };
+          shapes.push(q);
+          uniforms.uPart.value[i].set(q.x, q.y, q.sx, q.sy); uniforms.uShape.value[i].set(l, k);
+        }
+        uniforms.uCount.value = bits.length;
+        lobe = root.full * 0.725 * f; uniforms.uR.value = lobe;
+      }
+      function inPiece(q, x, y) {                          // how far inside the outline of piece q the point is (below 0: outside)
+        var ax = x - q.x - q.sx, ay = y - q.y - q.sy, bx = x - q.x + q.sx, by = y - q.y + q.sy;
+        return q.lobe - blend(Math.sqrt(ax * ax + ay * ay), Math.sqrt(bx * bx + by * by), q.k);
+      }
+      function pieceAt(x, y) { for (var i = 0; i < shapes.length; i++) if (inPiece(shapes[i], x, y) > 0) return shapes[i].n; return null; }
+      function whole() { return bits.length === 1 && !root.apart && root.sep <= 2; }      // one piece, not stretched: it can be folded
+      // The neck has gone and the two halves have come to rest: from now on they are two pieces.
+      function part(n) {
+        var ux = n.ax ? 0 : 1, uy = n.ax ? 1 : 0, f = n.full * 0.725;
+        n.kids = [piece(n.cx - n.sep * ux, n.cy - n.sep * uy, f, 1 - n.ax, n), piece(n.cx + n.sep * ux, n.cy + n.sep * uy, f, 1 - n.ax, n)];
+        n.apart = false;
+        if (sel === n) {                                   // the half nearer the middle of the picture is the chosen one
+          var a = n.kids[0], b = n.kids[1], mx = W / 2 - home.x, my = H / 2 - home.y;
+          sel = (a.cx - mx) * (a.cx - mx) + (a.cy - my) * (a.cy - my) <= (b.cx - mx) * (b.cx - mx) + (b.cy - my) * (b.cy - my) ? a : b;
+        }
+      }
+      // What holding merge works on: the chosen piece if it is stretched; if it is round, the
+      // piece it came from (after anything its other half became has been joined up first).
+      function mergeWhat() {
+        if (!sel) return null;
+        if (!isRound(sel)) return sel;
+        var n = sel.up;
+        while (n) {
+          var a = n.kids[0], b = n.kids[1];
+          if (isRound(a) && isRound(b)) {                  // two round halves side by side: they are one piece again, with its neck still broken
+            n.kids = null; n.apart = true; n.k = 0;
+            if (holds(n, sel)) sel = n;
+            return n;
+          }
+          var t = isRound(a) ? b : a;
+          if (!t.kids) return t;
+          n = t;
+        }
+        return null;
       }
       function stretchStep(dt) {
-        var full = blob.R;                                   // the radius of the slime as one blob
-        if (!apart) {
-          if (pulling && !fold.on) sep += 30 * dt; else sep = Math.max(0, sep - (sep * 5 + 4) * dt);     // let go early and it springs back
-          if (sep > full * 0.95) { apart = true; snaps++; snapped = true; squashV += 2; }                  // stretched too far: it snaps
-        } else {
-          if (merging) sep -= 13 * dt; else sep += (full * 1.02 - sep) * Math.min(1, 6 * dt);          // apart they settle side by side
-          if (sep < full * 0.9) { apart = false; joins++; squashV += 1.5; }                             // close enough: they stick together again
+        var i, n;
+        bits = gather(root, []);
+        if (!sel || sel.kids) sel = bits[0];
+        if (!pulling) letGo = false;
+        if (pulling && !letGo && !fold.on && !sel.apart) {  // only the chosen piece is pulled
+          var can = sel.full >= SMALLEST && bits.length < MOST, most = can ? sel.full : sel.full * 0.8;
+          sel.sep += Math.max(14, sel.full / 3) * dt;
+          if (sel.sep > most) { sel.sep = most; if (dt > 0) tooSmall = true; }
+          if (can && sel.sep > sel.full * 0.95) { sel.apart = true; letGo = true; snaps++; snapped = true; squashV += 2; }      // stretched too far: it snaps
         }
-        var want = apart ? 0 : 1.1 * full;                    // how strongly the two lumps blend into each other
-        joinK += (want - joinK) * Math.min(1, (apart ? 22 : 5) * dt);
-        lobe = full * 0.725;
-        uniforms.uSep.value = sep; uniforms.uK.value = joinK; uniforms.uR.value = lobe;
+        var m = merging ? mergeWhat() : null;
+        if (m) bits = gather(root, []);
+        for (i = 0; i < bits.length; i++) {
+          n = bits[i];
+          if (n.apart) {
+            if (n === m) n.sep -= Math.max(6, 13 * n.full / 90) * dt; else n.sep += (n.full * 1.02 - n.sep) * Math.min(1, 6 * dt);      // apart they settle side by side
+            if (n.sep < n.full * 0.9) { n.apart = false; joins++; squashV += 1.5; }                                                 // close enough: they stick together again
+            else if (n !== m && n.k < n.full * 0.02 && Math.abs(n.sep - n.full * 1.02) < 0.4) part(n);
+          } else if (n === m) n.sep = Math.max(0, n.sep - (n.sep * 2 + 8) * dt);                                                   // pushed back into one round blob
+          if (!n.kids) n.k += ((n.apart ? 0 : 1.1 * n.full) - n.k) * Math.min(1, (n.apart ? 22 : 5) * dt);
+        }
+        measure();
       }
       function shape() {                                   // heights and the slope of the surface at every point
-        var i, j, k;
-        var deepest = lobe - blend(0, 2 * sep, joinK);      // how far inside the outline the middle of a lump is
-        for (j = 0; j < GH; j++) for (i = 0; i < GW; i++) {    // a dome, with the folds and your dents on top of it
-          k = j * GW + i;
-          var away = Math.max(0, 1 - (lobe - reach(i * CELL, j * CELL)) / deepest), s2 = away * away;
-          pos[k * 3 + 2] = s2 >= 1 ? 0 : size * 0.3 * (deepest / Math.max(1, blob.R)) * Math.max(0.25, 1 - 0.42 * squash) * (1 + 1.1 * pinch) * Math.sqrt(1 - s2) + (rest[k] + h[k]) * (1 - s2 * s2);
+        var i, j, k, p, q, best, v, x, y, np = shapes.length;
+        var flat = Math.max(0.25, 1 - 0.42 * squash) * (1 + 1.1 * pinch);
+        for (j = 0; j < GH; j++) for (i = 0; i < GW; i++) {    // a dome over every piece, with the folds and your dents on top of it
+          k = j * GW + i; x = X0 + i * CELL; y = j * CELL; best = -1e9; q = shapes[0];
+          for (p = 0; p < np; p++) { v = inPiece(shapes[p], x, y) / shapes[p].deep; if (v > best) { best = v; q = shapes[p]; } }      // deep: how far inside the outline the middle of a lump is
+          var away = Math.max(0, 1 - best), s2 = away * away;
+          pos[k * 3 + 2] = s2 >= 1 ? 0 : q.n.full * 0.3 * (q.deep / Math.max(1, q.full)) * flat * Math.sqrt(1 - s2) + (rest[k] + h[k]) * (1 - s2 * s2);
         }
         for (j = 0; j < GH; j++) for (i = 0; i < GW; i++) {
           k = j * GW + i;
@@ -249,14 +325,15 @@
         },
         fresh: function () { settle(1 + Math.random() * 50); finger = null; fold.on = false; fold.held = false; squash = 0; squashV = 2.5; },
         // Where the round slime sits and how big it is, in game units.
-        round: function (x, y, R) { home.x = x; home.y = y; lift = 0; liftV = 0; blob.x = x; blob.y = y; blob.R = R; size = R; uniforms.uMid.value.set(x, y); sep = 0; apart = false; pulling = merging = false; joinK = 1.1 * R; stretchStep(0); },
-        inside: function (x, y) { return reach(x, y) < lobe; },
+        round: function (x, y, R) { home.x = x; home.y = y; lift = 0; liftV = 0; blob.x = x; blob.y = y; blob.R = R; size = R; uniforms.uMid.value.set(x, y); root = piece(0, 0, R, 0, null); sel = root; pulling = merging = false; snapped = tooSmall = false; stretchStep(0); },
+        inside: function (x, y) { return !!pieceAt(x, y); },
         // Says what the press did: "fold" (took hold of an edge or the flap), "poke", or "" (missed).
         press: function (x, y) {
           var dx = x - blob.x, dy = y - blob.y, d = Math.sqrt(dx * dx + dy * dy);
           var ax = x - fold.at.x, ay = y - fold.at.y;
-          if (sep > 2) {                                        // stretched or in two: it can be poked but not folded
-            if (reach(x, y) < lobe) { finger = { x: x, y: y, vx: 0, vy: 0, tx: x, ty: y }; pokes++; squashV += 2.4; return "poke"; }
+          if (!whole()) {                                       // stretched or in pieces: it can be poked but not folded, and the piece you touch is the chosen one
+            var got = pieceAt(x, y);
+            if (got) { sel = got; finger = { x: x, y: y, vx: 0, vy: 0, tx: x, ty: y }; pokes++; squashV += 2.4; return "poke"; }
             return "";
           }
           if (fold.on && ax * ax + ay * ay < 30 * 30) { fold.held = true; fold.to.x = x; fold.to.y = y; squashV += 1.2; return "fold"; }   // took the flap again
@@ -290,13 +367,27 @@
         squeeze: function (on) { squeezed = !!on; },
         stretch: function (on) { pulling = !!on; if (pulling && fold.on) { fold.held = false; fold.to.x = fold.from.x; fold.to.y = fold.from.y; } },   // a folded slime opens out first
         merge: function (on) { merging = !!on; },
-        inTwo: function () { return apart; },
+        inTwo: function () { return !whole(); },           // is there anything for merge to do? (stretched, or in pieces)
+        tooSmall: function () { var was = tooSmall; tooSmall = false; return was; },      // true once, after pulling a piece that is too small to go in two
+        // Every piece, for the ring round the chosen one and for your hands: its middle, which way
+        // its two lumps lie (ux, uy), how far each is from the middle, and the radius of a lump.
+        pieces: function () {
+          return shapes.map(function (q) {
+            var r = q.sep < 2 ? q.lobe + 0.25 * q.k : (q.n.apart ? q.lobe : q.lobe + (q.full - q.lobe) * Math.max(0, 1 - q.sep / (q.full * 0.6)));
+            return { x: q.x, y: q.y, ux: q.n.ax ? 0 : 1, uy: q.n.ax ? 1 : 0, sep: q.sep < 2 ? 0 : q.sep, r: r, chosen: q.n === sel };
+          });
+        },
+        // Choose the next piece round (for the keyboard).
+        next: function () { if (bits.length > 1) { sel = bits[(bits.indexOf(sel) + 1) % bits.length]; squashV += 0.8; } },
         snapped: function () { var was = snapped; snapped = false; return was; },     // true once, just after the slime snaps in two
-        // The round lumps the slime is made of right now, for its shadow: one, or two side by side.
+        // The round lumps the slime is made of right now, for its shadow: one for a round piece, two for a stretched one.
         parts: function () {
-          if (sep < 2) return [{ x: blob.x, y: blob.y, R: blob.R }];
-          var r = apart ? lobe : lobe + (blob.R - lobe) * Math.max(0, 1 - sep / (blob.R * 0.6));
-          return [{ x: blob.x - sep, y: blob.y, R: r }, { x: blob.x + sep, y: blob.y, R: r }];
+          var out = [];
+          this.pieces().forEach(function (p) {
+            if (!p.sep) out.push({ x: p.x, y: p.y, R: p.r });
+            else { out.push({ x: p.x - p.sep * p.ux, y: p.y - p.sep * p.uy, R: p.r }); out.push({ x: p.x + p.sep * p.ux, y: p.y + p.sep * p.uy, R: p.r }); }
+          });
+          return out;
         },
         // Where you look from: null for straight down, or { pos, look, fov } as in stage-3d.js.
         view: function (v) {
@@ -346,7 +437,8 @@
         },
         info: function () {                                // for looking inside while testing
           var low = 0, high = 0; for (var k = 0; k < N; k++) { if (h[k] < low) low = h[k]; if (h[k] > high) high = h[k]; }
-          return { points: N, deepest: low, highest: high, pokes: pokes, pressing: !!finger, folded: fold.on, folds: folds, squash: squash, lift: lift, hops: hops, squeezed: squeezed, pinch: pinch, R: blob.R, sep: sep, apart: apart, snaps: snaps, joins: joins, flapShown: flap.visible };
+          return { points: N, deepest: low, highest: high, pokes: pokes, pressing: !!finger, folded: fold.on, folds: folds, squash: squash, lift: lift, hops: hops, squeezed: squeezed, pinch: pinch, R: blob.R, sep: sel ? sel.sep : 0, apart: sel ? sel.apart : false, snaps: snaps, joins: joins, flapShown: flap.visible, pieces: bits.length, chosen: bits.indexOf(sel),
+            list: bits.map(function (n) { return { x: Math.round(n.cx), y: Math.round(n.cy), full: Math.round(n.full), sep: Math.round(n.sep), ax: n.ax, apart: n.apart }; }) };
         },
         dispose: function () { try { geo.dispose(); material.dispose(); flapMaterial.dispose(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); } catch (e) {} }
       };

@@ -9,7 +9,7 @@
     id: "slime-lab",
     name: "Slime lab",
     tagline: "Mix your own slime, then poke, bounce, squeeze, stretch and fold it.",
-    how: "Tap the round play button to start, and the arrow at the top left to go back to the home page. On the home page, tap the Hand button to work with your left or right hand; the i beside it says what it is for. You make the slime from scratch. First tap Find the scale: you squat down to the drawer under the table, tap the drawer to open it and tap the scale to take it out. The bowl then stands on the scale, which shows the grams in it. The blue i button gives the recipe: 100 grams of glue, 50 grams of water and 4 grams of borax. Press and hold a pot to pour: it pours gram by gram, slowly at first and then faster, and stops when you let go. A short tap pours one gram. The recipe's amount and up to 5 grams more is accepted and turns green; more than that turns red, and you empty the bowl and weigh again. You can only stir a bowl that is weighed right. The gear has a Units button for grams or ounces. When the recipe is in, clear bottles of red, yellow and blue food colouring and glitter slide in from the right: tap one to add a drop, which your hand shoots into the bowl like a basketball into a hoop. The finished slime is handled with two hands: Bounce throws it up and it comes back down, Stretch pulls it apart with a hand on each end, and Merge squeezes and rolls it back into shape. Slime lab is free play with no levels. Tap the pots to add what you like, tap Stir it and drag round and round in the bowl. Your mix shows the ratio of paints so far. The blue i button at the top shows how to play and how to mix eight common colours. Finished slime: poke it, drag an edge to fold it, and use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 7 add, E empties, S starts stirring and holding Space stirs.",
+    how: "Tap the round play button to start, and the arrow at the top left to go back to the home page. On the home page, tap the Hand button to work with your left or right hand; the i beside it says what it is for. You make the slime from scratch. First tap Find the scale: you squat down to the drawer under the table, tap the drawer to open it and tap the scale to take it out. The bowl then stands on the scale, which shows the grams in it. The blue i button gives the recipe: 100 grams of glue, 50 grams of water and 4 grams of borax. Press and hold a pot to pour: it pours gram by gram, slowly at first and then faster, and stops when you let go. A short tap pours one gram. The recipe's amount and up to 5 grams more is accepted and turns green; more than that turns red, and you empty the bowl and weigh again. You can only stir a bowl that is weighed right. The gear has a Units button for grams or ounces. When the recipe is in, clear bottles of red, yellow and blue food colouring and glitter slide in from the right: tap one to add a drop, which your hand shoots into the bowl like a basketball into a hoop. The finished slime is handled with two hands: Bounce throws it up and it comes back down, Stretch pulls it apart with a hand on each end, and it stays the shape you left it in when you let go. Pull far enough and it snaps into two pieces: tap a piece to choose it (a dashed ring goes round it), and Stretch pulls that piece further, into two smaller ones, down to eight small pieces. Merge squeezes and rolls the chosen piece back into shape, and then joins it with the piece it came from. Slime lab is free play with no levels. Tap the pots to add what you like, tap Stir it and drag round and round in the bowl. Your mix shows the ratio of paints so far. The blue i button at the top shows how to play and how to mix eight common colours. Finished slime: poke it, drag an edge to fold it, and use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches the chosen piece (let go and it stays stretched; hold on and it snaps in two), N chooses the next piece, and holding the left and right arrows together slowly merges the pieces again. The gear opens Settings, where you choose the place. Keys 1 to 7 add, E empties, S starts stirring and holding Space stirs.",
     width: 320,
     height: 370,
     wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
@@ -390,6 +390,21 @@
           s.view(seated);
           var picture = s.render(Math.round(W * scale), Math.round(H * scale), placed() && window.Stage3D ? window.Stage3D.dark() : false);
           ctx.drawImage(picture, 0, 0, W, H);
+          // In pieces: a dashed ring on the table round the piece you have chosen, the one Stretch and Merge work on.
+          var ps = s.pieces();
+          if (ps.length > 1 && up < 1 && !toss) ps.forEach(function (p) {
+            if (!p.chosen) return;
+            ctx.save(); ctx.beginPath();
+            for (var q = 0; q <= 48; q++) {
+              var th = q / 48 * Math.PI * 2, c = Math.cos(th), sn = Math.sin(th), along = (c >= 0 ? p.sep : -p.sep) + (p.r + 6) * c, across = (p.r + 6) * sn;
+              var at = onScreen(p.x + along * p.ux - across * p.uy, p.y + along * p.uy + across * p.ux, 0);
+              if (q) ctx.lineTo(at.x, at.y); else ctx.moveTo(at.x, at.y);
+            }
+            ctx.closePath(); ctx.setLineDash([7, 5]); ctx.lineDashOffset = -g.t * 9; ctx.lineJoin = "round";
+            ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.lineWidth = 4; ctx.stroke();
+            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
+            ctx.restore();
+          });
           window.Only3D.good("slime");
           return true;
         } catch (e) { var old = surf; surf = null; window.Only3D.fail("slime", function () { if (old) old.dispose(); }); return false; }
@@ -511,7 +526,7 @@
       function helpLines() {
         return ["1. Find the scale: squat down, open the drawer, take it out.", "2. Pour into the bowl: " + recipeWords() + ".",
                 "   Hold a pot to pour, let go to stop. Up to " + show(OVER) + " over is fine.", "3. The colouring bottles slide in: add drops, then Stir it.",
-                "4. Poke it, fold an edge, Bounce, Squeeze, Stretch, Merge.", "The arrow goes back. The gear has the place and the units."];
+                "4. Poke it, fold an edge, Bounce, Squeeze, Stretch, Merge.", "   Stretched slime stays stretched. In pieces: tap one to choose it.", "The arrow goes back. The gear has the place and the units."];
       }
       function drawInfo(ctx) {
         var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif";
@@ -643,9 +658,16 @@
       }
       // What your two hands do with the finished slime. side: 1 for the right hand, -1 for the left.
       function slimeHands(side) {
-        var lumps = surf.parts(), lump = lumps[0], mid = { x: lump.x, y: lump.y, R: lump.R };
-        if (lumps.length > 1) { mid.x = (lumps[0].x + lumps[1].x) / 2; mid.R = lump.R + Math.abs(lumps[1].x - lumps[0].x) / 2; }
-        var mine = lumps.length > 1 ? lumps[side > 0 ? 1 : 0] : lump;
+        // me: the chosen piece, which Stretch and Merge work on. mid: a circle round everything, for throwing and squeezing.
+        var ps = surf.pieces(), me = ps[0], x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        ps.forEach(function (p) {
+          if (p.chosen) me = p;
+          var ex = p.sep * p.ux + p.r, ey = p.sep * p.uy + p.r;
+          x0 = Math.min(x0, p.x - ex); x1 = Math.max(x1, p.x + ex); y0 = Math.min(y0, p.y - ey); y1 = Math.max(y1, p.y + ey);
+        });
+        var mid = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, R: Math.max(x1 - x0, y1 - y0) / 2 }, lump = mid;
+        var grip = me.sep + (me.sep ? me.r * 0.35 : me.r * 0.78);       // from the middle of the chosen piece to where a hand grips its end
+        var knead = me.sep ? { x: me.x, y: me.y, R: me.sep + me.r } : mid;      // merging works on the chosen piece while it is stretched, then on everything
         var squeeze = arrows.both || held === "squeeze", stretch = arrows.s || held === "stretch", merge = (arrows.left && arrows.right) || held === "merge";
         if (toss) {                                        // take it by the sides, lift, and let it fly with open hands
           var up = toss.t < 0.2 ? 24 : 84, wide = toss.t < 0.4 ? 0.72 : 1.05;
@@ -654,9 +676,10 @@
         var own = side === HS();                            // is this the hand you chose to work with?
         if (touch) return !own ? null : (touch.fold ? { x: touch.x, y: -touch.y, z: 20, pose: "pinch", spot: "tip", tilt: -0.8 }
                                : { x: touch.x, y: -touch.y, z: seated ? 13 : 8, pose: "open", spot: "tips", tilt: seated ? -0.3 : -0.6 });      // an open hand, every finger out, pressing its fingertips in
-        if (stretch) return { x: mine.x + side * (lumps.length > 1 ? mine.R * 0.35 : mine.R * 0.78), y: -mine.y, z: 34, pose: "grab", spot: "grip", tilt: -0.3, turn: side * 1.0 };      // a hand on each end, pulling apart
-        if (merge) return own ? { x: mid.x + Math.cos(g.t * 7) * mid.R * 0.22, y: -(mid.y + Math.sin(g.t * 7) * mid.R * 0.22), z: 40, pose: "grab", spot: "grip", tilt: -0.3, twist: 0.5 * Math.sin(g.t * 7) }      // squeezing and rolling it round
-                                    : { x: mid.x - HS() * mid.R * 0.8, y: -mid.y, z: 34, pose: "claw", spot: "grip", tilt: -0.3, turn: -HS() * 1.0 };                                                                 // while the other hand holds it in
+        if (stretch) return me.ux ? { x: me.x + side * grip, y: -me.y, z: 34, pose: "grab", spot: "grip", tilt: -0.3, turn: side * 1.0 }      // a hand on each end, pulling apart
+                                  : { x: me.x + side * me.r * 0.3, y: -(me.y + side * HS() * grip), z: 34, pose: "grab", spot: "grip", tilt: -0.3, turn: side * 0.45 };      // this piece stretches away from you: your own hand takes the near end
+        if (merge) return own ? { x: knead.x + Math.cos(g.t * 7) * knead.R * 0.22, y: -(knead.y + Math.sin(g.t * 7) * knead.R * 0.22), z: 40, pose: "grab", spot: "grip", tilt: -0.3, twist: 0.5 * Math.sin(g.t * 7) }      // squeezing and rolling it round
+                                    : { x: knead.x - HS() * knead.R * 0.8, y: -knead.y, z: 34, pose: "claw", spot: "grip", tilt: -0.3, turn: -HS() * 1.0 };                                                                 // while the other hand holds it in
         if (squeeze) return own ? { x: lump.x, y: -lump.y, z: 40, pose: "grab", spot: "grip", tilt: -0.3 } : null;
         return null;
       }
@@ -921,7 +944,8 @@
           if (was === 0 && g.bottleK > 0) { sfx("roll"); g.note = "The colouring slides in: add drops, then Stir it"; g.noteT = 3.5; }
           if (g.phase === "stir" && g.keyStir) stirBy(dt * Math.PI * 2 * 0.6);
           if (g.phase === "done" && g.blob) blobStep(dt);
-          if (g.phase === "done" && surf && !surfFailed) { surf.step(dt); if (surf.snapped()) { sfx("crack"); g.note = "It snapped. Hold Merge to join it again"; g.noteT = 3; } }
+          if (g.phase === "done" && surf && !surfFailed) { surf.step(dt); if (surf.snapped()) { sfx("crack"); g.note = "It snapped in two. Tap a piece to choose it"; g.noteT = 3.5; }
+            else if (surf.tooSmall() && g.noteT <= 0) { g.note = "This piece is too small to pull in two"; g.noteT = 2.5; } }
         },
 
         draw: function (ctx) {
@@ -947,7 +971,7 @@
             if (surf && !surfFailed && surf.folded()) button(ctx, UNFOLD, "Unfold");
             if (surf && !surfFailed) PLAY.forEach(function (b) {
               var on = held === b.id || (b.id === "squeeze" && arrows.both) || (b.id === "stretch" && arrows.s) || (b.id === "merge" && arrows.left && arrows.right);
-              ctx.globalAlpha = b.id === "merge" && !surf.inTwo() ? 0.45 : 1;       // nothing to merge until it has snapped
+              ctx.globalAlpha = b.id === "merge" && !surf.inTwo() ? 0.45 : 1;       // nothing to merge until it has been stretched
               button(ctx, { x: b.x, y: PLAY_Y, w: PLAY_W, h: PLAY_H }, b.label, on ? "go" : "line"); ctx.globalAlpha = 1;
             });
             if (g.noteT > 0) api.plate(ctx, g.note, W / 2, 84, "go");
@@ -1102,6 +1126,7 @@
           if (arrow && g.phase === "done") { arrows[arrow] = isDown; hands(); return true; }
           if (arrow && arrow !== "s") return false;
           if ((key === "b" || key === "B") && g.phase === "done") { if (isDown && !(e && e.repeat)) bounce(); return true; }
+          if ((key === "n" || key === "N") && g.phase === "done") { if (isDown && !(e && e.repeat) && surf && !surfFailed) surf.next(); return true; }      // choose the next piece
           if (key === " ") { g.keyStir = isDown; if (isDown) begin(); return true; }
           if (key >= "1" && key <= "3" && g.phase === "add") { if (!isDown) stopPour(); else if (!(e && e.repeat)) startPour(Number(key) - 1); return true; }      // hold to pour
           if (!isDown) return false;
