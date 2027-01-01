@@ -141,6 +141,12 @@ h2 {
   background: transparent; color: var(--ink); font-weight: 700; line-height: 1;
 }
 .stepper button:disabled { color: var(--line); cursor: not-allowed; }
+/* This game's own sound switch, beside its name. */
+#gameSound {
+  min-height: 36px; padding: 0 10px; border-radius: 10px; border: 2px solid var(--line);
+  background: transparent; color: var(--ink); font: inherit; font-weight: 700; font-size: 14px; white-space: nowrap; cursor: pointer;
+}
+#gameSound[aria-pressed="false"] { color: var(--muted); }
 #backdrop {
   position: fixed;
   inset: 0;
@@ -267,6 +273,7 @@ h2 {
     <div class="playhead">
       <span class="icon" id="gameIcon"></span>
       <h2 id="gameName">Game</h2>
+      <button type="button" id="gameSound" aria-pressed="true">Sound: on</button>
       <div class="stepper" role="group" aria-label="Level">
         <button type="button" id="levelDown" aria-label="Previous level">&#8249;</button>
         <span id="levelLabel">Level 1</span>
@@ -401,9 +408,32 @@ h2 {
   var settings = load(SETTINGS_KEY, {});
   if (!settings || typeof settings !== "object") settings = {};
   // Sound effects: on unless you switched them off, and remembered like the background.
+  // Each game also has its own switch, beside its name: a game only makes sound when both are on.
+  // Drive around makes its own sounds and keeps its own switch (also in its Settings), so the button works that one.
+  function gameSoundOn(id) { return !(settings.gameSound && settings.gameSound[id] === false); }
+  function ownSound() { return cur && cur.inst && typeof cur.inst.sound === "function" ? cur.inst : null; }
+  function showGameSound() {
+    var btn = document.getElementById("gameSound"); if (!cur) return;
+    var own = ownSound(), on = own ? !!own.sound() : settings.sound !== false && gameSoundOn(cur.game.id);
+    if (btn.getAttribute("aria-pressed") !== String(on)) { btn.setAttribute("aria-pressed", String(on)); btn.textContent = on ? "Sound: on" : "Sound: off"; }
+  }
+  document.getElementById("gameSound").addEventListener("click", function () {
+    if (!cur) return;
+    var own = ownSound(), on = this.getAttribute("aria-pressed") === "true";
+    if (own) own.sound(!on);
+    else {
+      if (!settings.gameSound || typeof settings.gameSound !== "object") settings.gameSound = {};
+      settings.gameSound[cur.game.id] = !on;
+      if (!on) settings.sound = true;                     // switching a game's sound on also switches the page's sound back on
+      save(SETTINGS_KEY, settings); showSound();
+      if (!on && window.Sfx) window.Sfx.play("ping");
+    }
+    showGameSound(); canvas.focus();
+  });
+  setInterval(showGameSound, 600);                      // Drive around's own Settings can change its switch too
   function showSound() {
     var soundOn = settings.sound !== false;
-    if (window.Sfx) window.Sfx.set(soundOn);
+    if (window.Sfx) window.Sfx.set(soundOn && (!cur || gameSoundOn(cur.game.id)));
     document.getElementById("sound-on").setAttribute("aria-pressed", String(soundOn));
     document.getElementById("sound-off").setAttribute("aria-pressed", String(!soundOn));
   }
@@ -613,7 +643,7 @@ h2 {
       }
     };
     round.inst = game.create(api);
-    cur = round;
+    cur = round; showSound(); showGameSound();
     p.level = level; save(PROGRESS_KEY, progress);
     result.hidden = true;
     showLevel();
@@ -650,7 +680,7 @@ h2 {
     GAMES.forEach(function (g) { if (g.id === id) game = g; });
     if (!game) {
       if (cur && cur.inst && cur.inst.destroy) cur.inst.destroy();
-      cur = null;
+      cur = null; showSound();
       renderMenu();
       play.hidden = true; picker.hidden = false; lede.hidden = false;
       mainEl.style.maxWidth = "";                         // the menu goes back to its usual width

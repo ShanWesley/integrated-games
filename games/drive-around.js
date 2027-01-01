@@ -3531,6 +3531,12 @@
         },
         // Nothing is written under the game: the minors are in the top right corner of the road
         // picture and the gear and the driving mode are on the dashboard. Only the time is left there.
+        // The page's "Sound" button beside the game's name reads and works the same switch as Settings.
+        sound: function (v) {
+          if (v === undefined) return !!set.sound;
+          set.sound = !!v; saveSettings();
+          if (v) { startSound(); chime("on"); } else if (sound) sound.master.gain.value = 0;
+        },
         status: function () { return ["", ""]; }
       };
     }

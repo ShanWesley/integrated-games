@@ -9,7 +9,7 @@
     id: "slime-lab",
     name: "Slime lab",
     tagline: "Mix your own slime, then poke, bounce, squeeze, stretch and fold it.",
-    how: "Tap the round play button to start, and the arrow at the top left to go back to the home page. You make the slime from scratch. First tap Find the scale: you squat down to the drawer under the table, tap the drawer to open it and tap the scale to take it out. The bowl then stands on the scale, which shows the grams in it. The blue i button gives the recipe: weigh in 100 grams of glue, 50 grams of water and 4 grams of borax (each tap adds 25 grams of glue or water, or 2 grams of borax). When the recipe is in, clear bottles of red, yellow and blue food colouring and glitter slide in from the right: tap one to add a drop, which your hand shoots into the bowl like a basketball into a hoop. The finished slime is handled with two hands: Bounce throws it up and it comes back down, Stretch pulls it apart with a hand on each end, and Merge squeezes and rolls it back into shape. Slime lab is free play with no levels. Tap the pots to add what you like, tap Stir it and drag round and round in the bowl. Your mix shows the ratio of paints so far. The blue i button at the top shows how to play and how to mix eight common colours. Finished slime: poke it, drag an edge to fold it, and use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 7 add, E empties, S starts stirring and holding Space stirs.",
+    how: "Tap the round play button to start, and the arrow at the top left to go back to the home page. You make the slime from scratch. First tap Find the scale: you squat down to the drawer under the table, tap the drawer to open it and tap the scale to take it out. The bowl then stands on the scale, which shows the grams in it. The blue i button gives the recipe: 100 grams of glue, 50 grams of water and 4 grams of borax. Press and hold a pot to pour: it pours gram by gram, slowly at first and then faster, and stops when you let go. A short tap pours one gram. The recipe's amount and up to 5 grams more is accepted and turns green; more than that turns red, and you empty the bowl and weigh again. You can only stir a bowl that is weighed right. The gear has a Units button for grams or ounces. When the recipe is in, clear bottles of red, yellow and blue food colouring and glitter slide in from the right: tap one to add a drop, which your hand shoots into the bowl like a basketball into a hoop. The finished slime is handled with two hands: Bounce throws it up and it comes back down, Stretch pulls it apart with a hand on each end, and Merge squeezes and rolls it back into shape. Slime lab is free play with no levels. Tap the pots to add what you like, tap Stir it and drag round and round in the bowl. Your mix shows the ratio of paints so far. The blue i button at the top shows how to play and how to mix eight common colours. Finished slime: poke it, drag an edge to fold it, and use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 7 add, E empties, S starts stirring and holding Space stirs.",
     width: 320,
     height: 370,
     wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
@@ -63,9 +63,19 @@
       // colouring and glitter, in clear bottles that slide in from the right once the recipe is in.
       var GRAMS = { glue: 25, water: 25, activator: 2, red: 1, yellow: 1, blue: 1, glitter: 1 };
       var RECIPE = [["glue", 100], ["water", 50], ["activator", 4]], BASE = 3;
-      function grams(key) { return (g.have[key] || 0) * GRAMS[key]; }
+      var OVER = 5;                                       // the recipe's amount, and up to this many grams more, is accepted
+      function grams(key) { return key in g.gr ? g.gr[key] : (g.have[key] || 0) * GRAMS[key]; }
       function weight() { var sum = 0; for (var k in g.have) sum += grams(k); return sum; }
-      function baseDone() { return RECIPE.every(function (q) { return grams(q[0]) >= q[1]; }); }
+      function inRange(q) { return grams(q[0]) >= q[1] && grams(q[0]) <= q[1] + OVER; }
+      function tooMuchOf(q) { return grams(q[0]) > q[1] + OVER; }
+      function baseDone() { return RECIPE.every(inRange); }
+      // Grams or ounces: your choice in Settings, remembered. Everything is still poured gram by gram.
+      var UNITS_KEY = "relaxing-slime-units-v1", units = "g";
+      try { var savedUnits = window.Store ? window.Store.get(UNITS_KEY) : localStorage.getItem(UNITS_KEY); if (savedUnits === "oz") units = "oz"; } catch (e) {}
+      function setUnits(u) { units = u; try { if (window.Store) window.Store.set(UNITS_KEY, u); else localStorage.setItem(UNITS_KEY, u); } catch (e) {} sfx("tap"); }
+      function amount(gr) { return units === "oz" ? (gr / 28.35).toFixed(2) : String(Math.round(gr)); }
+      function show(gr) { return amount(gr) + (units === "oz" ? " oz" : " g"); }
+      function recipeWords() { return RECIPE.map(function (q) { return show(q[1]) + " " + byKey(q[0]).label.toLowerCase(); }).join(", "); }
       // Every level has a colour to make. Its recipe is a ratio of paints, which gets harder
       // as the levels go up, with no top level.
       var n = api.rand(16);                               // which idea to show: there are no levels, a new idea comes with every bowl
@@ -100,6 +110,7 @@
 
       if (api.fresh) { atHome = true; gotScale = false; } // just opened from the menu: start on the home page, with the scale still in its drawer
       var HOME_PLAY = { x: 160, y: 168, r: 38 }, HOME_PLACE = { x: 100, y: 228, w: 120, h: 28 };
+      var pour = null;                                    // the pot you are pouring from: { i, key, k, held, acc, t, owe, linger, press, flow }
       var g = {
         home: atHome,              // on the home page, before you press play
         drawer: null,              // squatting at the drawer to fetch the scale: { step, t }
@@ -115,6 +126,8 @@
       };
       function reset() {
         g.have = { glue: 0, water: 0, activator: 0, red: 0, yellow: 0, blue: 0, glitter: 0 };
+        g.gr = { glue: 0, water: 0, activator: 0 };         // what has been poured in of the three that are weighed, in whole grams
+        pour = null;
         g.drops = []; g.phase = "add"; g.angle = 0; g.spin = 0; g.lastA = null;
         g.stirring = false; g.keyStir = false; g.note = ""; g.noteT = 0; g.blob = null; g.matched = false;
       }
@@ -124,9 +137,16 @@
       function total(o) { var s = 0; for (var k in o) s += o[k]; return s; }
       function tooMuch() { return null; }
       function begin() { g.started = true; }
-      function startStir() { g.phase = "stir"; g.note = "Now stir in circles"; g.noteT = 2.5; }
+      function startStir() {
+        if (!baseDone()) {                                 // only a bowl weighed to the recipe (up to 5 g over) is accepted
+          var over = RECIPE.filter(tooMuchOf)[0]; sfx("buzz");
+          g.note = !gotScale ? "First fetch the scale: tap Find the scale" : over ? "Too much " + byKey(over[0]).label.toLowerCase() + ". Empty the bowl and weigh again" : "Weigh the recipe first: " + recipeWords();
+          g.noteT = 3.5; return;
+        }
+        pour = null; g.phase = "stir"; g.note = "Now stir in circles"; g.noteT = 2.5;
+      }
       function add(key) {
-        if (g.phase !== "add" || !byKey(key) || g.drawer) return;
+        if (g.phase !== "add" || !byKey(key) || g.drawer || ING.indexOf(byKey(key)) < BASE) return;      // the first three are poured, not added by the scoop
         if (!gotScale) { g.note = "First fetch the scale: tap Find the scale"; g.noteT = 2.5; return; }
         if (ING.indexOf(byKey(key)) >= BASE && g.bottleK < 0.9) { g.note = "Weigh in the glue, water and borax first"; g.noteT = 2.5; return; }
         if (g.mode === "diy" && g.drops.length >= MAX_DROPS) { g.note = "The bowl is full. Tap Stir it"; g.noteT = 2; return; }
@@ -136,6 +156,46 @@
       }
       function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
       function empty() { if (g.phase === "add") { reset(); sfx("whoosh"); } }
+      // ---- Pouring. Hold a pot and it is tipped over the bowl: it pours slowly at first and then
+      // faster, a gram at a time, while the scale counts up. Let go to stop. A short tap pours one gram.
+      var SLOW = { glue: 5, water: 6, activator: 1.5 }, FAST = { glue: 22, water: 26, activator: 3 };      // grams a second
+      function startPour(i) {
+        if (g.phase !== "add" || g.drawer || i < 0 || i >= BASE) return;
+        if (!gotScale) { g.note = "First fetch the scale: tap Find the scale"; g.noteT = 2.5; return; }
+        begin();
+        if (pour && pour.i === i) { pour.held = true; pour.t = 0; pour.press = 0; }
+        else pour = { i: i, key: ING[i].key, k: 0, held: true, acc: 0, t: 0, owe: 0, linger: 0, press: 0, flow: 0 };
+      }
+      function stopPour() { if (pour && pour.held) { pour.held = false; if (!pour.press) pour.owe = 1; } }
+      function addGram(key) {
+        var q = RECIPE.filter(function (r) { return r[0] === key; })[0], was = grams(key);
+        g.gr[key] = was + 1; g.have[key] = g.gr[key] / GRAMS[key];
+        if (g.gr[key] === q[1]) { sfx("ping"); g.note = show(q[1]) + " of " + byKey(key).label.toLowerCase() + ": stop there"; g.noteT = 2; }
+        else if (was <= q[1] + OVER && g.gr[key] > q[1] + OVER) { sfx("buzz"); g.note = "Too much " + byKey(key).label.toLowerCase() + ". Empty the bowl and weigh again"; g.noteT = 4; }
+        else if (g.gr[key] % 4 === 0 || key === "activator") sfx("tick");
+      }
+      function pourStep(dt) {
+        if (!pour) return;
+        if (g.phase !== "add" || g.drawer) { pour = null; return; }
+        var busy = pour.held || pour.owe > 0;
+        if (pour.flow > 0) pour.flow -= dt;
+        if (busy || pour.linger > 0) pour.k = Math.min(1, pour.k + dt / 0.3);
+        else { pour.k -= dt / 0.3; if (pour.k <= 0) { pour = null; return; } }
+        if (!busy) { pour.linger -= dt; return; }
+        pour.linger = 0.8;                                  // the pot waits over the bowl a moment, so that you can tap again for a gram more
+        if (pour.k < 1 && !api.reduceMotion) return;
+        if (pour.owe) { pour.acc += pour.owe; pour.owe = 0; }
+        if (pour.held) { pour.t += dt; var ramp = Math.min(1, pour.t / 1.6); pour.acc += dt * (SLOW[pour.key] + (FAST[pour.key] - SLOW[pour.key]) * ramp * ramp); }
+        while (pour.acc >= 1) {
+          pour.acc -= 1;
+          if (weight() >= 600) { g.note = "The bowl is full"; g.noteT = 2; pour.held = false; pour.acc = 0; break; }
+          addGram(pour.key); pour.press++; pour.flow = 0.22;
+        }
+      }
+      function potPose(i) {                                // where pot i is and how far it is tipped: at home, or over the bowl while you pour
+        var home = potAt(i), k = pour && pour.i === i ? ease(pour.k) : 0, tip = pour && pour.i === i ? ease((pour.k - 0.4) / 0.6) : 0;
+        return { x: home.x + (CX + (i - 1) * 34 - home.x) * k, y: home.y + (CY + 58 - home.y) * k, z: 62 * Math.sin(Math.PI / 2 * k), tip: 1.8 * tip };
+      }
       function inside(pos, box) { return pos.x >= box.x && pos.x <= box.x + box.w && pos.y >= box.y - 5 && pos.y <= box.y + box.h + 5; }
 
       // ---- Colour: the paints mixed together, lightened by the glue.
@@ -396,7 +456,7 @@
         else {
           ctx.fillText("Your mix", 42, 22);
           var mine = ratioOf(g.have);
-          if (!mine.length) ctx.fillText(g.drops.length ? "no paint yet" : "nothing yet", 92, 22);
+          if (!mine.length) ctx.fillText(g.drops.length || weight() ? "no paint yet" : "nothing yet", 92, 22);
           else chips(ctx, mine, 92, 18);
         }
         var b = INFO;                                      // the round blue i: how to play, and colour recipes
@@ -411,18 +471,22 @@
         ["Red", { red: 1 }, "red only"], ["Orange", { red: 1, yellow: 1 }, "1 red : 1 yellow"],
         ["Yellow", { yellow: 1 }, "yellow only"], ["Green", { yellow: 1, blue: 1 }, "1 yellow : 1 blue"],
         ["Blue", { blue: 1 }, "blue only"], ["Purple", { red: 1, blue: 1 }, "1 red : 1 blue"],
-        ["Pink", { red: 1, glue: 5 }, "1 red, and 100 g more glue"], ["Brown", { red: 1, yellow: 1, blue: 1 }, "1 red : 1 yellow : 1 blue"]
+        ["Pink", { red: 1, glue: 5 }, "1 red, and as much glue again"], ["Brown", { red: 1, yellow: 1, blue: 1 }, "1 red : 1 yellow : 1 blue"]
       ];
-      var HELP = ["1. Find the scale: squat down, open the drawer, take it out.", "2. Weigh into the bowl: 100 g glue, 50 g water, 4 g borax.", "   A tap adds 25 g of glue or water, or 2 g of borax.", "3. The colouring bottles slide in: add drops, then Stir it.", "4. Poke it, fold an edge, Bounce, Squeeze, Stretch, Merge.", "The arrow goes back. The gear chooses the place."];
+      function helpLines() {
+        return ["1. Find the scale: squat down, open the drawer, take it out.", "2. Pour into the bowl: " + recipeWords() + ".",
+                "   Hold a pot to pour, let go to stop. Up to " + show(OVER) + " over is fine.", "3. The colouring bottles slide in: add drops, then Stir it.",
+                "4. Poke it, fold an edge, Bounce, Squeeze, Stretch, Merge.", "The arrow goes back. The gear has the place and the units."];
+      }
       function drawInfo(ctx) {
         var col = api.col, font = "px 'Atkinson Hyperlegible', Arial, sans-serif";
         ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(0, 0, W, 370);
         ctx.fillStyle = col.card; ctx.fillRect(CARD.x, CARD.y, CARD.w, CARD.h); ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.strokeRect(CARD.x, CARD.y, CARD.w, CARD.h);
         ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = col.ink;
         ctx.font = "700 14" + font; ctx.fillText("Slime from scratch", 20, 60);
-        ctx.font = "400 11.5" + font; HELP.forEach(function (line, k) { ctx.fillText(line, 20, 77 + k * 13.6, 284); });
+        ctx.font = "400 11.5" + font; helpLines().forEach(function (line, k) { ctx.fillText(line, 20, 77 + k * 13.6, 284); });
         ctx.font = "700 14" + font; ctx.fillText("Eight common colours", 20, 164);
-        ctx.font = "400 10.5" + font; ctx.fillStyle = col.muted; ctx.fillText("Drops of colouring, after the recipe is in. More glue makes it paler.", 20, 179);
+        ctx.font = "400 10.5" + font; ctx.fillStyle = col.muted; ctx.fillText("Drops of colouring, once the recipe is weighed in.", 20, 179);
         COLOURS.forEach(function (c, k) {
           var y = 198 + k * 17.5, glued = { glue: 1 }, key; for (key in c[1]) glued[key] = c[1][key];
           ctx.fillStyle = ["#e4572e", "#f08a24", "#f2c230", "#4fae4a", "#3d7dd8", "#8a55c8", "#f29ab5", "#8a5a3c"][k]; ctx.strokeStyle = col.ink; ctx.lineWidth = 1;
@@ -450,12 +514,14 @@
       // ---- Settings: choose the place, from a picture of each.
       var CARD = { x: 8, y: 38, w: 304, h: 326 }, DONE = { x: 110, y: 334, w: 100, h: 24 };
       function cell(k) { return { x: 20 + (k % 3) * 96, y: 70 + Math.floor(k / 3) * 130, w: 88, h: 102 }; }
+      var UNITS = { x: 192, y: 44, w: 112, h: 22 };        // in Settings: grams or ounces
       function drawMenu(ctx) {
         var col = api.col, list = scenes ? scenes.list : [];
         ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(0, 0, W, 370);
         ctx.fillStyle = col.card; ctx.fillRect(CARD.x, CARD.y, CARD.w, CARD.h); ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.strokeRect(CARD.x, CARD.y, CARD.w, CARD.h);
         ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = col.ink;
         ctx.font = "700 14px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.fillText("Settings: place", 20, 60);
+        button(ctx, UNITS, units === "oz" ? "Units: ounces" : "Units: grams");
         list.forEach(function (place, k) {
           var b = cell(k), picture = scenes.thumb(place.id), on = place.id === sceneId;
           if (picture) ctx.drawImage(picture, b.x, b.y, b.w, b.h);
@@ -471,6 +537,7 @@
       }
       function menuTap(pos) {
         var list = scenes ? scenes.list : [];
+        if (inside(pos, UNITS)) { setUnits(units === "oz" ? "g" : "oz"); return; }
         for (var k = 0; k < list.length; k++) { var b = cell(k); if (pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h + 18) { choosePlace(list[k].id); return; } }
         if (inside(pos, DONE) || pos.x < CARD.x || pos.x > CARD.x + CARD.w || pos.y < CARD.y || pos.y > CARD.y + CARD.h) { g.menu = false; sfx("tap"); }
       }
@@ -566,6 +633,7 @@
       function handWant() {
         if (g.home || g.menu || g.info || g.drawer) return null;
         if (g.phase === "add") {
+          if (pour) { var pp = potPose(pour.i); return { x: pp.x + 15, y: -(pp.y + 4), z: pp.z + 12, pose: "hold", spot: "grip", tilt: -0.3 - 0.35 * pp.tip, turn: 0.55 }; }      // round the pot, lifting and tipping it
           if (!reach) return null;
           var set = setPoint(reach);
           if (reach.t < TAKE) return { x: reach.x, y: -reach.y, z: 40, pose: reach.t < TAKE * 0.5 ? "claw" : "grab", spot: "cup", tilt: -0.3 };        // down onto the pot
@@ -621,15 +689,20 @@
             part(new T.CylinderGeometry(4.5, 4.5, 5, 16), st.mat("#f4f4f0", "shiny"), 39);
             v3.bottles.push({ group: bottle, at: at }); return;
           }
-          var pot = st.mesh(new T.CylinderGeometry(15, 13, 16, 24), st.mat("#888"));
-          pot.rotation.x = Math.PI / 2; st.put(pot, at.x, at.y, 8);
-          var top = st.put(st.mesh(new T.CircleGeometry(12, 24), st.mat(ing.colour, "shiny"), false), at.x, at.y, 16.4);
-          v3.pots.push({ pot: pot, top: top });
+          var holder = new T.Group(); st.scene.add(holder); st.put(holder, at.x, at.y, 0);
+          var pot = st.mesh(new T.CylinderGeometry(14, 12, 16, 24), st.mat("#888"));
+          pot.rotation.x = Math.PI / 2; holder.add(pot); pot.position.set(0, 0, 8);
+          var top = st.mesh(new T.CircleGeometry(11.2, 24), st.mat(ing.colour, "shiny"), false); holder.add(top); top.position.set(0, 0, 16.4);
+          v3.pots.push({ pot: pot, top: top, holder: holder });
         });
+        // What you have poured in lies in the bowl as a puddle, and a thin stream runs from the pot while you pour.
+        v3.pudMat = new T.MeshPhysicalMaterial({ color: 0xd9e6ea, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1 });
+        v3.pud = st.ball(1, v3.pudMat); v3.pud.visible = false;
+        v3.stream = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 12), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 })); v3.stream.rotation.x = Math.PI / 2; v3.stream.visible = false; st.scene.add(v3.stream);
         // The kitchen scale the bowl stands on: a thin steel slab with a little screen at the front left.
         v3.scale = new T.Group(); st.scene.add(v3.scale); st.put(v3.scale, CX, CY, 0);
         var slab = new T.Mesh(new T.BoxGeometry(206, 206, 1.2), st.mat("#d5dbdf", "shiny")); slab.position.z = 0.6; slab.receiveShadow = true; v3.scale.add(slab);
-        var lcd = new T.Mesh(new T.BoxGeometry(58, 20, 1), st.mat("#17241e")); lcd.position.set(LCD.x - CX, CY - LCD.y, 1.6); v3.scale.add(lcd);
+        var lcd = new T.Mesh(new T.BoxGeometry(70, 24, 1), st.mat("#17241e")); lcd.position.set(LCD.x - CX, CY - LCD.y, 1.6); v3.scale.add(lcd);
         // The drawer the scale is kept in, far off to one side of the table: you only see it when you squat down to it.
         var cab = v3.cab = new T.Group(); cab.position.set(CAB_X, 0, 0); st.scene.add(cab);
         var wood = st.mat("#b07d46"), woodD = st.mat("#8d6035"), steel = st.mat("#c7ccd0", "shiny");
@@ -678,6 +751,17 @@
           if (!st.render(ctx, false, api.reduceMotion)) { v3.failed = true; return false; }
           return true;
         }
+        v3.pots.forEach(function (p, i) {              // a pot you are pouring from is lifted over the bowl and tipped
+          var at = potPose(i); st.put(p.holder, at.x, at.y, at.z); p.holder.rotation.x = -at.tip;
+          if (pour && pour.i === i) {
+            var ly = at.y - 16 * Math.sin(at.tip), lz = at.z + 16 * Math.cos(at.tip) - 6, flowing = pour.flow > 0 && !done;
+            v3.stream.visible = flowing;
+            if (flowing) { var thick = pour.key === "activator" ? 1.1 : 2.4; v3.stream.material.color.set(ING[i].colour); v3.stream.scale.set(thick, Math.max(1, lz - 3), thick); st.put(v3.stream, at.x, ly, (lz + 3) / 2); }
+          }
+        });
+        if (!pour) v3.stream.visible = false;
+        var based = g.gr.glue + g.gr.water + g.gr.activator, pr = 8 + 46 * Math.sqrt(Math.min(1, based / 165));
+        v3.pud.visible = !done && based > 0 && f < 0.6; v3.pud.scale.set(pr, pr, 2.4); st.put(v3.pud, CX, CY, 2.6);
         var bottlesOff = slideIn();
         v3.bottles.forEach(function (q) { q.group.visible = !done && g.bottleK > 0.01; st.put(q.group, q.at.x + bottlesOff, q.at.y, 0); });
         v3.scale.visible = gotScale && !done;
@@ -780,10 +864,10 @@
         },
         target: target, matches: matches, toScreen: function (x, y, z) { return onScreen(x, y, z); },
         slime: function () { return surf && !surfFailed ? surf.info() : null; },
-        scale: function () { return { got: gotScale, grams: weight(), base: baseDone() }; },
+        scale: function () { return { got: gotScale, grams: weight(), base: baseDone(), gr: g.gr, units: units, pouring: !!pour }; },
         hand: function () { var a = g.phase === "done" && handB ? handB : handA; return a ? { x: a.wrist.x, y: -a.wrist.y, z: a.wrist.z, bend: a.hand.bend(), shown: a.holder.visible } : null; },
         layout: { CX: CX, CY: CY, BOWL: BOWL, TILE_X: TILE_X, TILE_Y: TILE_Y, TILE_W: TILE_W, TILE_H: TILE_H, TILE_GAP: TILE_GAP,
-                  EMPTY: EMPTY, STIR: STIR, AGAIN: AGAIN, GEAR: GEAR, BACK: BACK, UNFOLD: UNFOLD, HOME_PLAY: HOME_PLAY, HOME_PLACE: HOME_PLACE, FIND: FIND, BASE: BASE,
+                  EMPTY: EMPTY, STIR: STIR, AGAIN: AGAIN, GEAR: GEAR, BACK: BACK, UNFOLD: UNFOLD, HOME_PLAY: HOME_PLAY, HOME_PLACE: HOME_PLACE, FIND: FIND, BASE: BASE, UNITS: UNITS,
                   keys: ING.map(function (i) { return i.key; }) },
 
         step: function (dt) {
@@ -792,9 +876,9 @@
           // The wind of the place you are in: a breeze on the summer balcony, wind and snow in winter, and the same heard through the window indoors.
           clearTimeout(window.WALL_AIR_T);
           if (window.Sfx && window.Sfx.ambient) window.Sfx.ambient({ "balcony-summer": "wind", "balcony-winter": "snow", "bedroom-summer": "wind-in", "bedroom-winter": "snow-in", "home": "wind-in" }[sceneId] || null);
-          drawerStep(dt);
+          drawerStep(dt); pourStep(dt);
           var was = g.bottleK, want = g.phase !== "done" && gotScale && baseDone() ? 1 : 0;      // the bottles slide in once the recipe is weighed in
-          g.bottleK = want > was ? Math.min(1, was + dt / 0.9) : Math.max(0, was - dt / 0.5);
+          g.bottleK = want > was ? Math.min(1, was + dt / 0.9) : want < was ? Math.max(0, was - dt / 0.5) : was;      // once there, they stay put
           if (was === 0 && g.bottleK > 0) { sfx("roll"); g.note = "The colouring slides in: add drops, then Stir it"; g.noteT = 3.5; }
           if (g.phase === "stir" && g.keyStir) stirBy(dt * Math.PI * 2 * 0.6);
           if (g.phase === "done" && g.blob) blobStep(dt);
@@ -832,7 +916,7 @@
             return;
           }
 
-          if (g.phase === "add" && g.drops.length) {
+          if (g.phase === "add" && (g.drops.length || weight())) {
             button(ctx, EMPTY, "Empty bowl");
             button(ctx, STIR, "Stir it", "go");
           }
@@ -843,6 +927,8 @@
           ctx.beginPath(); ctx.arc(CX, CY, BOWL, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
           // What is in the bowl. While you stir, the separate puddles fade into one blob.
+          var poured = g.gr.glue + g.gr.water + g.gr.activator;      // what you have poured in lies in the bowl as a puddle
+          if (poured > 0 && g.phase === "add") { ctx.save(); ctx.fillStyle = "#d9e6ea"; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(CX, CY, 10 + (BOWL - 18) * Math.sqrt(Math.min(1, poured / 165)), 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
           g.drops.forEach(function (key, i) {
             var ing = byKey(key);
             var a = i * 2.399 + g.spin, rad = 13 * Math.sqrt(i + 0.5) * (1 - 0.7 * f);
@@ -894,20 +980,25 @@
           ctx.globalAlpha = 1;
 
           var mid = onScreen(CX, CY, in3d ? RIM : 0), low = onScreen(CX, CY + BOWL + 6, 0);
-          if (g.noteT > 0) api.plate(ctx, g.note, W / 2, Math.min(low.y, 250), "go");
+          if (g.phase === "add" && pour) {                 // what you are pouring, large, so that you can stop in time
+            var pq = RECIPE[pour.i], pk = tooMuchOf(pq) ? "signal" : inRange(pq) ? "go" : "ink";
+            api.plate(ctx, byKey(pq[0]).label + ": " + amount(grams(pq[0])) + " of " + show(pq[1]), W / 2, 98, pk);
+            if (g.noteT > 0 && tooMuchOf(pq)) api.plate(ctx, g.note, W / 2, 122, "signal");
+          }
+          else if (g.noteT > 0) api.plate(ctx, g.note, W / 2, g.phase === "add" && gotScale ? 98 : Math.min(low.y, 250), "go");      // clear of the scale's screen
           else if (g.phase === "add" && !gotScale) api.plate(ctx, "The scale is in the drawer under the table", W / 2, FIND.y - 18, "ink");
-          else if (g.phase === "add" && !g.drops.length) api.plate(ctx, "Tap i for the recipe, then weigh it in", W / 2, mid.y, "ink");
+          else if (g.phase === "add" && !g.drops.length && !weight()) api.plate(ctx, "Tap i for the recipe. Hold a pot to pour", W / 2, mid.y, "ink");
           if (g.phase === "add" && !gotScale) button(ctx, FIND, "Find the scale", "go");
           if (g.phase === "add" && gotScale) {             // what the scale reads, on its screen, and how much of the recipe is in
-            var sc = in3d ? onScreen(LCD.x, LCD.y, 2) : { x: 36, y: 262 };
-            ctx.font = "700 11px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            if (!in3d) { ctx.fillStyle = "#17241e"; ctx.fillRect(sc.x - 28, sc.y - 10, 56, 20); }
-            ctx.fillStyle = "#86ffb6"; ctx.fillText(weight() + " g", sc.x, sc.y + 1);
-            var parts = RECIPE.map(function (q) { return byKey(q[0]).label + " " + grams(q[0]) + "/" + q[1] + " g"; }), gap = 12, wide = -gap, px;
+            var sc = in3d ? onScreen(LCD.x, LCD.y, 2) : { x: 40, y: 262 };
+            ctx.font = "700 13px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            if (!in3d) { ctx.fillStyle = "#17241e"; ctx.fillRect(sc.x - 32, sc.y - 11, 64, 22); }
+            ctx.fillStyle = "#86ffb6"; ctx.fillText(show(weight()), sc.x, sc.y + 1);
+            var parts = RECIPE.map(function (q) { return byKey(q[0]).label + " " + amount(grams(q[0])) + "/" + show(q[1]); }), gap = units === "oz" ? 8 : 12, wide = -gap, px;
             ctx.font = "400 10.5px 'Atkinson Hyperlegible', Arial, sans-serif";
             parts.forEach(function (t) { wide += ctx.measureText(t).width + gap; });
             strip(ctx, W / 2 - wide / 2 - 8, 66, wide + 16, 18); px = W / 2 - wide / 2; ctx.textAlign = "left";
-            parts.forEach(function (t, k) { ctx.fillStyle = grams(RECIPE[k][0]) >= RECIPE[k][1] ? col.go : col.ink; ctx.fillText(t, px, 75.5); px += ctx.measureText(t).width + gap; });
+            parts.forEach(function (t, k) { ctx.fillStyle = tooMuchOf(RECIPE[k]) ? col.signal : inRange(RECIPE[k]) ? col.go : col.ink; ctx.fillText(t, px, 75.5); px += ctx.measureText(t).width + gap; });      // green: in the accepted range; red: too much
             ctx.textBaseline = "alphabetic";
           }
           if (g.menu) drawMenu(ctx);
@@ -925,9 +1016,9 @@
           var at = onTable(pos);                           // buttons are on the screen; the bowl, pots and slime are on the table
           if (g.phase === "add") {
             if (!gotScale && inside(pos, FIND)) findScale();
-            else if (g.drops.length && inside(pos, EMPTY)) empty();
-            else if (g.drops.length && inside(pos, STIR)) startStir();
-            else { var tile = tileAt(at.x, at.y); if (tile) add(tile.key); }
+            else if ((g.drops.length || weight()) && inside(pos, EMPTY)) empty();
+            else if ((g.drops.length || weight()) && inside(pos, STIR)) startStir();
+            else { var tile = tileAt(at.x, at.y); if (tile) { if (ING.indexOf(tile) < BASE) startPour(ING.indexOf(tile)); else add(tile.key); } }
           } else if (g.phase === "stir") {
             g.stirring = true; g.lastA = pointerAngle(at); ptr = at;
           } else if (inside(pos, AGAIN)) { letGoAll(); reset(); newIdea(); showIdea(); }
@@ -956,8 +1047,8 @@
           }
           g.lastA = a;
         },
-        up: function () { touch = null; g.stirring = false; g.lastA = null; blobRelease(); if (surf) surf.release(); if (held) { held = ""; hands(); } },
-        cancel: function () { touch = null; g.stirring = false; g.lastA = null; g.keyStir = false; blobRelease(); if (surf) surf.release(); letGoAll(); },
+        up: function () { stopPour(); touch = null; g.stirring = false; g.lastA = null; blobRelease(); if (surf) surf.release(); if (held) { held = ""; hands(); } },
+        cancel: function () { stopPour(); touch = null; g.stirring = false; g.lastA = null; g.keyStir = false; blobRelease(); if (surf) surf.release(); letGoAll(); },
         key: function (key, isDown, e) {
           if (g.menu) { if (isDown && (key === "Escape" || key === "Enter")) g.menu = false; return true; }
           if (g.home) { if (isDown && (key === "Enter" || key === " ")) play(); return key === "Enter" || key === " "; }
@@ -972,10 +1063,11 @@
           if (arrow && arrow !== "s") return false;
           if ((key === "b" || key === "B") && g.phase === "done") { if (isDown && !(e && e.repeat)) bounce(); return true; }
           if (key === " ") { g.keyStir = isDown; if (isDown) begin(); return true; }
+          if (key >= "1" && key <= "3" && g.phase === "add") { if (!isDown) stopPour(); else if (!(e && e.repeat)) startPour(Number(key) - 1); return true; }      // hold to pour
           if (!isDown) return false;
           if (key >= "1" && key <= "7") { add(ING[Number(key) - 1].key); return true; }
           if (key === "e" || key === "E") { empty(); return true; }
-          if ((key === "s" || key === "S") && g.phase === "add" && g.drops.length) { startStir(); return true; }
+          if ((key === "s" || key === "S") && g.phase === "add" && (g.drops.length || weight())) { startStir(); return true; }
           return false;
         },
         status: function () {
@@ -983,7 +1075,7 @@
           if (g.home) return ["Slime lab", "Press play to start"];
           if (g.drawer) return ["Fetching the scale", g.drawer.step === 1 ? "Tap the drawer to open it" : g.drawer.step === 3 ? "Tap the scale to take it out" : "Squatting at the drawer"];
           if (g.phase === "add" && !gotScale) return ["The scale is in the drawer", "Tap Find the scale"];
-          if (g.phase === "add") return [weight() + " g in the bowl", baseDone() ? "Add colouring, then Stir it" : "Recipe: 100 g glue, 50 g water, 4 g borax"];
+          if (g.phase === "add") return [show(weight()) + " in the bowl", baseDone() ? "Add colouring, then Stir it" : "Recipe: " + recipeWords()];
           if (g.phase === "done") return ["Your slime is ready", "Poke, fold, squeeze, stretch or bounce it"];
           if (g.phase === "stir") return ["Stirred " + Math.floor(g.angle / (Math.PI * 2)) + " of " + g.turns + " turns", "Stir in circles"];
           return [g.drops.length + " of " + MAX_DROPS + " scoops in the bowl", level];
