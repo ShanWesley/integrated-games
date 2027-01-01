@@ -1005,7 +1005,7 @@
         for (var tries = 0; tries < 20; tries++) {
           var s = g.s + from + Math.random() * (to - from), lane = rand(lanesAt(s));
           if (laneFree(lane, s, 28, car) && !inJunction(s)) {
-            car.lane = lane; car.goLane = lane; car.x = LANES[lane]; car.s = s;
+            car.lane = lane; car.goLane = lane; car.x = LANES[lane]; car.s = s; car.sig = 0; car.sigT = 0; car.sigOff = 0;
             car.turning = 0; car.yaw = 0; car.plan = null;
             car.base = (58 + Math.random() * 38) / KMH; car.v = car.base;
             car.colour = CAR_COLOURS[rand(CAR_COLOURS.length)];
@@ -1112,7 +1112,7 @@
           var d = c.s - g.s;
           if (c.turning || d < -20 || d > 90) return;
           c.honked = g.t + 8;
-          if (c.goLane !== c.lane && c.goLane === my && d > -8 && d < 60) { c.goLane = c.lane; c.recentre = true; did = "cut"; }
+          if (c.goLane !== c.lane && c.goLane === my && d > -8 && d < 60) { c.goLane = c.lane; c.recentre = true; c.sig = 0; c.sigOff = 0; did = "cut"; }
           else if (c.lane === my && c.goLane === my && d > 4 && d < 60 && (!block || c.s < block.s)) block = c;
         });
         if (block && !did) {
@@ -1171,6 +1171,7 @@
           if (c.plan && !c.turning && c.s >= c.plan.at - 0.6 && !mustWait) { c.turning = c.plan.dir; c.plan = null; }
           else if (mustWait && c.s >= c.plan.at - 0.6) c.v = 0;
           if (c.turning) {                                     // swinging round into the side road, then gone
+            c.sig = c.turning; c.sigOff = 0;
             c.v = clamp(c.v, 3.5, 6);
             c.yaw = Math.min(Math.PI / 2, (c.yaw || 0) + c.v / 7 * dt);
             c.s += c.v * Math.cos(c.yaw) * dt; c.x += c.turning * c.v * Math.sin(c.yaw) * dt;
@@ -1186,11 +1187,19 @@
           }
           // A car about to turn stays in its turn lane, and a car that is standing still cannot move sideways.
           if (c.plan && c.goLane !== c.lane && Math.abs(c.x - LANES[c.lane]) < 0.4) { c.goLane = c.lane; c.x = LANES[c.lane]; }
+          // Every lane change is signalled: the turn signal comes on first, the car only starts to move
+          // over a second later, and the signal stays on until a moment after it is in its new lane.
           if (c.goLane !== c.lane) {
-            var tx = LANES[c.goLane], drift = 1.3 * Math.min(1, c.v / 3) * dt;
+            c.sig = c.goLane > c.lane ? 1 : -1; c.sigT = (c.sigT || 0) + dt; c.sigOff = 0.6;
+            var tx = LANES[c.goLane], drift = (c.sigT > 1 ? 1.3 : 0) * Math.min(1, c.v / 3) * dt;
             c.x += clamp(tx - c.x, -drift, drift);
             if (Math.abs(tx - c.x) < 0.05) { c.x = tx; c.lane = c.goLane; }
-          } else if (c.recentre) {                             // sent back by your horn: it straightens up in its own lane
+          } else {
+            c.sigT = 0;
+            if (c.plan) { c.sig = c.plan.dir; c.sigOff = 0.3; }      // about to turn off at the junction
+            else if (c.sigOff > 0) c.sigOff -= dt; else c.sig = 0;
+          }
+          if (c.goLane !== c.lane) { /* moving over */ } else if (c.recentre) {                             // sent back by your horn: it straightens up in its own lane
             var home = LANES[c.lane], ease = 1.6 * Math.min(1, c.v / 3) * dt;
             c.x += clamp(home - c.x, -ease, ease);
             if (Math.abs(home - c.x) < 0.05) { c.x = home; c.recentre = false; }
@@ -2181,7 +2190,7 @@
         var dark = night(), col = api.col, i;
         var L = look();
         var grassA = L.grassA, grassB = L.grassB, roadA = L.roadA, roadB = L.roadB, paint = L.paint;
-        var paintC = set.region === "na" ? PL.mix("#f0c230", roadA, dark ? 0.45 : 0.08) : paint;      // North America paints its centre lines yellow
+        var paintC = PL.mix("#f0c230", roadA, dark ? 0.45 : 0.08);      // the centre line, between you and the oncoming traffic, is yellow
         // Worn paint: some stretches of line have faded part of the way, or most of the way, back to tarmac.
         var worn = [[paint, PL.mix(paint, roadA, 0.45), PL.mix(paint, roadA, 0.72)], [paintC, PL.mix(paintC, roadA, 0.45), PL.mix(paintC, roadA, 0.72)]];
         // Broken road: the dark hole, its pale crumbled rim and loose pieces, a crack, and a newer patch of tarmac.
@@ -2403,7 +2412,7 @@
             var jd = jn(k);
             [[-95, lfK - 6], [rhK + 6, 95]].forEach(function (span) {
               if (jd.cross === "two") {                        // two-way: a double line down the middle
-                block(span[0], span[1], -0.3, -0.12, paint); block(span[0], span[1], 0.12, 0.3, paint);
+                block(span[0], span[1], -0.3, -0.12, paintC); block(span[0], span[1], 0.12, 0.3, paintC);
               }
               var lines = jd.cross === "two" ? (half >= 9 ? [-half / 2, half / 2] : []) : [0];   // dashes between lanes going the same way
               lines.forEach(function (zz) { for (var dx = span[0]; dx < span[1] - 4; dx += 10) block(dx, dx + 4, zz - 0.08, zz + 0.08, paint); });
@@ -2667,7 +2676,7 @@
             if (as > s0 + 2 && as < sEnd - 2) things.push({ at: onRoad(as, roadHalfAt(as) + 1.7), limit: limitShown(endsAt + 1), ahead: far(back), na: set.region === "na", unit: set.unit, th: poseAt(as).th });
           });
         }
-        g.cars.forEach(function (c) { if (c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, c.x), car: c, th: poseAt(c.s).th + (c.turning || 0) * (c.yaw || 0), braking: c.v < c.base * 0.6, locked: c === g.lead && g.acc }); });
+        g.cars.forEach(function (c) { if (c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, c.x), car: c, th: poseAt(c.s).th + (c.turning || 0) * (c.yaw || 0), braking: c.v < c.base * 0.6, locked: c === g.lead && g.acc, sig: c.sig && Math.floor(g.t / 0.35) % 2 === 0 ? c.sig : 0 }); });
         g.onc.forEach(function (c) { if (!c.gone && c.s > s0 + 1 && c.s < sEnd - 1) things.push({ at: onRoad(c.s, OPP_LANES[c.lane]), car: c, front: true, th: poseAt(c.s).th + Math.PI }); });
         // A bank of thick fog ahead shows as a pale wall across the road. It thins away as you reach
         // it, while the fog all round you closes in: you drive into it.

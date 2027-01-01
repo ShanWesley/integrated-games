@@ -1000,10 +1000,13 @@
             }
             else if (th.oneway) { var ow = oneWays.take(); place(ow, th.at, th.th); ow.userData.board.scale.x = th.oneway; }
             else if (th.arrows) { var a = arrows.take(); place(a, th.at, th.th); a.userData.paint.color.set(dark ? 0xd9dde3 : 0xf2f2ee); a.userData.marks.forEach(function (mk) { var c = th.dirs[mk.lane]; mk.mesh.visible = c != null && (c === 3 || mk.d === c || (Math.abs(c) === 2 && (mk.d === 0 || mk.d === c / 2))); }); }
-            else if (th.side) { var sc = cars.take(); place(sc, th.at, th.th); dressCar(sc, th.side, false, dark, dark ? 0.4 : 0, th.moving ? 8 : 0); sc.userData.frame.visible = false; }
+            else if (th.side) { var sc = cars.take(); place(sc, th.at, th.th); dressCar(sc, th.side, false, dark, dark ? 0.4 : 0, th.moving ? 8 : 0); sc.userData.frame.visible = false; sc.userData.blinkL.visible = sc.userData.blinkR.visible = false; }
             else if (th.car) {
               var c = cars.take(); place(c, th.at, th.th);
               dressCar(c, th.car.colour, th.braking, dark, dark ? 0.45 : 0, th.front ? 14 : th.car.v); c.userData.frame.visible = !!th.locked;
+              // Its turn signal: an amber lamp at the back corner, made large so that it shows from a distance.
+              c.userData.blinkL.visible = th.sig === -1; c.userData.blinkR.visible = th.sig === 1;
+              c.userData.blinkL.scale.set(2, 2.2, 1.5); c.userData.blinkR.scale.set(2, 2.2, 1.5);
             }
           });
           [cars, trees[0], trees[1], trees[2], poleLights, gantries, signs, arrows, people, bikes, tables, camels, oneWays, cacti, towers, palms, shops, lamps, houses, fogWalls].forEach(function (p) { p.finish(); });
