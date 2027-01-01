@@ -68,10 +68,25 @@
   function pane() { return new THREE.MeshPhysicalMaterial({ color: 0xd8ecf6, roughness: 0.03, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, transmission: 0.88, transparent: true, envMapIntensity: 2.2 }); }
   function skyTex(stops) { var t = tex(512, 1, 1, function (c, s) { c.fillStyle = T.grad(c, 0, 0, 0, s, stops); c.fillRect(0, 0, s, s); }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; }
 
+  // The usual material. Anything hard (wood, paint, glazed pots, stone, metal) gets a clear coat over
+  // its own colour, as on the cars in Drive around, and mirrors the sky. Cloth, plaster and snow
+  // (roughness 0.9 and over) stay matt, and so does anything you can see through this way.
   function std(colour, rough, metal, more) {
-    var o = { color: colour, roughness: rough === undefined ? 0.8 : rough, metalness: metal || 0, envMapIntensity: metal ? 1 : 0.3 }, k;
+    var r = rough === undefined ? 0.8 : rough, o = { color: colour, roughness: r, metalness: metal || 0, envMapIntensity: metal ? 1 : 0.3 }, k;
     for (k in (more || {})) o[k] = more[k];
-    return new THREE.MeshStandardMaterial(o);
+    if (r >= 0.9 || o.transparent || o.emissiveMap) return new THREE.MeshStandardMaterial(o);
+    // (Wood and tiles with a grain get a satin coat: a broad soft sheen, not a hard glint of the sun.)
+    if (o.clearcoat === undefined) { o.clearcoat = o.map ? 0.45 : 0.6; o.clearcoatRoughness = o.map ? 0.34 : 0.1; if (!metal && !(more && more.envMapIntensity !== undefined)) o.envMapIntensity = 0.4; }
+    return new THREE.MeshPhysicalMaterial(o);
+  }
+  // Glass you look through: a drinking glass, a lantern, the rail of a balcony. tint: its colour; through: how much light passes.
+  function clear(tint, through, shine) { return new THREE.MeshPhysicalMaterial({ color: tint, roughness: 0.03, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, transmission: through, transparent: true, depthWrite: false, envMapIntensity: shine || 0.8 }); }
+  // Things outdoors: lawns, leaves, sand, paving, snow with a frozen crust. They are glossy with
+  // dew, rain or ice, so the land outside mirrors the sky the way the room mirrors its window.
+  function outdoors(colour, rough, more) {
+    var o = { color: colour, roughness: rough, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.16, envMapIntensity: 0.5 }, k;
+    for (k in (more || {})) o[k] = more[k];
+    return new THREE.MeshPhysicalMaterial(o);
   }
   function add(scene, geo, mat, x, y, z, shadow) {
     var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
@@ -114,7 +129,7 @@
   }
   function jar(scene, x, z, r, h, glass, inside, lid) {
     cyl(scene, r * 0.86, r * 0.86, h * 0.7, std(inside, 0.9), x, h * 0.36, z);
-    cyl(scene, r, r, h, std(glass, 0.04, 0, { transparent: true, opacity: 0.32, envMapIntensity: 1.6 }), x, h / 2, z, false);
+    cyl(scene, r, r, h, clear(glass, 0.86, 1), x, h / 2, z, false);      // the jar itself is real glass
     cyl(scene, r * 1.04, r * 1.04, h * 0.14, std(lid, 0.45, 0.5), x, h * 1.05, z);
   }
   function books(scene, x, z, turn) {
@@ -145,7 +160,7 @@
     box(scene, 4, h, 12, frameMat, win.x0 + 2, cy, Z); box(scene, 4, h, 12, frameMat, win.x1 - 2, cy, Z);
     box(scene, 3, h, 6, frameMat, cx, cy, Z); box(scene, w, 3, 6, frameMat, cx, win.y0 + 44, Z);
     box(scene, w + 20, 3, 22, frameMat, cx, win.y0 - 1.5, Z + 8);                                     // the sill
-    add(scene, new THREE.PlaneGeometry(w, h), std(0xdfeeff, 0.03, 0, { transparent: true, opacity: 0.1, envMapIntensity: 1.2 }), cx, cy, Z, false);
+    add(scene, new THREE.PlaneGeometry(w, h), clear(0xe6f3fb, 0.95, 0.35), cx, cy, Z, false);      // the glass: you see the garden through it, and the sky shines on it
     return Z;
   }
   function curtain(scene, x, colour, opacity) {
@@ -155,8 +170,8 @@
     var m = add(scene, g, std(colour, 1, 0, { side: THREE.DoubleSide, transparent: opacity < 1, opacity: opacity }), x, 120, -121, false); m.receiveShadow = true;
   }
   function tree(scene, x, y, z, size, leaf, seed) {
-    var r = rnd(seed); cyl(scene, size * 0.08, size * 0.11, size, std(0x5a4030, 1), x, y + size / 2, z, false);
-    for (var i = 0; i < 9; i++) ball(scene, size * (0.3 + r() * 0.22), std(leaf[i % leaf.length], 1), x + (r() - 0.5) * size * 0.7, y + size * (0.85 + r() * 0.5), z + (r() - 0.5) * size * 0.7, false);
+    var r = rnd(seed); cyl(scene, size * 0.08, size * 0.11, size, outdoors(0x5a4030, 0.7, { clearcoat: 0.5 }), x, y + size / 2, z, false);
+    for (var i = 0; i < 9; i++) ball(scene, size * (0.3 + r() * 0.22), outdoors(leaf[i % leaf.length], 0.5, { envMapIntensity: 0.28 }), x + (r() - 0.5) * size * 0.7, y + size * (0.85 + r() * 0.5), z + (r() - 0.5) * size * 0.7, false);
   }
   // A house across the way: clear-coated painted walls, a glazed tile roof, and three windows of
   // real glass in white frames. Behind each pane is the room: dim by day, lit ("glow") at night.
@@ -197,7 +212,7 @@
       oak.bumpMap = oak.map; oak.bumpScale = 0.25; table(scene, oak, 420);
       var tiles = std(0xffffff, 0.16, 0, { map: tileTex("#f1ede2", "#b9b2a2", 8, 16, 4) }); tiles.map.repeat.set(6, 3); tiles.bumpMap = tiles.map; tiles.bumpScale = 0.5;
       wall(scene, tiles, { x0: -96, x1: -6, y0: 14, y1: 150 }, std(0xf4f2ec, 0.4));
-      box(scene, 3000, 4, 3000, std(0x74a860, 1), 0, -420, -1700, false);                                   // the garden outside
+      box(scene, 3000, 4, 3000, outdoors(0x74a860, 0.48), 0, -420, -1700, false);                           // the garden outside: a lawn wet with dew
       tree(scene, -160, -420, -900, 300, [0x3d8a45, 0x57a55a, 0x2f7438], 3); tree(scene, 40, -420, -1300, 360, [0x4c9a50, 0x327a3c], 5); tree(scene, -380, -420, -1500, 380, [0x3d8a45, 0x61ad5f], 9);
       house(scene, -220, -420, -2000, 420, 300, 300, 0xe8dcc6, 0xa5533a);
       scene.add(new THREE.HemisphereLight(0xfff4e0, 0x8a7a66, 0.34));
@@ -222,22 +237,23 @@
       var steel = std(0xe9edf0, 0.25, 0.9);
       box(scene, 900, 5, 7, steel, 0, 26, -180); box(scene, 900, 5, 7, steel, 0, -112, -180);
       for (var p = -4; p <= 4; p++) box(scene, 5, 140, 5, steel, p * 104, -45, -180);
-      add(scene, new THREE.PlaneGeometry(900, 132), std(0xcfeaf2, 0.02, 0, { transparent: true, opacity: 0.16, envMapIntensity: 2 }), 0, -44, -180, false);
-      box(scene, 9000, 4, 1500, std(0xffffff, 1, 0, { map: speckle(5, "#d9c69a", "#f6ebcd", 9000, 30, 6, "#ead9b2") }), 0, -900, -1650, false);   // the beach
-      var sea = add(scene, lumpy(14000, 9000, 180, 4, 9), std(0x1272a8, 0.12, 0.2, { envMapIntensity: 0.9 }), 0, -902, -6900, false);
+      add(scene, new THREE.PlaneGeometry(900, 132), clear(0xcfeaf2, 0.9, 0.7), 0, -44, -180, false);      // the rail is a sheet of real glass
+      box(scene, 9000, 4, 1500, outdoors(0xffffff, 0.62, { map: speckle(5, "#d9c69a", "#f6ebcd", 9000, 30, 6, "#ead9b2"), clearcoat: 0.55, envMapIntensity: 0.4 }), 0, -900, -1650, false);   // the beach: damp sand that shines a little
+      box(scene, 9000, 4.4, 260, outdoors(0xd9c49a, 0.22, { clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1 }), 0, -900, -2280, false);     // the wet strip the waves have just left: it mirrors the sky
+      var sea = add(scene, lumpy(14000, 9000, 180, 4, 9), outdoors(0x1272a8, 0.1, { metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.95 }), 0, -902, -6900, false);
       box(scene, 9000, 3, 60, std(0xffffff, 0.9), 0, -899, -2400, false);                                    // foam where the sea meets the sand
-      box(scene, 9000, 4, 160, std(0x6f7379, 0.9), 0, -896, -1040, false);                                   // the promenade
+      box(scene, 9000, 4, 160, outdoors(0x6f7379, 0.32, { envMapIntensity: 0.6 }), 0, -896, -1040, false);    // the promenade: polished stone
       var r = rnd(6), parasols = [0xe94f37, 0xf6c445, 0x2e86ab, 0xffffff, 0xf08a5d];
-      for (var i = 0; i < 26; i++) { var px = (r() - 0.5) * 2600, pz = -1300 - r() * 900; cyl(scene, 0.1, 46, 16, std(parasols[i % 5], 0.8), px, -850, pz, false); box(scene, 50, 4, 22, std(parasols[(i + 2) % 5], 0.9), px + 40, -894, pz + 20, false); }
+      for (var i = 0; i < 26; i++) { var px = (r() - 0.5) * 2600, pz = -1300 - r() * 900; cyl(scene, 0.1, 46, 16, outdoors(parasols[i % 5], 0.5), px, -850, pz, false); box(scene, 50, 4, 22, std(parasols[(i + 2) % 5], 0.9), px + 40, -894, pz + 20, false); }
       for (var t = 0; t < 9; t++) {                                                                           // palms along the promenade
         var tx = -1200 + t * 300 + r() * 80; cyl(scene, 6, 9, 230, std(0x8a6d4e, 1), tx, -785, -1100, false);
-        for (var f = 0; f < 9; f++) { var fr = ball(scene, 1, std(0x3f8f43, 0.8), tx + Math.cos(f * 0.7) * 44, -672, -1100 + Math.sin(f * 0.7) * 44, false); fr.scale.set(52, 4, 13); fr.rotation.y = -f * 0.7; fr.rotation.z = -0.35; }
+        for (var f = 0; f < 9; f++) { var fr = ball(scene, 1, outdoors(0x3f8f43, 0.45), tx + Math.cos(f * 0.7) * 44, -672, -1100 + Math.sin(f * 0.7) * 44, false); fr.scale.set(52, 4, 13); fr.rotation.y = -f * 0.7; fr.rotation.z = -0.35; }
       }
       for (var s = 0; s < 5; s++) { var sx = -1500 + s * 700 + r() * 300, sz = -3600 - r() * 2600; box(scene, 70, 14, 22, std(0xffffff, 0.5), sx, -894, sz, false); add(scene, new THREE.ConeGeometry(30, 110, 3), std(0xffffff, 0.8), sx, -830, sz, false); }
       scene.add(new THREE.HemisphereLight(0xcfe8ff, 0xc8b48a, 0.41));
       sunLight(scene, 0xfff3d6, 1.9, 240, 420, -330);
       plant(scene, -190, -120, -120, 70, 17, [0x2c7a3d, 0x49a554, 0x6cc06a]); plant(scene, 196, -120, -110, 60, 29, [0x3c8a52, 0x7cc47a, 0x2f6f3f], 0xe6e0d2);
-      cyl(scene, 5, 4, 15, std(0xe8f4f6, 0.03, 0, { transparent: true, opacity: 0.3, envMapIntensity: 2 }), -84, 7.5, -100, false);      // a glass of lemonade
+      cyl(scene, 5, 4, 15, clear(0xe8f4f6, 0.9, 1.2), -84, 7.5, -100, false);      // a glass of lemonade
       cyl(scene, 4.5, 3.7, 11, std(0xf4d35e, 0.2, 0, { transparent: true, opacity: 0.85 }), -84, 5.8, -100);
       var straw = cyl(scene, 0.5, 0.5, 22, std(0xe94f37, 0.5), -82, 12, -100); straw.rotation.z = 0.3;
       var hat = cyl(scene, 13, 14, 7, std(0xe2c58e, 0.9), 78, 3.5, -96); cyl(scene, 26, 26, 0.8, std(0xe2c58e, 0.9), 78, 0.4, -96); hat.castShadow = true;   // a sun hat
@@ -256,13 +272,14 @@
         var d = ball(scene, 1, snow, m[0], 0, m[1]); d.scale.set(m[2] / 2, m[4], m[3] / 2);
         var d2 = ball(scene, 1, snow, m[0] + 9, 0, m[1] + 7); d2.scale.set(m[2] / 3, m[4] * 0.7, m[3] / 3);
       });
-      box(scene, 12000, 4, 9000, snow, 0, -900, -4000, false);                                             // the street far below
-      box(scene, 12000, 3, 190, std(0x2c2f38, 0.6), 0, -897, -1500, false);
+      var crust = outdoors(0xf3f7ff, 0.42, { clearcoat: 0.9, clearcoatRoughness: 0.2, envMapIntensity: 0.8 }), wet = outdoors(0x23262e, 0.2, { clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.3 });      // snow with a frozen crust; wet black streets that mirror the lights
+      box(scene, 12000, 4, 9000, crust, 0, -900, -4000, false);                                            // the ground far below
+      box(scene, 12000, 3, 190, wet, 0, -897, -1500, false);
       var r = rnd(12), walls = ["#3a3f55", "#4a4048", "#454b60", "#56483f", "#3f4558"], lamp = function (c) { return new THREE.MeshBasicMaterial({ color: c }); };
       // Blocks of low buildings, two to four floors, row behind row, with streets between them.
       for (var row = 0; row < 5; row++) {
         var bz = -1750 - row * 620;
-        box(scene, 12000, 3, 190, std(0x23262e, 0.5), 0, -897, bz + 330, false);                            // the street in front of this row
+        box(scene, 12000, 3, 190, wet, 0, -897, bz + 330, false);                                           // the street in front of this row
         for (var b = -9; b <= 9; b++) {
           var w = 250 + r() * 160, h = 150 + r() * 190, bx = b * 330 + r() * 50;
           // Each block is a clear-coated shell whose windows are real glass, round a core of rooms: you see the lit rooms through the panes.
@@ -282,7 +299,7 @@
         }
         for (var c = -10; c <= 10; c++) {                                                                     // cars, headlights one way and tail lights the other
           var cx = c * 270 + r() * 160, away = c % 2 === 0, cz = bz + (away ? 300 : 360);
-          box(scene, 90, 28, 42, std([0x8a2f2f, 0x2f4a6a, 0x3a3a3a, 0xd9d9d9][(c + 10) % 4], 0.35), cx, -882, cz, false);
+          box(scene, 90, 28, 42, outdoors([0x8a2f2f, 0x2f4a6a, 0x3a3a3a, 0xd9d9d9][(c + 10) % 4], 0.4, { metalness: 0.22, clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 1 }), cx, -882, cz, false);      // lacquered, like the cars in Drive around
           box(scene, 6, 8, 36, lamp(away ? 0xff3b30 : 0xfff6d8), cx + (away ? -46 : 46), -884, cz, false);
         }
       }
@@ -298,7 +315,7 @@
       sunLight(scene, 0x8fa4e8, 0.28, -200, 380, -260);
       var room = new THREE.PointLight(0xffb070, 1.5, 900, 1.4); room.position.set(30, 130, 230); scene.add(room);     // warm light from the room behind you
       mug(scene, -72, -64, 0xb03a2e, 0x3a2114);
-      cyl(scene, 6, 6, 14, std(0xdfe6ee, 0.05, 0, { transparent: true, opacity: 0.3 }), 70, 7, -66, false);            // a candle lantern
+      cyl(scene, 6, 6, 14, clear(0xdfe6ee, 0.88, 1), 70, 7, -66, false);            // a candle lantern
       cyl(scene, 3, 3, 7, std(0xf6efe0, 0.6), 70, 3.5, -66); ball(scene, 1.5, new THREE.MeshBasicMaterial({ color: 0xffd27a }), 70, 9, -66, false);
       var flame = new THREE.PointLight(0xffa64d, 0.9, 150, 1.6); flame.position.set(70, 10, -66); scene.add(flame); look.glows.push([70, 9, -66, 16, "255,190,110"]);
     },
@@ -308,7 +325,7 @@
       var plaster = std(0xc9d8c5, 0.95, 0, { bumpMap: speckle(2, "#606060", "#a0a0a0", 14000, 4, 2), bumpScale: 0.3 });
       wall(scene, plaster, { x0: -74, x1: 74, y0: 12, y1: 170 }, std(0xf7f6f0, 0.4));
       box(scene, 900, 6, 600, std(0xffffff, 0.55, 0, { map: woodTex({ base: "#c8a47a", vary: 0.14, board: 30, seed: 2, down: true }, 3, 2) }), 0, -123, 100);   // floorboards
-      box(scene, 4000, 4, 4000, std(0x7fb565, 1), 0, -420, -2200, false);
+      box(scene, 4000, 4, 4000, outdoors(0x7fb565, 0.48), 0, -420, -2200, false);                           // the lawn, wet with dew
       var greens = [0x3d8a45, 0x57a55a, 0x2f7438, 0x6ab862];
       tree(scene, -200, -420, -800, 330, greens, 3); tree(scene, 180, -420, -1000, 380, greens, 7); tree(scene, -40, -420, -1500, 420, greens, 11); tree(scene, 420, -420, -1600, 400, greens, 13); tree(scene, -520, -420, -1300, 360, greens, 17);
       house(scene, 120, -420, -2100, 460, 320, 320, 0xefe4cf, 0xb0573c); house(scene, -640, -420, -2300, 420, 300, 300, 0xdfe6ea, 0x59636e);
@@ -330,10 +347,10 @@
       var Z = wall(scene, plaster, { x0: -74, x1: 74, y0: 12, y1: 170 }, std(0xe6e0d8, 0.45));
       box(scene, 900, 6, 600, std(0xffffff, 0.6, 0, { map: woodTex({ base: "#6f5038", vary: 0.14, board: 30, seed: 2, down: true }, 3, 2) }), 0, -123, 100);
       var snow = std(0xdfe8fb, 0.9);
-      add(scene, lumpy(5000, 5000, 60, 8, 14), snow, 0, -420, -2700, false);
+      add(scene, lumpy(5000, 5000, 60, 8, 14), outdoors(0xdfe8fb, 0.42, { clearcoat: 0.9, clearcoatRoughness: 0.2, envMapIntensity: 0.8 }), 0, -420, -2700, false);      // snow with a frozen crust that catches the moon
       var sill = ball(scene, 1, snow, 0, 13, Z - 8, false); sill.scale.set(78, 5, 9);                        // snow on the sill outside
       house(scene, -260, -420, -1300, 420, 300, 320, 0x3c3f55, 0xe6edf8, 0xffc978); house(scene, 330, -420, -1700, 460, 330, 320, 0x45394a, 0xe6edf8, 0xffd08a); house(scene, -40, -420, -2500, 480, 320, 320, 0x353a52, 0xe6edf8, 0xffc060);
-      for (var t = 0; t < 10; t++) add(scene, new THREE.ConeGeometry(90, 330, 9), std(0xcfdaf0, 0.9), -900 + t * 200, -260, -900 - (t % 3) * 260, false);
+      for (var t = 0; t < 10; t++) add(scene, new THREE.ConeGeometry(90, 330, 9), outdoors(0xcfdaf0, 0.5), -900 + t * 200, -260, -900 - (t % 3) * 260, false);
       var frost = tex(512, 1, 1, function (c, s) {                                                           // frost creeping in from the corners of the glass
         var r = rnd(5); for (var i = 0; i < 900; i++) { var edge = r() < 0.5, x = edge ? (r() < 0.5 ? r() * r() * s * 0.5 : s - r() * r() * s * 0.5) : r() * s, y = edge ? r() * s : s - r() * r() * s * 0.5; T.glow(c, x, y, 6 + r() * 16, "232,241,255", 0.2); }
       });
@@ -400,7 +417,16 @@
         c.drawImage(gl.domElement, 0, 0, pxW, pxH);
         // Colour grading: the photograph is laid softly over itself, which deepens the darks, lifts
         // the lights and makes the colours a little richer.
-        c.save(); c.globalCompositeOperation = "soft-light"; c.globalAlpha = 0.26; c.drawImage(gl.domElement, 0, 0, pxW, pxH); c.restore();
+        c.save(); c.globalCompositeOperation = "soft-light"; c.globalAlpha = 0.26; c.drawImage(gl.domElement, 0, 0, pxW, pxH);
+        // Then a wash of tone (warm from above and cool below by day, cool blue at night), and the corners eased darker.
+        var night = id.indexOf("winter") > 0, tone = c.createLinearGradient(0, 0, 0, pxH);
+        if (night) { tone.addColorStop(0, "rgba(126,146,226,0.16)"); tone.addColorStop(1, "rgba(18,22,58,0.2)"); }
+        else { tone.addColorStop(0, "rgba(255,230,186,0.2)"); tone.addColorStop(0.55, "rgba(255,240,220,0.05)"); tone.addColorStop(1, "rgba(50,62,104,0.14)"); }
+        c.globalAlpha = 1; c.fillStyle = tone; c.fillRect(0, 0, pxW, pxH);
+        var rim = c.createRadialGradient(pxW / 2, pxH * 0.48, Math.min(pxW, pxH) * 0.4, pxW / 2, pxH * 0.5, Math.max(pxW, pxH) * 0.85);
+        rim.addColorStop(0, "rgba(66,58,82,0)"); rim.addColorStop(1, "rgba(66,58,82,0.26)");
+        c.globalCompositeOperation = "multiply"; c.fillStyle = rim; c.fillRect(0, 0, pxW, pxH);
+        c.restore();
         var spot = function (p) { var v = new THREE.Vector3(p[0], p[1], p[2]).project(cam); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; };
         var edge = spot([0, 0, -125]).y;
         if (window.Only3D) window.Only3D.good("rooms");

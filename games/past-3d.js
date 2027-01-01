@@ -116,6 +116,9 @@
   // ================= The picture =================
   function make() {
     var THREE = window.THREE, K = window.WallPOV.kit, M = K.M, C = K.C, lit = K.lit;
+    // Everything hard in the home is clear-coated and mirrors the rooms round it (see M in wall-pov.js).
+    // "shine" collects those materials; they are given an all-round picture of the floor you are on.
+    var shine = []; K.sink(shine);
     var gl = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     gl.outputEncoding = THREE.sRGBEncoding; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
     var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 8, 4000);
@@ -144,9 +147,9 @@
 
     // ---- Floors, ceilings and walls
     function floor(f, r, mat) { var m = bx(r, f * FLOOR - (f ? 28 : 6), f * FLOOR, mat); if (f) bx(r, CEIL - 2, CEIL, paint("#f8f6f1")); return m; }
-    var wood = function (r) { return M("#ffffff", { tex: "wood", rx: Math.max(1, Math.round((r[2] - r[0]) / 150)), ry: Math.max(1, Math.round((r[3] - r[1]) / 110)), rough: 0.42 }); };
+    var wood = function (r) { return M("#ffffff", { tex: "wood", rx: Math.max(1, Math.round((r[2] - r[0]) / 150)), ry: Math.max(1, Math.round((r[3] - r[1]) / 110)), rough: 0.36, coat: 1, env: 0.4 }); };      // varnished boards
     function carpet(css, r) { return M(css, { tex: "cloth", rx: Math.round((r[2] - r[0]) / 60), ry: Math.round((r[3] - r[1]) / 60), bump: 0.3, rough: 1 }); }
-    var tileMat = new THREE.MeshStandardMaterial({ map: tiles(8, 8), roughness: 0.3 });
+    var tileMat = M("#ffffff", { rough: 0.2, coat: 1, env: 0.4 }); tileMat.map = tiles(8, 8);      // glazed tiles
     [[0, 0, 700, 500], [0, 500, 1200, 900]].forEach(function (r) { floor(0, r, wood(r)); });
     floor(0, [700, 0, 1200, 500], tileMat);
     floor(1, [0, 0, 600, 500], carpet("#9db3c7", [0, 0, 600, 500])); floor(1, [600, 0, 1200, 500], carpet("#d9b3a6", [600, 0, 1200, 500]));
@@ -177,7 +180,7 @@
     });
 
     // ---- The stairs: fifteen white steps with wooden treads, and the yellow line down the middle
-    var treadMat = M("#ffffff", { tex: "wood", rx: 1, ry: 2, rough: 0.45 });
+    var treadMat = M("#ffffff", { tex: "wood", rx: 1, ry: 2, rough: 0.4, coat: 1, env: 0.35 });
     for (var i = 0; i < STAIR.steps; i++) {
       var sx = STAIR.x0 + i * STAIR.run, top = (i + 1) * STAIR.rise;
       bx([sx, STAIR.y0, sx + STAIR.run, STAIR.y1], 0, top - 3, white);
@@ -191,7 +194,7 @@
     // a handrail up the open side, and glass rails round the stairwell upstairs
     var railLen = Math.sqrt(420 * 420 + 300 * 300), rail = mesh(BOX, oak); rail.scale.set(railLen, 5, 6); rail.position.set(610, 95 + 160, STAIR.y0 + 3); rail.rotation.z = Math.atan2(300, 420);
     for (var ps = 0; ps < STAIR.steps; ps += 2) bx([STAIR.x0 + ps * 28 + 11, STAIR.y0 + 1, STAIR.x0 + ps * 28 + 15, STAIR.y0 + 5], (ps + 1) * 20, (ps + 1) * 20 + 86, white);
-    var glass = new THREE.MeshStandardMaterial({ color: 0xcfe6ee, transparent: true, opacity: 0.28, roughness: 0.1, depthWrite: false });
+    var glass = M("#cfe6ee", { glass: 0.84, env: 0.9 });  // real glass: you see through it, and the room shines on it
     RAILS.forEach(function (q) {
       var flat = q[1] === q[3];
       bx(flat ? [q[0], q[1] - 3, q[2], q[1] + 3] : [q[0] - 3, q[1], q[0] + 3, q[3]], FLOOR + 92, FLOOR + 97, oak);
@@ -199,6 +202,7 @@
       [[q[0], q[1]], [q[2], q[3]]].forEach(function (e) { bx([e[0] - 3.5, e[1] - 3.5, e[0] + 3.5, e[1] + 3.5], FLOOR, FLOOR + 97, white); });
     });
 
+    var windowGlass = M("#e6f3fa", { glass: 0.92 });
     // ---- Windows, lamps and pictures
     // side: which wall it is on ("n", "s", "e" or "w"); at: how far along that wall; sill: height of its middle.
     function win(f, side, at, w, h, mid) {
@@ -207,6 +211,7 @@
       else if (side === "w") { o.position.set(6.5, base, at); o.rotation.y = Math.PI / 2; } else { o.position.set(1193.5, base, at); o.rotation.y = -Math.PI / 2; }
       var dayM = lit("winDay"), nightM = lit("winNight"), pane = mesh(new THREE.PlaneGeometry(w, h), dayM, o); pane.receiveShadow = false; pane.position.z = 0.4;
       swaps.push([pane, dayM, nightM]);
+      var sheet = mesh(new THREE.PlaneGeometry(w, h), windowGlass, o); sheet.receiveShadow = false; sheet.position.z = 0.9; sheet.renderOrder = 2;      // the glass in front of the view
       function B(bw, bh, bd, x, y, z) { var m = mesh(BOX, white, o); m.scale.set(bw, bh, bd); m.position.set(x, y, z); }
       B(w + 8, 4, 5, 0, h / 2 + 2, 1); B(w + 8, 4, 5, 0, -h / 2 - 2, 1); B(4, h, 5, -w / 2 - 2, 0, 1); B(4, h, 5, w / 2 + 2, 0, 1); B(2.5, h, 3, 0, 0, 1); B(w + 16, 3, 12, 0, -h / 2 - 5, 4);
     }
@@ -356,6 +361,26 @@
     trailGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(TRAIL_MAX * 18), 3).setUsage(THREE.DynamicDrawUsage));
     var trail = new THREE.Mesh(trailGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })); trail.frustumCulled = false; scene.add(trail);
 
+    // ================= What the shiny things mirror =================
+    // One small all-round picture of the home is taken from the middle of the hall on each floor,
+    // by day and by night (four in all, each taken once and kept). Every clear-coated or glass
+    // thing mirrors the one for the floor you are on.
+    var cubeRT = new THREE.WebGLCubeRenderTarget(96, { format: THREE.RGBFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    var cubeCam = new THREE.CubeCamera(8, 3000, cubeRT), pmrem = new THREE.PMREMGenerator(gl), envs = {}, envKey = "";
+    function mirror(dark, fl) {
+      var key = (dark ? "n" : "d") + fl;
+      if (key === envKey) return;
+      if (!envs[key]) {
+        var hide = [me.root, flag, marker, trail].concat(ghosts.map(function (g) { return g.root; }), arrows.map(function (a) { return a.a; }), arrows.map(function (a) { return a.rim; })), was = hide.map(function (o) { return o.visible; });
+        hide.forEach(function (o) { o.visible = false; });
+        cubeCam.position.set(600, fl * FLOOR + 150, 600); cubeCam.update(gl, scene);
+        envs[key] = pmrem.fromCubemap(cubeRT.texture);
+        hide.forEach(function (o, i) { o.visible = was[i]; });
+      }
+      envKey = key;
+      shine.forEach(function (m) { m.envMap = envs[key].texture; m.envMapIntensity = m.userData.envK; m.needsUpdate = true; });
+    }
+
     // ================= Light, camera and the finished picture =================
     var wasDark = null, size = "", cam = null, lampFloor = -1;
     function light(dark, h) {
@@ -369,6 +394,7 @@
       }
       var fl = h > FLOOR / 2 ? 1 : 0;
       if (fl !== lampFloor) { lampFloor = fl; lamps.forEach(function (l, k) { var at = LAMP_AT[fl][k]; l.position.set(at[0], at[1], at[2]); l.intensity = dark ? 0.8 : 0; }); }
+      mirror(dark, fl);
     }
     // The camera stays inside the home: it comes closer when a wall is behind you. "room" asks
     // the game whether a point can be stood on (and gives the floor height there).
@@ -388,7 +414,8 @@
       camera.lookAt(m.x + dx * (130 + close * 0.3), m.h + 118 - close * 0.14, m.y + dy * (130 + close * 0.3));
       return cam.d;
     }
-    var wide = 0;
+    var wide = 0, gradeKey = "", gradeTone = null, gradeEdge = null;
+    K.sink(null);
     return {
       // Throws this view's graphics away (see only-3d.js): the next one is built afresh.
       kill: function () { try { gl.dispose(); if (gl.forceContextLoss) gl.forceContextLoss(); } catch (e) {} },
@@ -448,8 +475,22 @@
         sun.position.set(m.x + 150, m.h + 430, m.y + 130); sun.target.position.set(m.x, m.h, m.y); sun.target.updateMatrixWorld();
         gl.render(scene, camera);
         ctx.drawImage(gl.domElement, -wide, 0, fw, h);
-        // a last touch of colour over the picture: warm by day, cool blue at night
-        ctx.save(); ctx.globalCompositeOperation = "soft-light"; ctx.fillStyle = s.dark ? "rgba(70,90,190,0.26)" : "rgba(255,232,190,0.14)"; ctx.fillRect(-wide, 0, fw, h); ctx.restore();
+        // Colour grading, as in the other games. First the picture is laid softly over itself, which
+        // deepens the darks, lifts the lights and makes every colour richer. Then a wash of tone
+        // (warm from above and cool below by day, cool blue at night), and the corners eased darker.
+        ctx.save();
+        ctx.globalCompositeOperation = "soft-light"; ctx.globalAlpha = s.dark ? 0.22 : 0.32; ctx.drawImage(gl.domElement, -wide, 0, fw, h);
+        var gk = fw + "x" + h + (s.dark ? "n" : "d");
+        if (gk !== gradeKey) {
+          gradeKey = gk; gradeTone = ctx.createLinearGradient(0, 0, 0, h);
+          if (s.dark) { gradeTone.addColorStop(0, "rgba(110,130,220,0.3)"); gradeTone.addColorStop(1, "rgba(18,22,58,0.3)"); }
+          else { gradeTone.addColorStop(0, "rgba(255,230,186,0.26)"); gradeTone.addColorStop(0.55, "rgba(255,240,220,0.08)"); gradeTone.addColorStop(1, "rgba(50,62,104,0.16)"); }
+          gradeEdge = ctx.createRadialGradient(w / 2, h * 0.48, Math.min(fw, h) * 0.36, w / 2, h * 0.5, Math.max(fw, h) * 0.82);
+          gradeEdge.addColorStop(0, "rgba(66,58,82,0)"); gradeEdge.addColorStop(1, "rgba(66,58,82,0.3)");
+        }
+        ctx.globalAlpha = 1; ctx.fillStyle = gradeTone; ctx.fillRect(-wide, 0, fw, h);
+        ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = gradeEdge; ctx.fillRect(-wide, 0, fw, h);
+        ctx.restore();
         return true;
       },
       resetCamera: function () { cam = null; },

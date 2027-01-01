@@ -122,10 +122,10 @@
       c.fillStyle = "#23262a"; c.font = "700 30px Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
       [[12, 0, -80], [3, 82, 0], [6, 0, 82], [9, -82, 0]].forEach(function (n) { c.fillText(String(n[0]), m + n[1], m + n[2] + 2); });
     }],
-    winDay: [128, 128, function (c, w, h) { windowView(c, w, h, ["#9fd2f0", "#e6f5fb"], "#7fb777", "#5e9c62", false); }],
-    winNight: [128, 128, function (c, w, h) { windowView(c, w, h, ["#0d1630", "#27335c"], "#16263a", "#101c2c", true); }],
-    winSnowDay: [128, 128, function (c, w, h) { windowView(c, w, h, ["#c3ccd6", "#e9eef2"], "#f4f7fa", "#dfe6ec", false); }],
-    winSnowNight: [128, 128, function (c, w, h) { windowView(c, w, h, ["#0e1730", "#2a3556"], "#b9c4d6", "#8f9db4", true); }],
+    winDay: [256, 256, function (c, w, h) { windowView(c, w, h, ["#9fd2f0", "#e6f5fb"], "#7fb777", "#5e9c62", false); }],
+    winNight: [256, 256, function (c, w, h) { windowView(c, w, h, ["#0d1630", "#27335c"], "#16263a", "#101c2c", true); }],
+    winSnowDay: [256, 256, function (c, w, h) { windowView(c, w, h, ["#c3ccd6", "#e9eef2"], "#f4f7fa", "#dfe6ec", false); }],
+    winSnowNight: [256, 256, function (c, w, h) { windowView(c, w, h, ["#0e1730", "#2a3556"], "#b9c4d6", "#8f9db4", true); }],
     skyDay: [8, 256, function (c, w, h) { sky(c, w, h, "#3f8fdc", "#cfe8fb", "#b8d4c0"); }],
     skyWinter: [8, 256, function (c, w, h) { sky(c, w, h, "#8e9db0", "#dfe6ee", "#e4e9ee"); }],
     skyNight: [8, 256, function (c, w, h) { sky(c, w, h, "#060a1c", "#243055", "#1a2238"); }],
@@ -141,11 +141,33 @@
     floorsNight: [64, 128, function (c, w, h, r) { c.fillStyle = "#000000"; c.fillRect(0, 0, w, h); for (var y = 1; y < h; y += 12) for (var x = 0; x < w; x += 10) { var q = r(); if (q < 0.46) { c.fillStyle = q < 0.27 ? "#ffd98a" : (q < 0.38 ? "#fff0c8" : "#cfe4ff"); c.fillRect(x, y + 1, 9, 9); c.fillStyle = "rgba(0,0,0,0.35)"; c.fillRect(x, y + 7, 9, 3); } } }],
     flake: [32, 32, function (c) { var g = c.createRadialGradient(16, 16, 0, 16, 16, 15); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.5, "rgba(255,255,255,0.8)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, 32, 32); }]
   };
+  // The view through a window: sky, a hill with trees, and a pond at the foot of the hill that
+  // mirrors all of it, so the land outdoors shines like the room does. Everything is shaded from
+  // a lit side to a shadowed side, and the leaves and the water carry small bright glints.
   function windowView(c, w, h, skyCols, hill, tree, moon) {
-    var g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, skyCols[0]); g.addColorStop(1, skyCols[1]); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    if (moon) { c.fillStyle = "#f3efd8"; c.beginPath(); c.arc(w * 0.72, h * 0.24, 8, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = hill; c.beginPath(); c.moveTo(0, h); c.lineTo(0, h * 0.7); c.quadraticCurveTo(w * 0.3, h * 0.52, w * 0.6, h * 0.7); c.quadraticCurveTo(w * 0.8, h * 0.8, w, h * 0.66); c.lineTo(w, h); c.fill();
-    c.fillStyle = tree; [[0.18, 0.7, 15], [0.42, 0.74, 19], [0.8, 0.76, 16]].forEach(function (t) { c.beginPath(); c.arc(w * t[0], h * t[1], t[2], 0, Math.PI * 2); c.fill(); });
+    var k = w / 128, shore = h * 0.8;
+    function shadeOf(css, t) { var a = new THREE.Color(css).lerp(new THREE.Color(t > 0 ? "#ffffff" : "#000000"), Math.abs(t)); return "#" + a.getHexString(); }
+    function land(c2) {
+      var g = c2.createLinearGradient(0, 0, 0, shore); g.addColorStop(0, skyCols[0]); g.addColorStop(1, skyCols[1]); c2.fillStyle = g; c2.fillRect(0, 0, w, shore);
+      if (moon) { c2.fillStyle = "#f3efd8"; c2.beginPath(); c2.arc(w * 0.72, h * 0.2, 8 * k, 0, Math.PI * 2); c2.fill(); }
+      else { var sunG = c2.createRadialGradient(w * 0.74, h * 0.16, 0, w * 0.74, h * 0.16, 30 * k); sunG.addColorStop(0, "rgba(255,250,225,0.95)"); sunG.addColorStop(0.25, "rgba(255,246,210,0.5)"); sunG.addColorStop(1, "rgba(255,246,210,0)"); c2.fillStyle = sunG; c2.fillRect(0, 0, w, shore); }
+      var hg = c2.createLinearGradient(0, h * 0.5, 0, shore); hg.addColorStop(0, shadeOf(hill, 0.2)); hg.addColorStop(1, shadeOf(hill, -0.14)); c2.fillStyle = hg;
+      c2.beginPath(); c2.moveTo(0, shore); c2.lineTo(0, h * 0.62); c2.quadraticCurveTo(w * 0.3, h * 0.46, w * 0.6, h * 0.62); c2.quadraticCurveTo(w * 0.8, h * 0.7, w, h * 0.58); c2.lineTo(w, shore); c2.fill();
+      [[0.18, 0.62, 15], [0.42, 0.66, 19], [0.8, 0.67, 16]].forEach(function (t) {
+        var x = w * t[0], y = h * t[1], r = t[2] * k, tg = c2.createRadialGradient(x + r * 0.35, y - r * 0.4, r * 0.1, x, y, r); tg.addColorStop(0, shadeOf(tree, 0.34)); tg.addColorStop(0.55, tree); tg.addColorStop(1, shadeOf(tree, -0.3));
+        c2.fillStyle = shadeOf(tree, -0.45); c2.fillRect(x - 1.2 * k, y + r * 0.6, 2.4 * k, shore - y - r * 0.6);
+        c2.fillStyle = tg; c2.beginPath(); c2.arc(x, y, r, 0, Math.PI * 2); c2.fill();
+        c2.fillStyle = "rgba(255,255,255," + (moon ? 0.16 : 0.34) + ")"; c2.beginPath(); c2.ellipse(x + r * 0.32, y - r * 0.42, r * 0.3, r * 0.16, -0.6, 0, Math.PI * 2); c2.fill();      // the gloss on the leaves
+      });
+    }
+    land(c);
+    // The pond: the same picture turned over, squeezed, a little darker, with ripples across it.
+    var cv = document.createElement("canvas"); cv.width = w; cv.height = h; land(cv.getContext("2d"));
+    c.save(); c.translate(0, shore); c.scale(1, -(h - shore) / (shore * 0.5)); c.drawImage(cv, 0, shore * 0.5, w, shore * 0.5, 0, -shore * 0.5, w, shore * 0.5); c.restore();
+    var wg = c.createLinearGradient(0, shore, 0, h); wg.addColorStop(0, moon ? "rgba(8,14,34,0.3)" : "rgba(40,80,110,0.2)"); wg.addColorStop(1, moon ? "rgba(6,10,26,0.62)" : "rgba(30,70,110,0.5)"); c.fillStyle = wg; c.fillRect(0, shore, w, h - shore);
+    for (var i = 0; i < 9; i++) { c.fillStyle = "rgba(255,255,255," + (moon ? 0.1 : 0.22) + ")"; c.fillRect(w * (0.08 + ((i * 37) % 80) / 100), shore + 3 * k + i * (h - shore - 5 * k) / 9, w * (0.06 + (i % 3) * 0.05), 0.9 * k); }
+    c.fillStyle = moon ? "rgba(243,239,216,0.5)" : "rgba(255,250,225,0.6)"; for (var j = 0; j < 5; j++) c.fillRect(w * 0.72 - (7 - j) * k, shore + (2 + j * 4.4) * k, (14 - j * 2) * k, 1.1 * k);      // the sun or the moon lying on the water
+    c.fillStyle = shadeOf(hill, -0.3); c.fillRect(0, shore - 0.8 * k, w, 1.6 * k);
   }
   function sky(c, w, h, top, horizon, below) { var g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, top); g.addColorStop(0.5, horizon); g.addColorStop(0.52, below); g.addColorStop(1, below); c.fillStyle = g; c.fillRect(0, 0, w, h); }
 
@@ -160,10 +182,22 @@
   }
   function C(css) { return new THREE.Color(css).convertSRGBToLinear(); }
   // A material. o.tex: a texture from the list above; o.bump: how rough it looks; o.glow: its own light.
+  // Everything hard (wood, paint, stone, metal, plastic, leaves) gets a clear coat, as on the cars
+  // in Drive around: a glossy layer over its own colour that catches the light and mirrors the room.
+  // Cloth, knitting, skin, snow and plastered walls stay matt (walls fill most of the picture, and
+  // a coat on them would slow every frame for little gain). o.coat sets
+  // the coat yourself (0: none). o.glass: real glass, which you see through and which reflects.
+  // o.env: how strongly it mirrors the room. Whatever mirrors the room is put on the "sink" list of
+  // the picture being built, which gives it the all-round picture of the room once that is taken.
+  var SOFT = { cloth: 1, knit: 1, denim: 1, skin: 1, snow: 1, plaster: 1 }, sink = null;
   function M(css, o) {
     o = o || {};
-    var m = o.coat ? new THREE.MeshPhysicalMaterial({ color: C(css), roughness: o.rough === undefined ? 0.9 : o.rough, metalness: o.metal || 0, clearcoat: o.coat, clearcoatRoughness: 0.08 })      // a hard, glossy clear coat over the top
-      : new THREE.MeshStandardMaterial({ color: C(css), roughness: o.rough === undefined ? 0.9 : o.rough, metalness: o.metal || 0 });
+    var rough = o.rough === undefined ? 0.9 : o.rough, m;
+    var coat = o.coat !== undefined ? o.coat : (SOFT[o.tex] || o.glow || o.alpha ? 0 : 0.6);
+    if (o.glass) m = new THREE.MeshPhysicalMaterial({ color: C(css), roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, transmission: o.glass, transparent: true, depthWrite: false });
+    else if (coat) m = new THREE.MeshPhysicalMaterial({ color: C(css), roughness: rough, metalness: o.metal || 0, clearcoat: coat, clearcoatRoughness: 0.08 });
+    else m = new THREE.MeshStandardMaterial({ color: C(css), roughness: rough, metalness: o.metal || 0 });
+    if (sink && (o.glass || coat || o.metal || o.env)) { m.userData.envK = o.env !== undefined ? o.env : (o.glass ? 0.55 : (o.metal ? 0.9 : 0.28)); sink.push(m); }
     if (o.tex) { m.map = T(o.tex, o.rx, o.ry); if (o.bump) { m.bumpMap = m.map; m.bumpScale = o.bump; } }
     if (o.glow) { m.emissive = C(o.glow); m.emissiveIntensity = o.glowK === undefined ? 1 : o.glowK; }
     if (o.alpha) { m.transparent = true; m.opacity = o.alpha; }
@@ -189,7 +223,8 @@
 
   function make(W, H) {
     var THREE = window.THREE;
-    var shineMats = [];                                    // things outdoors that reflect the sky (the glass towers): given the all-round picture when it is taken
+    var shineMats = [];                                    // everything that mirrors the room or the sky: given the all-round picture when it is taken
+    sink = shineMats;
     var gl = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: false });
     gl.outputEncoding = THREE.sRGBEncoding; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
     var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, W / H, 3, 14000);
@@ -233,6 +268,7 @@
     // ================= The room =================
     var room = null, roomKey = "";
     function buildRoom(id, paper) {
+      sink = shineMats;
       var g = new THREE.Group(), R = { group: g, swaps: [], glows: [], shine: false, under: [], dayOnly: [], snow: null, hands: null, lampAt: [0, 250, -180], day: [0.8, 0.55], night: [0.42, 0.1, 0.95], sunAt: [140, 320, 120] };
       var kind = id.indexOf("balcony") === 0 ? "balcony" : (id.indexOf("bedroom") === 0 ? "bedroom" : (id === "plain" ? "plain" : "home")), winter = id.indexOf("winter") > 0;
       R.kind = kind; R.winter = winter;
@@ -248,6 +284,7 @@
         var o = new THREE.Group(); o.position.set(x, y, z); o.rotation.y = ry || 0; g.add(o);
         var dayM = lit(dayKey), nightM = lit(nightKey), pane = mesh(new THREE.PlaneGeometry(w, h), dayM, o, false); pane.receiveShadow = false; pane.position.z = 0.4;
         R.swaps.push([pane, dayM, nightM]);
+        var glassPane = mesh(new THREE.PlaneGeometry(w, h), M("#e6f3fa", { glass: 0.92 }), o, false); glassPane.receiveShadow = false; glassPane.position.z = 0.9; glassPane.renderOrder = 2;      // the glass itself: you see the view through it, and the room shines on it
         var white = M("#f7f6f2", { rough: 0.6 });
         B(w + 8, 4, 5, white, 0, h / 2 + 2, 1, o); B(w + 8, 4, 5, white, 0, -h / 2 - 2, 1, o); B(4, h, 5, white, -w / 2 - 2, 0, 1, o); B(4, h, 5, white, w / 2 + 2, 0, 1, o);
         B(2.5, h, 3, white, 0, 0, 1, o); B(w, 2.5, 3, white, 0, 0, 1, o); B(w + 16, 3, 12, white, 0, -h / 2 - 5, 4, o);
@@ -284,7 +321,7 @@
         var pot = mesh(new THREE.CylinderGeometry(15, 11, 28, 20), M("#d7d0c4", { rough: 0.7 }), o); pot.position.y = 14;
         var leaf = M(winter && kind === "balcony" ? "#7f9a86" : "#3f9a62", { rough: 0.8 });
         for (var i = 0; i < 9; i++) { var a = i / 9 * Math.PI * 2, l = mesh(SPH, leaf, o); l.scale.set(5.5, 26, 2); l.position.set(Math.cos(a) * 11, 50, Math.sin(a) * 11); l.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); }
-        if (winter && kind === "balcony") { var cap = mesh(SPH, M("#ffffff"), o); cap.scale.set(15, 4, 15); cap.position.y = 29; }
+        if (winter && kind === "balcony") { var cap = mesh(SPH, M("#ffffff", { coat: 0 }), o); cap.scale.set(15, 4, 15); cap.position.y = 29; }
       }
       function floorLamp(x, z) {
         var metal = M("#3a3d41", { rough: 0.4, metal: 0.6 }), shade = M("#f3e9d2", { glow: "#ffd9a0", glowK: 0 });
@@ -372,11 +409,12 @@
         B(2, 265, 420, render, -261, 132.5, 10, g, false); B(2, 265, 420, render, 261, 132.5, 10, g, false); B(520, 265, 2, render, 0, 132.5, 221, g, false);
         var rail = M("#30373e", { rough: 0.4, metal: 0.5 });
         B(520, 5, 7, rail, 0, 103, -198); B(520, 4, 5, rail, 0, 8, -198); for (var rx = -258; rx <= 258; rx += 86) B(4, 100, 4, rail, rx, 52, -198);
-        B(516, 88, 0.8, M("#cfe6f2", { alpha: 0.22, rough: 0.1 }), 0, 55, -198, g, false);
-        if (winter) B(520, 2.6, 8, M("#ffffff"), 0, 106.5, -198, g, false);
+        B(516, 88, 0.8, M("#cfe6f2", { glass: 0.86, env: 0.9 }), 0, 55, -198, g, false).renderOrder = 2;      // the rail is a sheet of real glass
+        if (winter) B(520, 2.6, 8, M("#ffffff", { coat: 0 }), 0, 106.5, -198, g, false);
         var skyDay = lit(winter ? "skyWinter" : "skyDay"), skyNight = lit("skyNight"); skyDay.side = skyNight.side = THREE.BackSide; skyDay.fog = skyNight.fog = false;
         var dome = mesh(SPH, skyDay, g, false); dome.scale.set(9000, 9000, 9000); dome.receiveShadow = false; R.swaps.push([dome, skyDay, skyNight]);
-        B(20000, 2, 20000, M(winter ? "#e9eef2" : "#86b381"), 0, -900, -3000, g, false);
+        // The land far below is glossy too: wet grass after rain in summer, hard frozen snow in winter. It mirrors the sky and the towers.
+        B(20000, 2, 20000, M(winter ? "#e9eef2" : "#7fb07a", { rough: winter ? 0.3 : 0.38, coat: 1, env: winter ? 0.6 : 0.5 }), 0, -900, -3000, g, false);
         // The towers across the city are glass: a clear-coated skin of tinted panes in pale frames that
         // mirrors the sky, and through the panes you see the floors inside. After dark the rooms light up.
         var r = rnd(77), skins = {}, trimM = M("#e3e8ec", { rough: 0.25, metal: 0.7, coat: 1 }), plantM = M("#9aa3ab", { rough: 0.5, metal: 0.4 });
@@ -401,7 +439,7 @@
         if (!winter) { var sunBall = mesh(SPH, new THREE.MeshBasicMaterial({ color: 0xfff3c0 }), g, false); sunBall.scale.set(260, 260, 260); sunBall.position.set(2600, 2300, -7000); R.swaps.push([sunBall, sunBall.material, new THREE.MeshBasicMaterial({ color: 0xe9ecf5 })]); }
         sofa(-150, -120, 0.9, 0.85);
         B(60, 3, 60, M("#8a6a4a", { tex: "wood" }), 150, 45, -130); B(6, 44, 6, M("#30373e"), 150, 22, -130); B(9, 9, 9, M("#f4f4f0", { rough: 0.4 }), 140, 51, -126);
-        if (winter) B(58, 2, 58, M("#ffffff"), 150, 47.4, -130, g, false);
+        if (winter) B(58, 2, 58, M("#ffffff", { coat: 0 }), 150, 47.4, -130, g, false);
         plant(226, -160, 1.2); plant(-232, 40, 1);
         ceilingLight(0, 0, 265); R.day = [0.95, 0.6]; R.night = [0.44, 0.14, 0.85]; R.sunAt = [200, 340, -160];
         if (winter) snow(R, [-300, 300, 0, 300, -470, -206], 520, 7);
@@ -499,7 +537,7 @@
       wall.visible = true; me.visible = true; needEnv = false;
       for (var id in tileMats) { tileMats[id].envMap = envTex; tileMats[id].needsUpdate = true; }
       for (var rid in runMats) { runMats[rid].envMap = envTex; runMats[rid].needsUpdate = true; }
-      shineMats.forEach(function (m) { m.envMap = envTex; m.needsUpdate = true; });
+      shineMats.forEach(function (m) { m.envMap = envTex; if (m.userData.envK !== undefined) m.envMapIntensity = m.userData.envK; m.needsUpdate = true; });
     }
     // A brick's own colouring is never one flat colour: it shades from light to deep across the face,
     // with soft clouds in it like glazed tile, and a pale streak of sheen.
@@ -911,7 +949,7 @@
     reset: function () { if (one && one.kill) one.kill(); one = null; },
     failed: false,
     // The same paints and materials, for another game that wants rooms with the same look (Past self).
-    kit: { T: T, M: M, C: C, lit: lit },
+    kit: { T: T, M: M, C: C, lit: lit, sink: function (list) { sink = list || null; } },      // (sink: where another picture's mirroring materials are collected while it is built)
     // How long the marble run takes to build itself from a box of n pipes, in seconds.
     runTime: function (n) { return RISE + n * gapFor(n) + FLY; },
     STEP: STEP

@@ -111,7 +111,17 @@
         if (night) { g.addColorStop(0, "#0d1536"); g.addColorStop(1, "#2a3566"); } else { g.addColorStop(0, "#6fb0e6"); g.addColorStop(1, "#d6ecfa"); }
         c.fillStyle = g; c.fillRect(0, 0, w, h);
         if (night) { c.fillStyle = "#ffffff"; for (var i = 0; i < 40; i++) { c.globalAlpha = 0.3 + r() * 0.7; c.fillRect(r() * w, r() * h * 0.8, 1.4, 1.4); } c.globalAlpha = 1; blot(c, 200, 34, 16, "250,246,220", 1); blot(c, 200, 34, 46, "250,246,220", 0.25); }
-        else for (var k = 0; k < 9; k++) { var x = r() * w, y = 20 + r() * 70; for (var j = 0; j < 5; j++) blot(c, x + (r() - 0.5) * 50, y + (r() - 0.5) * 12, 14 + r() * 16, "255,255,255", 0.5); }
+        else for (var k = 0; k < 9; k++) { var x = r() * w, y = 14 + r() * 50; for (var j = 0; j < 5; j++) blot(c, x + (r() - 0.5) * 50, y + (r() - 0.5) * 12, 14 + r() * 16, "255,255,255", 0.5); }
+        // The land outside, low in the window: hills, a line of trees, and a lake that mirrors the
+        // sky and the hills, with the sun or the moon lying on the water.
+        var shore = h * 0.8, hillA = night ? "#141d3a" : "#6fa37a", hillB = night ? "#0e1530" : "#4f8a63";
+        var hg = c.createLinearGradient(0, h * 0.62, 0, shore); hg.addColorStop(0, hillA); hg.addColorStop(1, hillB); c.fillStyle = hg;
+        c.beginPath(); c.moveTo(0, shore); c.lineTo(0, h * 0.72); c.quadraticCurveTo(w * 0.22, h * 0.6, w * 0.45, h * 0.72); c.quadraticCurveTo(w * 0.7, h * 0.64, w, h * 0.7); c.lineTo(w, shore); c.fill();
+        for (var t = 0; t < 14; t++) { var tx = (t + 0.3 + r() * 0.5) * w / 14, tr = 4 + r() * 4; blot(c, tx, shore - tr, tr * 1.4, night ? "10,16,34" : "52,110,70", 0.95); if (!night) blot(c, tx + tr * 0.4, shore - tr * 1.5, tr * 0.5, "220,245,210", 0.5); }
+        var lake = c.createLinearGradient(0, shore, 0, h); lake.addColorStop(0, night ? "#2a3566" : "#d0e8f8"); lake.addColorStop(0.35, night ? "#1a234c" : "#86bfe8"); lake.addColorStop(1, night ? "#0d1536" : "#5c9fd6"); c.fillStyle = lake; c.fillRect(0, shore, w, h - shore);
+        c.fillStyle = night ? "rgba(14,21,48,0.55)" : "rgba(70,130,95,0.45)"; c.fillRect(0, shore, w, (h - shore) * 0.3);                     // the hills, upside down in the water
+        for (var q = 0; q < 12; q++) { c.fillStyle = "rgba(255,255,255," + (night ? 0.12 : 0.3) + ")"; c.fillRect(r() * w, shore + 2 + r() * (h - shore - 4), 8 + r() * 22, 1); }
+        c.fillStyle = night ? "rgba(250,246,220,0.55)" : "rgba(255,250,225,0.65)"; for (var m2 = 0; m2 < 5; m2++) c.fillRect(200 - 9 + m2 * 1.5, shore + 2 + m2 * 4.4, 18 - m2 * 3, 1.3);
       });
     }
     var skyDay = skyPaint(false), skyNight = skyPaint(true);
@@ -166,12 +176,12 @@
     var isDark = false, glows = [], panes = [], dayOnly = [];
     var floor = B(HALL * 2 + 60, 2, 400, shiny(M("#dfe5e4", { map: floorTex, rough: 0.3, coat: 0.5, coatRough: 0.2 }), 0.52, 2.4, 0.18), 0, -1, WALL_Z + 200, scene, false);
     floor.userData.under = true;
-    var wallMat = M("#ffffff", { map: wallTex, bump: wallBump, bumpScale: 0.5, rough: 0.82 });
+    var wallMat = M("#ffffff", { map: wallTex, bump: wallBump, bumpScale: 0.5, rough: 0.5, coat: 0.55, coatRough: 0.22, env: 0.34 });      // glazed: it catches the lamps and the windows
     B(HALL * 2 + 60, 340, 10, wallMat, 0, 170, WALL_Z - 5, scene, false);
     [-1, 1].forEach(function (s) { B(10, 340, 400, wallMat, s * (HALL + 5), 170, WALL_Z + 200, scene, false); });
     // The lower part of the wall is painted teal, with a darker line on top of it.
     var dado = M("#2f8d96", { rough: 0.45, coat: 0.5, coatRough: 0.3, bump: wallBump, bumpScale: 0.4 });
-    B(HALL * 2, 64, 1, dado, 0, 32, WALL_Z + 0.5, scene, false); B(HALL * 2, 4, 1.4, M("#1c5d64", { rough: 0.5 }), 0, 66, WALL_Z + 0.7, scene, false);
+    B(HALL * 2, 64, 1, dado, 0, 32, WALL_Z + 0.5, scene, false); B(HALL * 2, 4, 1.4, M("#1c5d64", { rough: 0.45, coat: 0.6 }), 0, 66, WALL_Z + 0.7, scene, false);
     [-1, 1].forEach(function (s) { B(1, 64, 400, dado, s * (HALL - 0.5), 32, WALL_Z + 200, scene, false); });
     B(HALL * 2, 9, 9, M("#ffffff", { map: hazardTex(36, 1), rough: 0.5, coat: 0.6 }), 0, 4.5, WALL_Z + 4.5, scene);      // a striped kerb, so nothing is pushed into the wall
     // A steel channel carrying the cables, and a beam under the roof.
@@ -179,10 +189,12 @@
     for (var bk = -7; bk <= 7; bk++) B(3, 10, 8, darkSteel, bk * 95 + 47, 204, WALL_Z + 4, scene);
     B(HALL * 2, 16, 12, darkSteel, 0, 304, WALL_Z + 6, scene);
     // Windows high in the wall.
-    var paneMat = new THREE.MeshBasicMaterial({ map: skyDay }), frameMat = M("#dfe4e6", { rough: 0.35, metal: 0.6 });
+    var paneMat = new THREE.MeshBasicMaterial({ map: skyDay }), frameMat = M("#dfe4e6", { rough: 0.3, metal: 0.6, coat: 0.7 });
+    // Real glass in front of the view: you see the sky and the lake through it, and the hall's lamps shine on it.
+    var windowGlass = new THREE.MeshPhysicalMaterial({ color: lin("#e6f3fa"), roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, transmission: 0.92, transparent: true, depthWrite: false, envMapIntensity: 0.5 }); windowGlass.userData.envSet = true;
     for (var wk = -3; wk <= 3; wk++) {
       var wx = wk * 190;
-      B(104, 66, 3, frameMat, wx, 256, WALL_Z + 1.5, scene); panes.push(P(96, 58, paneMat, wx, 256, WALL_Z + 3.2, scene)); B(2.4, 58, 1.2, frameMat, wx, 256, WALL_Z + 3.6, scene, false);
+      B(104, 66, 3, frameMat, wx, 256, WALL_Z + 1.5, scene); panes.push(P(96, 58, paneMat, wx, 256, WALL_Z + 3.2, scene)); P(96, 58, windowGlass, wx, 256, WALL_Z + 3.45, scene).renderOrder = 2; B(2.4, 58, 1.2, frameMat, wx, 256, WALL_Z + 3.6, scene, false);
       B(108, 3, 7, frameMat, wx, 222, WALL_Z + 3.5, scene);                                               // the sill
     }
     // Lamps hanging from the roof between the bins.
@@ -198,7 +210,7 @@
     var patchMat = new THREE.MeshBasicMaterial({ map: patchTex, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });
     [-560, -340, -150, 60, 250, 450, 640].forEach(function (sx, i) { var p = lie(P(150, 74, patchMat, sx, 0.25, 30 + (i % 2) * 22)); p.rotation.z = 0.2; p.userData.dayOnly = true; p.userData.under = true; });
     // Paint on the floor: a yellow line to stand behind, a numbered bay in front of each bin.
-    var paintY = M("#f2c230", { rough: 0.55 }), paintW = M("#f4f6f4", { rough: 0.55 });
+    var paintY = M("#f2c230", { rough: 0.45, coat: 0.6 }), paintW = M("#f4f6f4", { rough: 0.45, coat: 0.6 });      // glossy floor paint
     function mark(w, d, mat, x, z) { var m = lie(P(w, d, mat, x, 0.12, z)); m.userData.under = true; return m; }
     mark(HALL * 2, 4, paintY, 0, 46);
     function digitTex(text) { return tex(64, 96, function (c, w, h) { c.fillStyle = "#f4f6f4"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "700 84px " + FONT; c.fillText(text, w / 2, h / 2 + 4); c.globalCompositeOperation = "destination-out"; var r = rnd(text.charCodeAt(0)); for (var i = 0; i < 260; i++) { c.globalAlpha = 0.5; c.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 2); } }); }
@@ -271,7 +283,7 @@
     [-1, 1].forEach(function (k) { B(SLOT_W + 12, 4, 5, darkSteel, 0, SLOT_Y + k * (SLOT_H / 2 + 2), wallAt + 2.5, mach); B(5, SLOT_H + 8, 5, darkSteel, k * (SLOT_W / 2 + 3), SLOT_Y, wallAt + 2.5, mach); });
     B(SLOT_W + 12, 5, 2.4, yellow, 0, SLOT_Y + SLOT_H / 2 + 8.5, wallAt + 1.2, mach, false);
     B(SLOT_W - 4, 1.6, 31, steel, 0, 118, wallAt + 14.5, mach).rotation.x = 0.33;      // the lip, sloping down to the back of the box
-    var glass = new THREE.MeshPhysicalMaterial({ color: lin("#d6ecf7"), transparent: true, opacity: 0.2, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
+    var glass = new THREE.MeshPhysicalMaterial({ color: lin("#d6ecf7"), transparent: true, transmission: 0.84, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1 }); glass.userData.envSet = true;      // real glass: see-through, and the hall shines on it
     var edge = M("#eef4f6", { rough: 0.3, coat: 1, coatRough: 0.1 });
 
     // The clear box on its stand.

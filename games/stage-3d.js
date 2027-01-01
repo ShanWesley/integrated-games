@@ -41,6 +41,23 @@
     return rough;
   }
 
+  // What glossy things on the stage mirror: a small stand-in room made once for each renderer,
+  // pale above, warm below, with one bright patch where the light comes from.
+  var envOf = null, envTex = null;
+  function roomLight(THREE, gl) {
+    if (envOf === gl && envTex) return envTex;
+    try {
+      var sc = new THREE.Scene(), cv = document.createElement("canvas"); cv.width = 4; cv.height = 128;
+      var c = cv.getContext("2d"), g = c.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0, "#aeb9c2"); g.addColorStop(0.45, "#8e9aa3"); g.addColorStop(0.55, "#6f6555"); g.addColorStop(1, "#3c352c"); c.fillStyle = g; c.fillRect(0, 0, 4, 128);
+      var dome = new THREE.Mesh(new THREE.SphereGeometry(40, 24, 12), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.BackSide })); sc.add(dome);
+      var bright = new THREE.Mesh(new THREE.SphereGeometry(7, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); bright.position.set(-16, 24, 22); sc.add(bright);
+      var pm = new THREE.PMREMGenerator(gl); envTex = pm.fromScene(sc, 0.04).texture; envOf = gl; pm.dispose();
+      dome.geometry.dispose(); dome.material.map.dispose(); dome.material.dispose(); bright.geometry.dispose(); bright.material.dispose();
+    } catch (e) { envTex = null; envOf = null; }
+    return envTex;
+  }
+
   window.Stage3D = {
     // Throw the shared renderer away: the next picture gets a new one (see only-3d.js). The scenes themselves are kept.
     reset: function () { if (shared) { try { shared.dispose(); if (shared.forceContextLoss) shared.forceContextLoss(); } catch (e) {} } shared = null; },
@@ -72,9 +89,12 @@
       function mat(css, kind, opacity) {
         var key = css + "|" + (kind || "plain") + "|" + (opacity === undefined ? 1 : opacity);
         if (mats[key]) return mats[key];
-        var m = new THREE.MeshStandardMaterial({ color: new THREE.Color(css), roughness: 0.75, metalness: 0.02 });
-        if (kind === "rough") { m.map = roughTexture(THREE); m.roughness = 0.92; }
-        if (kind === "shiny") { m.roughness = 0.22; m.metalness = 0.12; }
+        // Everything but rough stone has a clear coat over its own colour, as on the cars in Drive
+        // around, and mirrors the light of the room (see roomLight above).
+        var m = kind === "rough" ? new THREE.MeshStandardMaterial({ color: new THREE.Color(css), roughness: 0.92, metalness: 0.02, envMapIntensity: 0.12 })
+          : new THREE.MeshPhysicalMaterial({ color: new THREE.Color(css), roughness: 0.6, metalness: 0.02, clearcoat: 0.6, clearcoatRoughness: 0.1, envMapIntensity: 0.22 });
+        if (kind === "rough") m.map = roughTexture(THREE);
+        if (kind === "shiny") { m.roughness = 0.2; m.metalness = 0.12; m.clearcoat = 1; m.clearcoatRoughness = 0.05; m.envMapIntensity = 0.4; }
         if (kind === "glow") { m.emissive = new THREE.Color(css); m.emissiveIntensity = 0.55; m.roughness = 0.4; }
         if (opacity !== undefined && opacity < 1) { m.transparent = true; m.opacity = opacity; m.depthWrite = false; }
         return (mats[key] = m);
@@ -184,12 +204,13 @@
             if (!gl || gl.getContext().isContextLost()) return false;
             if (pw !== sizeW || ph !== sizeH || gl.domElement.width !== pw || gl.domElement.height !== ph) { sizeW = pw; sizeH = ph; gl.setSize(pw, ph, false); }
             stepLoose(dt);
-            ambient.intensity = dark ? 0.42 : 0.6; sun.intensity = dark ? 0.7 : 0.85;
+            ambient.intensity = dark ? 0.38 : 0.55; sun.intensity = dark ? 0.7 : 0.85;      // (a little less than before: the room's own light now adds to it)
             shake = still ? 0 : Math.max(0, shake - 14 * dt);
             camera.position.copy(camHome);
             if (shake) { camera.position.x += (Math.random() - 0.5) * shake; camera.position[camLook ? "z" : "y"] += (Math.random() - 0.5) * shake; }
             if (camLook) camera.lookAt(camLook);
             camera.updateMatrixWorld();
+            scene.environment = roomLight(THREE, gl);
             gl.render(scene, camera);
             ctx.drawImage(gl.domElement, -side, 0, W + 2 * side, H);
             return true;
