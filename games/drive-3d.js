@@ -345,7 +345,7 @@
       function buildPixels(car) {
         var list = [];
         for (var i = 0; i < PIX; i++) {
-          var a0 = PIX_A[i], a1 = PIX_A[i + 1], geo = new THREE.BufferGeometry(), at = function (r, a) { return [r * Math.sin(a), 0.06, -2.3 - r * Math.cos(a)]; };
+          var a0 = PIX_A[i], a1 = PIX_A[i + 1], geo = new THREE.BufferGeometry(), at = function (r, a) { return [r * Math.sin(a), 0.06, -r * Math.cos(a)]; };      // measured from the nose of the car
           var p = [at(PIX_NEAR, a0), at(PIX_NEAR, a1), at(PIX_FAR, a1), at(PIX_FAR, a0)];
           geo.setAttribute("position", new THREE.Float32BufferAttribute([].concat(p[0], p[1], p[2], p[0], p[2], p[3]), 3));
           geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
@@ -412,8 +412,10 @@
         // Headlights: a pool of light on the road ahead, and the dazzle of the two lamps seen from
         // in front. Lit after dark, and dimmed in rain and fog by day.
         u.beam = new THREE.Mesh(beamShape, new THREE.MeshBasicMaterial({ map: beamSkin, color: 0xfff0cc, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-        u.beam.rotation.x = -Math.PI / 2; u.beam.position.set(0, 0.05, -2.3 - (mine ? 15 : 9)); u.beam.scale.set(mine ? 1.9 : 1, mine ? 1.7 : 1, 1); u.beam.visible = false; u.beam.userData.fx = true; car.add(u.beam);
-        if (mine) u.pixels = buildPixels(car);
+        // (The lamps' light sits in a holder at the nose of the car, which your own car turns with the steering: adaptive headlights.)
+        u.swivel = new THREE.Group(); u.swivel.position.set(0, 0, -2.3); car.add(u.swivel);
+        u.beam.rotation.x = -Math.PI / 2; u.beam.position.set(0, 0.05, -(mine ? 15 : 9)); u.beam.scale.set(mine ? 1.9 : 1, mine ? 1.7 : 1, 1); u.beam.visible = false; u.beam.userData.fx = true; u.swivel.add(u.beam);
+        if (mine) u.pixels = buildPixels(u.swivel);
         u.glare = new THREE.Mesh(hazeShape, new THREE.MeshBasicMaterial({ map: hazeSkin, color: 0xfff3d2, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
         u.glare.rotation.y = Math.PI; u.glare.position.set(0, 0.76, -2.5); u.glare.visible = false; u.glare.userData.fx = true; car.add(u.glare);
         // Spray: on a wet road the wheels throw up a mist behind the car, more of it the faster it goes.
@@ -1058,8 +1060,10 @@
           camera.rotation.order = "YXZ"; camera.rotation.set(-0.192, -camTurn, tilt);
           me.rotation.z = -tilt * 1.3; me.position.y = mine.lift - Math.abs(tilt) * 1.2;
           // The multi-beam headlamps: every pixel that would shine on another car is dimmed out, and
-          // comes back once the car has gone. (L.matrix false: manual high beam, with every pixel lit.)
-          var pixels = me.userData.pixels, pi, litSum = 0, wSum = 0;
+          // comes back once the car has gone. (L.matrix false: a flash, with every pixel lit.)
+          // L.swivel: how far the beams are turned with the steering, in radians to the right.
+          var pixels = me.userData.pixels, pi, litSum = 0, wSum = 0, swivel = L.swivel || 0;
+          me.userData.swivel.rotation.y = -swivel;
           for (pi = 0; pi < PIX; pi++) pixels[pi].want = 1;
           if (L.matrix !== false && highK > 0.01) {
             var ry = me.rotation.y, cosY = Math.cos(ry), sinY = Math.sin(ry);
@@ -1067,13 +1071,13 @@
               var lx = seen[si] * cosY - seen[si + 1] * sinY, lz = seen[si] * sinY + seen[si + 1] * cosY, fwd = -lz - 2.3;      // where that car is, seen from your own car
               if (fwd < 3) continue;
               var far = Math.sqrt(lx * lx + fwd * fwd); if (far > PIX_FAR + 8) continue;
-              var ang = Math.atan2(lx, fwd), half = Math.atan2(1.7, Math.max(4, far - 2.6));
+              var ang = Math.atan2(lx, fwd) - swivel, half = Math.atan2(1.7, Math.max(4, far - 2.6));
               for (pi = 0; pi < PIX; pi++) if (PIX_A[pi + 1] > ang - half && PIX_A[pi] < ang + half) pixels[pi].want = 0;
             }
           }
           for (pi = 0; pi < PIX; pi++) { var px = pixels[pi]; px.k += (px.want - px.k) * 0.3; if (Math.abs(px.want - px.k) < 0.01) px.k = px.want; litSum += px.k * px.w; wSum += px.w; }
           var litK = highK * litSum / wSum;                  // how much of the high beam is really shining: the lamp's own light on the scenery follows it
-          lampLight.intensity = dark ? 1.15 * Math.min(1, myLamps) * (1 + 0.8 * litK) : 0; lampLight.distance = 60 + 55 * litK; lampLight.position.z = -17 - 11 * litK;
+          lampLight.intensity = dark ? 1.15 * Math.min(1, myLamps) * (1 + 0.8 * litK) : 0; lampLight.distance = 60 + 55 * litK; lampLight.position.z = -17 - 11 * litK; lampLight.position.x = (17 + 11 * litK) * Math.tan(swivel);
           dressCar(me, mine.colour, mine.braking, dark, 0, mine.speed, myLamps, highK, L.myTails === undefined ? myLamps : L.myTails);
           me.userData.blinkL.visible = mine.blink && mine.sides.indexOf(-1) >= 0; me.userData.blinkR.visible = mine.blink && mine.sides.indexOf(1) >= 0;
           me.traverse(function (o) { if (o.material && o.material.opacity !== undefined && o !== me.userData.frame && o !== me.userData.haze && !o.userData.fx) { o.material.transparent = mine.faded; o.material.opacity = mine.faded ? 0.45 : 1; } });

@@ -411,7 +411,7 @@ h2 {
   if (!settings || typeof settings !== "object") settings = {};
   // Sound effects: on unless you switched them off, and remembered like the background.
   // Each game also has its own switch, beside its name: a game only makes sound when both are on.
-  // Drive around makes its own sounds and keeps its own switch (also in its Settings), so the button works that one.
+  // Drive around makes its own sounds and keeps its own setting, so the button works that one.
   function gameSoundOn(id) { return !(settings.gameSound && settings.gameSound[id] === false); }
   function ownSound() { return cur && cur.inst && typeof cur.inst.sound === "function" ? cur.inst : null; }
   function showGameSound() {
@@ -432,7 +432,7 @@ h2 {
     }
     showGameSound(); canvas.focus();
   });
-  setInterval(showGameSound, 600);                      // Drive around's own Settings can change its switch too
+  setInterval(showGameSound, 600);                      // keeps the button in step with the game's own setting
   function showSound() {
     var soundOn = settings.sound !== false;
     if (window.Sfx) window.Sfx.set(soundOn && (!cur || gameSoundOn(cur.game.id)));
