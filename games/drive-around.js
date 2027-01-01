@@ -3667,12 +3667,14 @@
             ctx.globalAlpha = Math.floor(g.t / 0.2) % 2 ? 1 : 0.78; ctx.fillStyle = "#d91e12"; ctx.fillRect(6, 56, DW - 12, 40);
             ctx.globalAlpha = 1; ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
             ctx.font = "700 17px 'Atkinson Hyperlegible', Arial, sans-serif";
-            ctx.fillText("\u26a0 TAKE OVER IMMEDIATELY", DW / 2, 74);
+            // With the cross on the right, the words keep to the room on its left: they never run under it.
+            var barMid = g.zoneAlarm ? (10 + DW - 44) / 2 : DW / 2, barRoom = g.zoneAlarm ? DW - 44 - 10 - 6 : DW - 24;
+            ctx.fillText("\u26a0 TAKE OVER IMMEDIATELY", barMid, 74, barRoom);
             ctx.font = "700 11.5px 'Atkinson Hyperlegible', Arial, sans-serif";
-            ctx.fillText(g.zoneAlarm ? ZONE_SAYS[g.zoneAlarm] : (g.resAlarm > 0 ? "Lane centring not available" : "Red light ahead: brake now"), DW / 2, 89);
+            ctx.fillText(g.zoneAlarm ? ZONE_SAYS[g.zoneAlarm] : (g.resAlarm > 0 ? "Lane centring not available" : "Red light ahead: brake now"), barMid, 89, barRoom);
             if (g.zoneAlarm) {                                 // a cross to tap: "I have it"
-              ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.strokeRect(DW - 38, 62, 24, 24);
-              ctx.beginPath(); ctx.moveTo(DW - 32, 68); ctx.lineTo(DW - 20, 80); ctx.moveTo(DW - 20, 68); ctx.lineTo(DW - 32, 80); ctx.stroke();
+              ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.strokeRect(DW - 36, 64, 22, 22);
+              ctx.beginPath(); ctx.moveTo(DW - 30.5, 69.5); ctx.lineTo(DW - 19.5, 80.5); ctx.moveTo(DW - 19.5, 69.5); ctx.lineTo(DW - 30.5, 80.5); ctx.stroke();
             }
             ctx.textAlign = "left";
           } else
