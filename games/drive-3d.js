@@ -1038,10 +1038,13 @@
             }
             else if (th.oneway) { var ow = oneWays.take(); place(ow, th.at, th.th); ow.userData.board.scale.x = th.oneway; }
             else if (th.arrows) { var a = arrows.take(); place(a, th.at, th.th); a.userData.paint.color.set(dark ? 0xd9dde3 : 0xf2f2ee); a.userData.marks.forEach(function (mk) { var c = th.dirs[mk.lane]; mk.mesh.visible = c != null && (c === 3 || mk.d === c || (Math.abs(c) === 2 && (mk.d === 0 || mk.d === c / 2))); }); }
-            else if (th.side) { var sc = cars.take(); place(sc, th.at, th.th); dressCar(sc, th.side, false, dark, dark ? 0.4 : 0, th.moving ? 8 : 0); sc.userData.frame.visible = false; sc.userData.blinkL.visible = sc.userData.blinkR.visible = false; }
+            else if (th.side) { var sc = cars.take(); place(sc, th.at, th.th); dressCar(sc, th.side, false, dark, dark ? 0.4 : 0, th.moving ? 8 : 0); sc.userData.frame.visible = false; sc.userData.body.emissive.set(0x000000); sc.userData.blinkL.visible = sc.userData.blinkR.visible = false; }
             else if (th.car) {
               var c = cars.take(); place(c, th.at, th.th); seen.push(c.position.x, c.position.z);
-              dressCar(c, th.car.colour, th.braking, dark, dark ? 0.45 * (1 - 0.85 * (L.flash || 0)) : 0, th.front ? 14 : th.car.v);      // (flashed with the high beams, it lights up) c.userData.frame.visible = !!th.locked;
+              dressCar(c, th.warn ? "#ff1e14" : th.car.colour, th.braking, dark, th.warn ? 0 : dark ? 0.45 * (1 - 0.85 * (L.flash || 0)) : 0, th.front ? 14 : th.car.v);      // (flashed with the high beams, it lights up)
+              // A frame round the car: green for the one cruise is following, red for one that is in the way of your lane change (and that car is shown red all over).
+              c.userData.frame.visible = !!th.locked || !!th.warn; c.userData.frame.material.color.set(th.warn ? 0xff2a1c : 0x3ddc84);
+              c.userData.body.emissive.set(th.warn ? 0x7a0a06 : 0x000000);
               // Its turn signal: an amber lamp at the back corner, made large so that it shows from a distance.
               c.userData.blinkL.visible = th.sig === -1; c.userData.blinkR.visible = th.sig === 1;
               c.userData.blinkL.scale.set(2, 2.2, 1.5); c.userData.blinkR.scale.set(2, 2.2, 1.5);
