@@ -30,11 +30,13 @@
 
     create: function (api) {
       var W = 320, H = 320, PH = window.PastHome, FLOOR = PH.FLOOR, ST = PH.STAIR;
-      // Each level asks for more flags, adds copies sooner, allows more copies, and puts
-      // them closer behind you. There is no top level.
+      // Levels come in rounds of twelve (one page of the level page). A round starts at 2 flags and
+      // climbs to 7 by its last level; the next round starts at 2 again. What carries on getting
+      // harder from round to round is the copies: more of them, sooner, and closer behind you.
+      // There is no top level.
       var n = api.level;                                  // 0 for level 1
       var CFG = {
-        goal: 6 + n,                                      // flags to collect
+        goal: 2 + Math.round((n % 12) * 5 / 11),          // flags to collect: 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7
         every: n < 3 ? 3 : 2,                             // a new copy every so many flags
         max: Math.min(9, 3 + Math.floor((n + 1) / 2)),    // most copies at once
         delay: Math.max(1.2, 3 - 0.15 * n)                // seconds each copy is behind the one before

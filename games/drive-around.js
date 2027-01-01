@@ -95,7 +95,7 @@
     ownLevels: true,                                      // levels are chosen on the game's own Career page
     name: "Drive around",
     tagline: "An automatic car with self-driving features, on a road with junctions and traffic lights.",
-    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 100 coins, or a coastal city for 200), the time of day (day, sunrise or sunset for 100, night for 200) and the weather (sunny, fog for 150, rain for 125). ACC on its own costs nothing; ACC with lane centring makes a level pay 15% less, and Self-driving 20% less. Minors cost no coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or going 10 km/h or more over the speed limit. Minors are counted in five areas: no turn signal (turning or changing lane without the signal on that side), lane change too close (a car less than a Gap 2 distance ahead or behind in the lane you move into), lane departure (each time it has to warn you or force you back) emergency braking (each time the car brakes by itself to avoid a crash) and emergency lane departure (each time the car pulls itself back because leaving the lane would hit a car beside you, cross the centre line or leave the road; it works at any speed and can be switched off in Settings). The tenth minor ends the drive too. The top right corner of the road picture shows Minor and how many you have out of 10, with a list of what they were for under the route line. Free ride does not count minors and has no limit on them. Lane departure on Assist throws the car back to the middle of its lane before a wheel reaches the line; in an emergency, keep holding the steering for a second and a half and it lets you through. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Every light goes green, amber, red, then red and amber together for 3 seconds before green again: red and amber together still means wait. Give way to people on zebra crossings. A wheel in a pothole knocks and tips the car towards that side, louder the faster you go. At 80 km/h (50 mph) or more a pothole bursts the tyres: the car spins round, thin white smoke pours off it, and it slides away wherever it is thrown. When it stops you choose: pay 800 coins to have it fixed and drive on, or end the drive. Nothing warns you, by hand or with ACC. Self-driving sees potholes and changes lane or slows down for them. Steering while lane centring is on switches centring off and nothing else: ACC keeps the speed. Fog is different on every drive: anything from 200 m of sight to 5 km, and the game tells you which as you set off. Only a thick day (under about 450 m) has banks of dense fog. On a bad stretch (a downpour or a bank of thick fog) lane centring and Self-driving give up the steering with a red take-over alarm: press Go or Brake, steer, or tap the alarm to clear it, steer through, then tap the button again to hand the wheel back. Where the lane lines are worn away, lane centring gives up in the same way, but Self-driving does not need lines and just keeps driving. Self-driving has five profiles, picked with the minus (calmer) and plus (more aggressive) ends of the Profile button or the - and + keys, or in Settings: Sloth (never over the limit, never overtakes), Chill (0 to 2 km/h over, keeps right), Standard (3 to 4 over, overtakes when there is a gap), Hurry (5 to 6 over) and Mad Max (7 to 9 over, takes any gap). ACC is set in steps of 5 km/h (3 mph) from 15 to 180 km/h and follows the speed limit: when the limit changes, the set speed moves with it and stays as far under or over the new limit as it was the old one, never more than 5 km/h (3 mph) either way, and the car slows in good time for a lower limit. Plus and minus still set any speed you like until the next change of limit. On a road with no limit ACC keeps the speed it had. A white sign with five black lines across it means no speed limit, on some wide open roads; signs warn you of the limit coming before it ends. The forward collision warning (early, standard, late or off) beeps when you are closing on the car ahead too fast. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Some narrow two-way roads are residential streets, with houses and parks, no centre line and the lowest speed limit. With no centre line you may move onto the other side there to overtake when the road is clear: get back before a car comes (meeting one is a head-on crash) and before the next junction. These streets are quiet, with far fewer cars coming the other way than on other roads. About one driver in five dawdles along them at 30 km/h, and a driver coming the other way brakes if you are on their side. Self-driving passes there by itself too (not Sloth), but only when it can see the whole pass through: nothing coming for a long way and no junction near. It gives the pass up and drops back if a car turns up. Lane centring cannot work there: in Driving assistance it switches off with a take-over alarm and you steer yourself (ACC keeps the speed), and it comes back when the lines do. Self-driving keeps driving. Settings also has traffic, sound, a guide to the lights, Comfort or Sport (how hard Go pulls), and whether ACC starts at the speed limit (or 5 under or over it) or at your current speed. The Horn button (or H) tells other drivers you are there: a car that is moving over into your lane goes back to its own and nobody near you changes lane for a while; otherwise the car in front of you moves over when the next lane is free, or speeds up to the limit. A car waiting at a red light stays put. Keys: arrows, C, L, Q and E for signals, H for the horn, Z for hazards, plus, minus, G, and P R N D.",
+    how: "Tap play, then choose Career (levels with a route; each finished level pays 50 coins, or 75 for levels 7 to 12 of each page of twelve, plus 10 in fog or rain) or Free ride (no route and no end: go straight or turn as you like, until you crash or break a traffic law). In Career you pick a level, then in both you pick the conditions: the place (green hills, desert for 100 coins, or a coastal city for 200), the time of day (day, sunrise or sunset for 100, night for 200) and the weather (sunny, fog for 150, rain for 125). ACC on its own costs nothing; ACC with lane centring makes a level pay 15% less, and Self-driving 20% less. Minors cost no coins. A side road marked one-way stays one-way after you turn into it: every lane goes your way and nothing comes towards you. Roads differ: from one to four lanes each way, so 2 to 8 lanes in all, and the number can change at a major junction. The car starts in D. Go and Brake are pedals you hold. Driving by hand, the car creeps slowly in D and R unless you hold Brake. Tap AVH (or press A) and the car holds itself after you brake to a stop, until you press Go. Steer with the Steer buttons, the arrow keys, or by dragging on the road. Tap ACC to hold a speed and Lane centring to hold your lane, then tap a turn signal to change lane. Follow the route line at the top: at a major junction the arrows painted on the road show what each lane may do. A lane with one arrow must go that way. A lane with two arrows goes straight on unless your turn signal is on. One crash or one traffic violation ends the drive: driving off the road, a red light, a solid or centre line, or going 10 km/h or more over the speed limit. Minors are counted in five areas: no turn signal (turning or changing lane without the signal on that side), lane change too close (a car less than a Gap 2 distance ahead or behind in the lane you move into), lane departure (each time it has to warn you or force you back) emergency braking (each time the car brakes by itself to avoid a crash) and emergency lane departure (each time the car pulls itself back because leaving the lane would hit a car beside you, cross the centre line or leave the road; it works at any speed and can be switched off in Settings). The tenth minor ends the drive too. The top right corner of the road picture shows Minor and how many you have out of 10, with a list of what they were for under the route line. Free ride does not count minors and has no limit on them. Lane departure on Assist throws the car back to the middle of its lane before a wheel reaches the line; in an emergency, keep holding the steering for a second and a half and it lets you through. The result lists your minors by kind. Settings has two driving modes, switched in P. In Driving assistance you steer round corners yourself and press Go at green lights. Self-driving does everything by itself. Junctions differ: some side roads are one-way, some lights have an arrow for each lane and some have one light for all, where you give way to oncoming cars before turning left. Every light goes green, amber, red, then red and amber together for 3 seconds before green again: red and amber together still means wait. Give way to people on zebra crossings. A wheel in a pothole knocks and tips the car towards that side, louder the faster you go. At 80 km/h (50 mph) or more a pothole bursts the tyres: the car spins round, thin white smoke pours off it, and it slides away wherever it is thrown. When it stops you choose: pay 800 coins to have it fixed and drive on, or end the drive. Nothing warns you, by hand or with ACC. Self-driving sees potholes and changes lane or slows down for them. Steering while lane centring is on switches centring off and nothing else: ACC keeps the speed. Fog is different on every drive: anything from 200 m of sight to 5 km, and the game tells you which as you set off. Only a thick day (under about 450 m) has banks of dense fog. On a bad stretch (a downpour or a bank of thick fog) lane centring and Self-driving give up the steering with a red take-over alarm: press Go or Brake, steer, or tap the alarm to clear it, steer through, then tap the button again to hand the wheel back. Where the lane lines are worn away, lane centring gives up in the same way, but Self-driving does not need lines and just keeps driving. Self-driving has five profiles, picked with the minus (calmer) and plus (more aggressive) ends of the Profile button or the - and + keys, or in Settings: Sloth (never over the limit, never overtakes), Chill (0 to 2 km/h over, keeps right), Standard (3 to 4 over, overtakes when there is a gap), Hurry (5 to 6 over) and Mad Max (7 to 9 over, takes any gap). ACC is set in steps of 5 km/h (3 mph) from 15 to 180 km/h and follows the speed limit: when the limit changes, the set speed moves with it and stays as far under or over the new limit as it was the old one, never more than 5 km/h (3 mph) either way, and the car slows in good time for a lower limit. Plus and minus still set any speed you like until the next change of limit. On a road with no limit ACC keeps the speed it had. A white sign with five black lines across it means no speed limit, on some wide open roads; signs warn you of the limit coming before it ends. The forward collision warning (early, standard, late or off) beeps when you are closing on the car ahead too fast. In a turn-only lane the car goes straight on unless Self-driving is on or you steer into the turn, and going straight on from there ends the drive. Grip is shown bottom left: rain makes the road slippery, and braking, speeding up and bends all use grip. Traction control (in Settings) keeps the car inside its grip; switch it off and the wheels can slip and the car can slide wide in a bend, with a warning on screen the whole time. Some narrow two-way roads are residential streets, with houses and parks, no centre line and the lowest speed limit. With no centre line you may move onto the other side there to overtake when the road is clear: get back before a car comes (meeting one is a head-on crash) and before the next junction. These streets are quiet, with far fewer cars coming the other way than on other roads. About one driver in five dawdles along them at 30 km/h, and a driver coming the other way brakes if you are on their side. Self-driving passes there by itself too (not Sloth), but only when it can see the whole pass through: nothing coming for a long way and no junction near. It gives the pass up and drops back if a car turns up. Lane centring cannot work there: in Driving assistance it switches off with a take-over alarm and you steer yourself (ACC keeps the speed), and it comes back when the lines do. Self-driving keeps driving. Settings also has traffic, sound, a guide to the lights, Comfort or Sport (how hard Go pulls), and whether ACC starts at the speed limit (or 5 under or over it) or at your current speed. The Horn button (or H) sounds for as long as you hold it and tells other drivers you are there: a car that is moving over into your lane goes back to its own and nobody near you changes lane for a while; otherwise the car in front of you moves over when the next lane is free, or speeds up to the limit. The other driver looks at the traffic light first: with a red or amber light ahead it stays where it is. A car waiting at a red light stays put. Keys: arrows, C, L, Q and E for signals, H for the horn, Z for hazards, plus, minus, G, and P R N D.",
     width: 320,
     playAfterWin: true, ownButtons: true,                                  // the home, again and next buttons still work after a win
     height: 470,
@@ -252,7 +252,7 @@
         minors: 0,                                          // small faults so far (see addMinor)
         speeding: 0, overT: 0, overFlag: false, capTold: -1, limitRoad: 0,  // speeding violations, and how long you have been over the limit
         goal: GOAL, wrong: 0, solids: 0, wasLane: 1,        // the trip length (grows after a wrong turn), wrong turns, solid lines crossed
-        hornAt: -9,                                         // when you last sounded the horn
+        hornAt: -9, hornHeld: false,                        // when you last sounded the horn, and whether you are holding it down
         hazard: false, hazardT: 0,                          // hazard lights: switched on by you, or flashing by themselves after a scare   // turning at major junctions, and which settings page is open
         cars: [], onc: [], bumps: 0, reds: 0, safe: 0, offRoad: false, overCentre: false,   // onc: the cars coming the other way
         menu: false,                                        // is the settings panel open?
@@ -534,8 +534,35 @@
         else if (kind === "confirm") { note(988, 0, 0.1); note(1319, 0.09, 0.2); }        // you confirmed something
         else if (kind === "warn") { note(740, 0, 0.09, "triangle"); note(740, 0.16, 0.09, "triangle"); }   // a gentle warning
         else if (kind === "green") { note(1047, 0, 0.2, "sine", 0.16); note(1568, 0.17, 0.34, "sine", 0.16); }   // the light has gone green
-        else if (kind === "horn") { note(415, 0, 0.42, "square", 0.09); note(523, 0, 0.42, "square", 0.09); note(208, 0, 0.42, "sawtooth", 0.06); }      // the horn: two notes at once
         else if (kind === "over") { note(196, 0, 0.3, "sawtooth", 0.16); note(131, 0.26, 0.5, "sawtooth", 0.16); }   // game over
+      }
+      // The horn: "beeeep". Like a real car's, it is two harsh notes a third apart (a low horn and a
+      // high one sounding together), it starts at once, stays level for as long as you hold it, and
+      // stops dead. A quick tap still gives a beep of just over half a second.
+      var hornS = null, HORN_MIN = 0.55, hornTail = 0;      // hornTail: when the last beep finishes, so that quick taps follow on and do not pile up
+      function hornOn() {
+        played.horn = (played.horn || 0) + 1;
+        if (!sound || !set.sound || hornS) return;
+        try {
+          var ac = sound.ac, t0 = Math.max(ac.currentTime, hornTail), v = ac.createGain(), tone = ac.createBiquadFilter(), edge = ac.createBiquadFilter();
+          tone.type = "lowpass"; tone.frequency.value = 3400; tone.Q.value = 0.7;        // takes the fizz off the top
+          edge.type = "peaking"; edge.frequency.value = 2300; edge.Q.value = 1.1; edge.gain.value = 7;      // the nasal, brassy part that makes it a horn
+          v.gain.setValueAtTime(0.0001, t0); v.gain.exponentialRampToValueAtTime(0.085, t0 + 0.02);
+          var os = [[406, "sawtooth"], [409, "square"], [508, "sawtooth"], [512, "square"]].map(function (q) {      // each horn is two voices slightly out of tune, which gives the buzz
+            var o = ac.createOscillator(); o.type = q[1]; o.frequency.value = q[0]; o.connect(edge); o.start(t0); return o;
+          });
+          edge.connect(tone); tone.connect(v); v.connect(sound.master);
+          hornS = { os: os, v: v, t0: t0 };
+        } catch (e) { hornS = null; }
+      }
+      function hornOff(now) {
+        var h = hornS; if (!h) return;
+        hornS = null;
+        try {
+          var ac = sound.ac, t1 = now ? ac.currentTime : Math.max(ac.currentTime, h.t0 + HORN_MIN);
+          h.v.gain.cancelScheduledValues(t1); h.v.gain.setValueAtTime(0.085, t1); h.v.gain.exponentialRampToValueAtTime(0.0001, t1 + 0.05);
+          h.os.forEach(function (o) { o.stop(t1 + 0.08); }); hornTail = t1 + 0.06;
+        } catch (e) {}
       }
       function soundStep(dt) {                                // called every frame: alert beeps and signal ticks
         if (!sound) return;
@@ -1103,10 +1130,17 @@
       // ---- The horn (the Horn button, or H). A car that is moving over into your lane goes back to
       // its own, and nobody near you changes lane for a while. Otherwise the car in front of you in
       // your lane moves over if the next lane is free and the lines allow it, or else speeds up.
-      // A car waiting at a red light stays where it is.
-      function horn() {
-        if (g.t - g.hornAt < 0.6) return;
-        g.hornAt = g.t; startSound(); chime("horn");
+      // The other driver looks at the traffic light first, as you would: a car that is coming up to
+      // a red or amber light, or waiting at one, stays in its lane and does not speed up, and it
+      // will not move over into a lane whose own light is red or that only turns off.
+      // Hold the button (or the key) and the horn keeps sounding, and asks again every second.
+      function horn(hold) {
+        startSound(); hornOn(); if (hold) g.hornHeld = true; else hornOff();      // the horn always sounds when you press it
+        if (g.t - g.hornAt >= 0.6) hornAsk();                                     // but the drivers around you are only asked once in a while
+      }
+      function hornUp() { if (g.hornHeld) { g.hornHeld = false; hornOff(); } }
+      function hornAsk() {
+        g.hornAt = g.t;
         var my = nearestLane(), did = "", block = null;
         g.cars.forEach(function (c) {
           var d = c.s - g.s;
@@ -1116,17 +1150,20 @@
           else if (c.lane === my && c.goLane === my && d > 4 && d < 60 && (!block || c.s < block.s)) block = c;
         });
         if (block && !did) {
-          var light = nextLight(block.s + 2.3, block.lane);
-          if (block.v < 1 && (light.state === "red" || light.state === "amber") && light.stop - block.s < 40) did = "light";
+          var light = nextLight(block.s + 2.3, block.lane), toLine = light.stop - (block.s + 2.3);
+          if (light.state !== "green" && toLine < 140) { block.hurry = 0; did = light.state === "amber" ? "amber" : "light"; }      // red or amber ahead: it stays put
           else {
             if (!block.plan && !solidAt(block.s)) [block.lane + 1, block.lane - 1].forEach(function (to) {
               if (did || to < 0 || to >= lanesAt(block.s) || to >= lanesAt(block.s + 150) || !laneFree(to, block.s, 12, block)) return;
+              var there = nextLight(block.s + 2.3, to);          // the light for the lane it would move into
+              if (toLine < 140 && there.state !== "green") return;
+              if (there.major && toLine < 260 && !permits(laneCode(there.k, to), 0)) return;      // not into a lane that only turns off
               block.goLane = to; did = "move";
             });
             if (!did) { block.hurry = g.t + 10; did = "hurry"; }
           }
         }
-        say(did === "cut" ? "Horn: the car cutting in goes back to its lane" : did === "move" ? "Horn: the car ahead moves over" : did === "hurry" ? "Horn: the car ahead speeds up" : did === "light" ? "Horn: the car ahead is waiting at the light" : "Horn", 2);
+        say(did === "cut" ? "Horn: the car cutting in goes back to its lane" : did === "move" ? "Horn: the car ahead moves over" : did === "hurry" ? "Horn: the car ahead speeds up" : did === "light" ? "Horn: the light is red, so the car ahead stays" : did === "amber" ? "Horn: the light is amber, so the car ahead stays" : "Horn", 2);
       }
       function stepTraffic(dt) {
         g.cars.forEach(function (c) {
@@ -1134,7 +1171,7 @@
           want = Math.min(want, limitAt(c.s) / KMH);          // other drivers keep to the limit
           if (n >= 2) want *= 1 - 0.22 * Math.max(0, Math.sin(g.t * 0.35 + c.mood));   // from level 3 some cars ease off now and then
           if (c.mood < 4 && residentialAt(c.s)) want = Math.min(want, 30 / KMH);        // about one driver in five dawdles along a residential street at 30 km/h
-          if (c.hurry > g.t) want = Math.max(want, limitAt(c.s) / KMH);                  // you sounded the horn behind it: it gets a move on, up to the limit
+          if (c.hurry > g.t) want = Math.max(want, limitAt(c.s) / KMH);                  // you sounded the horn behind it: it gets a move on, up to the limit (it still stops for a red light, below)
           // The nearest thing in front: another car, you, or a red light.
           var room = 999, frontV = want;
           g.cars.forEach(function (o) {
@@ -3121,7 +3158,7 @@
       function held(name) { for (var id in pointers) if (pointers[id].name === name) return true; return false; }
       function hit(pos) { for (var name in B) { var b = B[name]; if (pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h) return name; } return null; }
       function pedals() { g.pedalGo = held("go"); g.pedalBrake = held("brake"); }
-      function release() { pointers = {}; g.steer = 0; keys.left = keys.right = keys.up = keys.down = false; pedals(); }
+      function release() { hornUp(); pointers = {}; g.steer = 0; keys.left = keys.right = keys.up = keys.down = false; pedals(); }
 
       // ---- The road view. With "3D graphics" on, and three.js and WebGL available, the scene is
       // built and drawn by three.js (see drive-3d.js) and that picture is copied in here. Otherwise,
@@ -3153,7 +3190,7 @@
       function dashKey(scale) {
         var blink = g.signal ? Math.floor(g.signalT / 0.35) % 2 : 0, flash = hazardOn() ? Math.floor(g.t / 0.35) % 2 : 0;
         return [scale, set.mode, g.acc, g.centring, g.centringWanted, g.overridden, shown(g.setV), set.profile, set.unit,
-          set.follow, g.gear, g.signal, blink, g.hazard, flash, g.t - g.hornAt < 0.35, held("laneL"), held("laneR"), g.pedalBrake, g.pedalGo, set.avh, g.hold, api.col.ink, api.col.paper, api.col.card].join("|");
+          set.follow, g.gear, g.signal, blink, g.hazard, flash, g.hornHeld || g.t - g.hornAt < 0.35, held("laneL"), held("laneR"), g.pedalBrake, g.pedalGo, set.avh, g.hold, api.col.ink, api.col.paper, api.col.card].join("|");
       }
       function paintDash(c) {
         var col = api.col;
@@ -3177,7 +3214,7 @@
         button(c, B.hazard, "\u25B2", flash || (g.hazard && !hazardOn()), "signal");
         button(c, B.sigR, "\u21E8", (g.signal === 1 && blink) || flash, "go");
         button(c, B.settings, "Settings", false);
-        button(c, B.horn, "Horn", g.t - g.hornAt < 0.35, "signal");
+        button(c, B.horn, "Horn", g.hornHeld || g.t - g.hornAt < 0.35, "signal");
         button(c, B.brake, "Brake", g.pedalBrake, "signal");
         // AVH: lit when switched on, red while it is holding the car. While the car is driving
         // itself it does its own holding, so the button shows On, greyed, and cannot be changed.
@@ -3309,7 +3346,7 @@
         settings: set,
         bank: bank, menus: { M: M, lvCell: lvCell, condBox: condBox, at: { x: MX, y: MY } }, oneWayAt: oneWayAt,
         layout: B,
-        LANES: LANES, nearestLane: nearestLane, solidAt: solidAt, horn: horn,
+        LANES: LANES, nearestLane: nearestLane, solidAt: solidAt, horn: horn, hornSound: function () { return { on: !!hornS, held: g.hornHeld, asked: played.horn || 0 }; },
         lanesAt: lanesAt, oppAt: oppAt, residentialAt: residentialAt, refog: function (m) { g.fogVis = m; zones = {}; }, nextLight: nextLight, inJunction: inJunction, addMinor: addMinor, minorList: minorList, laneCode: laneCode, crossGeo: crossGeo, forceWant: function (k, d) { wantForce[k] = d; },
         junction: jn, junctionAt: junctionAt, lightState: lightState, zebras: zebraList, dashAt: DASH, midAt: MID, panelAt: { x: PANEL_X, k: PANEL_K },   // for looking inside while testing
         panel: layoutPanel,
@@ -3336,8 +3373,9 @@
           if (g.mNoteT > 0) g.mNoteT -= dt;
           if (g.screen !== "drive") return;                  // the menus come before the drive
           if (g.blown && g.blown.ask && !g.over && !g.menu && !g.pause) { g.blown.t += dt; return; }      // stopped after a blowout: everything waits while you choose
-          if (g.done || g.menu || g.over || g.pause) return;   // the drive waits while Settings is open, and stops for good when it is over
+          if (g.done || g.menu || g.over || g.pause) { hornUp(); return; }   // the drive waits while Settings is open, and stops for good when it is over
           g.t += dt;
+          if (g.hornHeld && g.t - g.hornAt >= 1) hornAsk();
           stepPeople(dt); stepBikes(dt);
           stepTraffic(dt);
           stepOncoming(dt);
@@ -3513,7 +3551,7 @@
           else if (name === "sigL") signal(-1);
           else if (name === "sigR") signal(1);
           else if (name === "hazard") { g.hazard = !g.hazard; g.hazardT = 0; say(g.hazard ? "Hazard lights on" : "Hazard lights off", 1.5); }
-          else if (name === "horn") horn();
+          else if (name === "horn") { horn(true); pointers[id] = { name: "horn" }; }
           else if (name === "avh") toggleHold();
           else if (name === "settings") { release(); g.menu = true; g.page = "settings"; return; }
           else if (name && name.indexOf("gear") === 0) shift(name.charAt(4));
@@ -3531,6 +3569,7 @@
         up: function (pos, e) {
           var id = e && e.pointerId !== undefined ? e.pointerId : 0;
           if (pointers[id] && pointers[id].name === "wheel") g.steer = 0;
+          if (pointers[id] && pointers[id].name === "horn") hornUp();
           delete pointers[id];
           pedals();
         },
@@ -3545,7 +3584,7 @@
           var first = isDown && !(e && e.repeat);
           // Letting go of an arrow key always counts, even while Settings is open or the drive is
           // over. Otherwise the car would carry on steering or braking after you had let go.
-          if (!isDown) { if (key === "ArrowLeft") keys.left = false; if (key === "ArrowRight") keys.right = false; if (key === "ArrowUp") keys.up = false; if (key === "ArrowDown") keys.down = false; }
+          if (!isDown) { if (key === "h" || key === "H") hornUp(); if (key === "ArrowLeft") keys.left = false; if (key === "ArrowRight") keys.right = false; if (key === "ArrowUp") keys.up = false; if (key === "ArrowDown") keys.down = false; }
           if (first) startSound();
           if (g.screen !== "drive") {
             if (first && (key === "Enter" || key === " ")) { if (g.screen === "home") g.screen = "mode"; else if (g.screen === "cond") startDrive(); }
@@ -3570,7 +3609,7 @@
           else if (low === "a") toggleHold();
           else if (low === "q") signal(-1);
           else if (low === "e") signal(1);
-          else if (low === "h") horn();
+          else if (low === "h") horn(true);
           else if (low === "z") { g.hazard = !g.hazard; g.hazardT = 0; say(g.hazard ? "Hazard lights on" : "Hazard lights off", 1.5); }
           else if (low === "g") setFollow(set.follow >= 4 ? 2 : set.follow + 1);
           else if (key === "+" || key === "=") setSpeed(1);
@@ -3584,7 +3623,7 @@
         sound: function (v) {
           if (v === undefined) return !!set.sound;
           set.sound = !!v; saveSettings();
-          if (v) { startSound(); chime("on"); } else if (sound) sound.master.gain.value = 0;
+          if (v) { startSound(); chime("on"); } else { g.hornHeld = false; hornOff(true); if (sound) sound.master.gain.value = 0; }
         },
         status: function () { return ["", ""]; }
       };
