@@ -37,15 +37,35 @@
       }
     });
   }
-  function windowsTex(seed, wall, lit, share) {            // the front of a building: rows of windows, some lit
+  // The front of a building, in three layers that line up: "wall" is the painted wall with its
+  // window glass and sills; "gaps" says where the glass is (white), so that only the windows are
+  // see-through; "rooms" is what you see through them, some lit and some dark.
+  function windowsTex(seed, wall, lit, share, part) {
     return tex(512, 1, 1, function (c, s) {
-      var r = rnd(seed); c.fillStyle = wall; c.fillRect(0, 0, s, s);
+      var r = rnd(seed); c.fillStyle = part === "gaps" || part === "rooms" ? "#000000" : wall; c.fillRect(0, 0, s, s);
       for (var y = 0; y < 8; y++) for (var x = 0; x < 6; x++) {
-        c.fillStyle = r() < share ? lit : "#141a26"; c.fillRect(x * 85 + 22, y * 64 + 14, 44, 38);
+        var on = r() < share, wx = x * 85 + 22, wy = y * 64 + 14;
+        if (part === "gaps") { c.fillStyle = "#ffffff"; c.fillRect(wx, wy, 44, 38); continue; }
+        if (part === "rooms") {
+          c.fillStyle = on ? lit : "#0b0f18"; c.fillRect(wx - 6, wy - 6, 56, 50);
+          if (on) { c.fillStyle = "rgba(90,50,20,0.45)"; c.fillRect(wx - 6, wy + 26, 56, 18); c.fillStyle = "rgba(255,255,255,0.35)"; c.fillRect(wx + 6 + (x * 7 + y * 5) % 22, wy - 2, 10, 14); }      // furniture below, a lamp or a picture above
+          continue;
+        }
+        c.fillStyle = "#e9edf2"; c.fillRect(wx - 3, wy - 3, 50, 44);                                   // the window frame
+        c.fillStyle = "#7f9bb5"; c.fillRect(wx, wy, 44, 38);                                            // the glass
+        c.fillStyle = "#e9edf2"; c.fillRect(wx + 21, wy, 2, 38);
         c.fillStyle = "rgba(255,255,255,0.7)"; c.fillRect(x * 85 + 16, y * 64 + 52, 56, 5);          // snow on the sill
       }
-    });
+    }, part === "gaps");
   }
+  // A wall finish with a hard clear coat over it: it catches the light and mirrors the sky a little.
+  function coated(colour, rough, more) {
+    var o = { color: colour, roughness: rough, metalness: 0, clearcoat: 0.85, clearcoatRoughness: 0.12, envMapIntensity: 0.9 }, k;
+    for (k in (more || {})) o[k] = more[k];
+    return new THREE.MeshPhysicalMaterial(o);
+  }
+  // Window glass you can see through: almost all the light goes through, and the sky shines on it.
+  function pane() { return new THREE.MeshPhysicalMaterial({ color: 0xd8ecf6, roughness: 0.03, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, transmission: 0.88, transparent: true, envMapIntensity: 2.2 }); }
   function skyTex(stops) { var t = tex(512, 1, 1, function (c, s) { c.fillStyle = T.grad(c, 0, 0, 0, s, stops); c.fillRect(0, 0, s, s); }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; }
 
   function std(colour, rough, metal, more) {
@@ -138,10 +158,20 @@
     var r = rnd(seed); cyl(scene, size * 0.08, size * 0.11, size, std(0x5a4030, 1), x, y + size / 2, z, false);
     for (var i = 0; i < 9; i++) ball(scene, size * (0.3 + r() * 0.22), std(leaf[i % leaf.length], 1), x + (r() - 0.5) * size * 0.7, y + size * (0.85 + r() * 0.5), z + (r() - 0.5) * size * 0.7, false);
   }
+  // A house across the way: clear-coated painted walls, a glazed tile roof, and three windows of
+  // real glass in white frames. Behind each pane is the room: dim by day, lit ("glow") at night.
   function house(scene, x, y, z, w, h, d, wallC, roofC, glow) {
-    box(scene, w, h, d, std(wallC, 0.9), x, y + h / 2, z, false);
-    var roof = add(scene, new THREE.CylinderGeometry(0.01, w * 0.78, h * 0.5, 4), std(roofC, 0.85), x, y + h * 1.25, z, false); roof.rotation.y = Math.PI / 4; roof.scale.z = d / w;
-    if (glow) for (var i = 0; i < 3; i++) add(scene, new THREE.PlaneGeometry(w * 0.14, h * 0.22), new THREE.MeshBasicMaterial({ color: glow }), x - w * 0.28 + i * w * 0.28, y + h * 0.55, z + d / 2 + 1, false);
+    box(scene, w, h, d, coated(wallC, 0.5), x, y + h / 2, z, false);
+    var roof = add(scene, new THREE.CylinderGeometry(0.01, w * 0.78, h * 0.5, 4), coated(roofC, 0.4), x, y + h * 1.25, z, false); roof.rotation.y = Math.PI / 4; roof.scale.z = d / w;
+    var trim = std(0xf4f2ec, 0.5), f = z + d / 2;
+    for (var i = 0; i < 3; i++) {
+      var wx = x - w * 0.28 + i * w * 0.28, wy = y + h * 0.55, ww = w * 0.15, wh = h * 0.24;
+      box(scene, ww + 8, wh + 8, 3, trim, wx, wy, f + 1.5, false);                                                             // the frame
+      add(scene, new THREE.PlaneGeometry(ww, wh), glow ? new THREE.MeshBasicMaterial({ color: glow }) : std(0x39444f, 0.9), wx, wy, f + 3.2, false);      // the room inside
+      if (!glow) add(scene, new THREE.PlaneGeometry(ww * 0.3, wh), std(0xe9e2d2, 0.9), wx - ww * 0.35, wy, f + 3.4, false);  // a curtain drawn to one side
+      add(scene, new THREE.PlaneGeometry(ww, wh), pane(), wx, wy, f + 4.4, false);                                            // the glass
+      box(scene, 2, wh, 2, trim, wx, wy, f + 4.8, false);
+    }
   }
   function sunLight(scene, colour, power, x, y, z) {
     var sun = new THREE.DirectionalLight(colour, power); sun.position.set(x, y, z); sun.castShadow = true;
@@ -235,9 +265,12 @@
         box(scene, 12000, 3, 190, std(0x23262e, 0.5), 0, -897, bz + 330, false);                            // the street in front of this row
         for (var b = -9; b <= 9; b++) {
           var w = 250 + r() * 160, h = 150 + r() * 190, bx = b * 330 + r() * 50;
-          var face = windowsTex(20 + row * 19 + b, walls[(b + 9 + row) % 5], ["#ffcf7a", "#ffe2a8", "#ffd9c0"][(b + 9) % 3], 0.62);
-          face.repeat.set(1, h / 420);
-          box(scene, w, h, 300, std(0xffffff, 0.9, 0, { map: face, emissiveMap: face, emissive: 0xffffff, emissiveIntensity: 0.95 }), bx, -900 + h / 2, bz, false);
+          // Each block is a clear-coated shell whose windows are real glass, round a core of rooms: you see the lit rooms through the panes.
+          var seedB = 20 + row * 19 + b, litB = ["#ffcf7a", "#ffe2a8", "#ffd9c0"][(b + 9) % 3], wallB = walls[(b + 9 + row) % 5];
+          var face = windowsTex(seedB, wallB, litB, 0.62, "wall"), gaps = windowsTex(seedB, wallB, litB, 0.62, "gaps"), rooms = windowsTex(seedB, wallB, litB, 0.62, "rooms");
+          face.repeat.set(1, h / 420); gaps.repeat.set(1, h / 420); rooms.repeat.set(1, h / 420);
+          box(scene, w - 10, h - 2, 290, std(0x000000, 0.9, 0, { emissiveMap: rooms, emissive: 0xffffff, emissiveIntensity: 1.0 }), bx, -900 + h / 2, bz, false);
+          box(scene, w, h, 300, coated(0xffffff, 0.38, { map: face, transmission: 0.9, transmissionMap: gaps, transparent: true, envMapIntensity: 1.5 }), bx, -900 + h / 2, bz, false);
           box(scene, w + 12, 10, 312, snow, bx, -900 + h + 5, bz, false);
           var shop = [0xffb347, 0xff6f91, 0x6fd3ff, 0xfff1a8, 0x9dffb0][(b + 9 + row * 2) % 5];                // a lit shop front and its sign
           box(scene, w * 0.8, 46, 4, lamp(shop), bx, -872, bz + 152, false);
@@ -364,6 +397,9 @@
         gl.render(scene, cam);
         var c = out.getContext("2d"); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = "high";
         c.drawImage(gl.domElement, 0, 0, pxW, pxH);
+        // Colour grading: the photograph is laid softly over itself, which deepens the darks, lifts
+        // the lights and makes the colours a little richer.
+        c.save(); c.globalCompositeOperation = "soft-light"; c.globalAlpha = 0.26; c.drawImage(gl.domElement, 0, 0, pxW, pxH); c.restore();
         var spot = function (p) { var v = new THREE.Vector3(p[0], p[1], p[2]).project(cam); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; };
         var edge = spot([0, 0, -125]).y;
         return {
@@ -375,7 +411,7 @@
       finally {                                            // the set is struck once the photograph is taken
         try {
           if (envScene) envScene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
-          if (scene) scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); var m = o.material; if (m) { ["map", "bumpMap", "emissiveMap"].forEach(function (k) { if (m[k]) m[k].dispose(); }); m.dispose(); } });
+          if (scene) scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); var m = o.material; if (m) { ["map", "bumpMap", "emissiveMap", "transmissionMap"].forEach(function (k) { if (m[k]) m[k].dispose(); }); m.dispose(); } });
           if (scene && scene.background && scene.background.dispose) scene.background.dispose();
           if (env) env.dispose(); if (pmrem) pmrem.dispose();
         } catch (e2) {}

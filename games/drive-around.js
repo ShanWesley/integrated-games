@@ -3007,7 +3007,7 @@
         return [
           { head: "Car and road" },
           { label: "Speed unit", choices: [{ text: "km/h", on: !mph(), w: 50, pick: function () { setUnit("kmh"); } }, { text: "mph", on: mph(), w: 50, pick: function () { setUnit("mph"); } }] },
-          { label: "Location (road signs)", choices: [{ text: "N. America", on: set.region === "na", w: 76, pick: function () { set.region = "na"; } }, { text: "Elsewhere", on: set.region !== "na", w: 70, pick: function () { set.region = "world"; } }] },
+          { label: "Location", choices: [{ text: "N. America", on: set.region === "na", w: 76, pick: function () { set.region = "na"; } }, { text: "Elsewhere", on: set.region !== "na", w: 70, pick: function () { set.region = "world"; } }] },
           { label: "Traffic", choices: DENSITY.map(function (d, i) { return { text: d.label, on: set.density === i, pick: function () { set.density = i; fillTraffic(); } }; }) },
           { label: "Drive mode (pull of Go)", choices: [{ text: "Comfort", w: 56, on: set.drive !== "sport", pick: function () { set.drive = "comfort"; } }, { text: "Sport", w: 44, on: set.drive === "sport", pick: function () { set.drive = "sport"; } }] },
           { label: "Sound", choices: onOff(set.sound, function (v) { set.sound = v; if (v) { startSound(); chime("on"); } else if (sound) sound.master.gain.value = 0; }) },

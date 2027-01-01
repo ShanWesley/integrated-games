@@ -131,6 +131,14 @@
     skyNight: [8, 256, function (c, w, h) { sky(c, w, h, "#060a1c", "#243055", "#1a2238"); }],
     tower: [64, 128, function (c, w, h, r) { c.fillStyle = "#aab6c4"; c.fillRect(0, 0, w, h); for (var y = 6; y < h - 6; y += 12) for (var x = 5; x < w - 6; x += 10) { c.fillStyle = r() < 0.3 ? "#dfe9f2" : "#8194a8"; c.fillRect(x, y, 6, 7); } }],
     towerNight: [64, 128, function (c, w, h, r) { c.fillStyle = "#000000"; c.fillRect(0, 0, w, h); for (var y = 6; y < h - 6; y += 12) for (var x = 5; x < w - 6; x += 10) { if (r() < 0.4) { c.fillStyle = r() < 0.7 ? "#ffd98a" : "#cfe4ff"; c.fillRect(x, y, 6, 7); } } }],
+    // A glass tower's skin: slim pale frames round tinted panes. "glassGaps" says which parts are
+    // glass (white) and which are frame (black), so that only the panes are see-through.
+    glassDay: [64, 128, function (c, w, h, r) { c.fillStyle = "#a9b8c6"; c.fillRect(0, 0, w, h); for (var y = 1; y < h; y += 12) for (var x = 1; x < w; x += 10) { var q = r(); c.fillStyle = q < 0.2 ? "#bfe3f6" : (q < 0.6 ? "#5f9fcb" : "#3f7fb0"); c.fillRect(x, y, 8, 10); c.fillStyle = "rgba(255,255,255,0.28)"; c.fillRect(x, y, 8, 3); } }],
+    glassNight: [64, 128, function (c, w, h, r) { c.fillStyle = "#2b3442"; c.fillRect(0, 0, w, h); for (var y = 1; y < h; y += 12) for (var x = 1; x < w; x += 10) { c.fillStyle = r() < 0.5 ? "#16202e" : "#101826"; c.fillRect(x, y, 8, 10); } }],
+    glassGaps: [64, 128, function (c, w, h) { c.fillStyle = "#000000"; c.fillRect(0, 0, w, h); c.fillStyle = "#ffffff"; for (var y = 1; y < h; y += 12) for (var x = 1; x < w; x += 10) c.fillRect(x, y, 8, 10); }],
+    // What you see through the glass: the floors inside, one above another, some rooms lighter than others.
+    floorsDay: [64, 128, function (c, w, h, r) { c.fillStyle = "#e9e6de"; c.fillRect(0, 0, w, h); for (var y = 1; y < h; y += 12) for (var x = 0; x < w; x += 10) { var q = r(); c.fillStyle = q < 0.3 ? "#6c7a89" : (q < 0.62 ? "#8b98a5" : (q < 0.86 ? "#aab3bb" : "#cbb99c")); c.fillRect(x, y + 1, 10, 9); c.fillStyle = "rgba(20,26,34,0.35)"; c.fillRect(x, y + 7, 10, 3); } }],
+    floorsNight: [64, 128, function (c, w, h, r) { c.fillStyle = "#000000"; c.fillRect(0, 0, w, h); for (var y = 1; y < h; y += 12) for (var x = 0; x < w; x += 10) { var q = r(); if (q < 0.46) { c.fillStyle = q < 0.27 ? "#ffd98a" : (q < 0.38 ? "#fff0c8" : "#cfe4ff"); c.fillRect(x, y + 1, 9, 9); c.fillStyle = "rgba(0,0,0,0.35)"; c.fillRect(x, y + 7, 9, 3); } } }],
     flake: [32, 32, function (c) { var g = c.createRadialGradient(16, 16, 0, 16, 16, 15); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.5, "rgba(255,255,255,0.8)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, 32, 32); }]
   };
   function windowView(c, w, h, skyCols, hill, tree, moon) {
@@ -181,6 +189,7 @@
 
   function make(W, H) {
     var THREE = window.THREE;
+    var shineMats = [];                                    // things outdoors that reflect the sky (the glass towers): given the all-round picture when it is taken
     var gl = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: false });
     gl.outputEncoding = THREE.sRGBEncoding; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
     var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, W / H, 3, 14000);
@@ -368,9 +377,27 @@
         var skyDay = lit(winter ? "skyWinter" : "skyDay"), skyNight = lit("skyNight"); skyDay.side = skyNight.side = THREE.BackSide; skyDay.fog = skyNight.fog = false;
         var dome = mesh(SPH, skyDay, g, false); dome.scale.set(9000, 9000, 9000); dome.receiveShadow = false; R.swaps.push([dome, skyDay, skyNight]);
         B(20000, 2, 20000, M(winter ? "#e9eef2" : "#86b381"), 0, -900, -3000, g, false);
-        var r = rnd(77), towerDay = M("#ffffff", { tex: "tower", rx: 1, ry: 2, rough: 0.7 }), towerNight = M("#2a3346", { rough: 0.8, glow: "#ffffff", glowK: 0 }); towerNight.emissiveMap = T("towerNight", 1, 2);
-        for (var t = 0; t < 22; t++) { var th = 500 + r() * 1100, tw = 240 + r() * 220, b = B(tw, th, tw, towerDay, -3300 + t * 310 + r() * 80, -900 + th / 2, -1500 - r() * 1600, g, false); b.receiveShadow = false; R.swaps.push([b, towerDay, towerNight]); }
-        R.glows.push([towerNight, 0, 0.9]);
+        // The towers across the city are glass: a clear-coated skin of tinted panes in pale frames that
+        // mirrors the sky, and through the panes you see the floors inside. After dark the rooms light up.
+        var r = rnd(77), skins = {}, trimM = M("#e3e8ec", { rough: 0.25, metal: 0.7, coat: 1 }), plantM = M("#9aa3ab", { rough: 0.5, metal: 0.4 });
+        shineMats.push(trimM);
+        function towerSkin(ry) {
+          if (skins[ry]) return skins[ry];
+          function glass(key, k) {
+            var m = new THREE.MeshPhysicalMaterial({ color: C("#ffffff"), map: T(key, 2, ry), roughness: 0.06, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04, transmission: 0.86, transmissionMap: T("glassGaps", 2, ry), transparent: true, envMapIntensity: k });
+            shineMats.push(m); return m;
+          }
+          var coreDay = M("#ffffff", { tex: "floorsDay", rx: 2, ry: ry, rough: 0.85 }), coreNight = M("#1c222c", { rough: 0.85, glow: "#ffffff", glowK: 0 });
+          coreNight.emissiveMap = T("floorsNight", 2, ry); R.glows.push([coreNight, 0, 1.05]);
+          return (skins[ry] = { day: glass("glassDay", 2.1), night: glass("glassNight", 0.8), coreDay: coreDay, coreNight: coreNight });
+        }
+        for (var t = 0; t < 22; t++) {
+          var th = 500 + r() * 1100, tw = 240 + r() * 220, tx = -3300 + t * 310 + r() * 80, tz = -1500 - r() * 1600, sk = towerSkin(Math.max(2, Math.round(th / 260)));
+          var core = B(tw - 26, th - 6, tw - 26, sk.coreDay, tx, -900 + th / 2, tz, g, false); core.receiveShadow = false; R.swaps.push([core, sk.coreDay, sk.coreNight]);
+          var b = B(tw, th, tw, sk.day, tx, -900 + th / 2, tz, g, false); b.receiveShadow = false; R.swaps.push([b, sk.day, sk.night]);
+          B(tw + 8, 9, tw + 8, trimM, tx, -900 + th + 4.5, tz, g, false).receiveShadow = false;                      // a bright metal edge round the roof
+          B(tw * 0.42, 26, tw * 0.36, plantM, tx + tw * 0.12, -900 + th + 22, tz - tw * 0.1, g, false).receiveShadow = false;      // the plant room on top
+        }
         if (!winter) { var sunBall = mesh(SPH, new THREE.MeshBasicMaterial({ color: 0xfff3c0 }), g, false); sunBall.scale.set(260, 260, 260); sunBall.position.set(2600, 2300, -7000); R.swaps.push([sunBall, sunBall.material, new THREE.MeshBasicMaterial({ color: 0xe9ecf5 })]); }
         sofa(-150, -120, 0.9, 0.85);
         B(60, 3, 60, M("#8a6a4a", { tex: "wood" }), 150, 45, -130); B(6, 44, 6, M("#30373e"), 150, 22, -130); B(9, 9, 9, M("#f4f4f0", { rough: 0.4 }), 140, 51, -126);
@@ -472,6 +499,7 @@
       wall.visible = true; me.visible = true; needEnv = false;
       for (var id in tileMats) { tileMats[id].envMap = envTex; tileMats[id].needsUpdate = true; }
       for (var rid in runMats) { runMats[rid].envMap = envTex; runMats[rid].needsUpdate = true; }
+      shineMats.forEach(function (m) { m.envMap = envTex; m.needsUpdate = true; });
     }
     // A brick's own colouring is never one flat colour: it shades from light to deep across the face,
     // with soft clouds in it like glazed tile, and a pale streak of sheen.
@@ -678,6 +706,9 @@
       reflect();
       gl.render(scene, camera);
       ctx.drawImage(gl.domElement, -wide, 0, fw, h);
+      // Colour grading, first step: the picture is laid softly over itself. That deepens the darks,
+      // lifts the lights and makes every colour a little richer, like a print with more contrast.
+      ctx.save(); ctx.globalCompositeOperation = "soft-light"; ctx.globalAlpha = dark ? 0.22 : 0.34; ctx.drawImage(gl.domElement, -wide, 0, fw, h); ctx.restore();
       grade(ctx, w, h, dark);
     }
     // The last touch, over the whole picture: by day a little warmth from above and cool depth
