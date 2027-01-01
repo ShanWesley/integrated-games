@@ -433,10 +433,11 @@
       }
       var carShine = 0.4, lampsOn = 0, wetNow = 0, myLamps = 0, highK = 0, seen = [];
       // lamps, high: only for your own car, whose headlights follow its own switch (high: 0 low beam to 1 high beam).
-      function dressCar(car, colour, brake, dark, dim, speed, lamps, high) {
-        var u = car.userData, lampsOn0 = lampsOn, dark0 = dark;
+      // tails: only for your own car too: are its tail lights on? (They go with the headlight switch, not with a flash of the high beams.)
+      function dressCar(car, colour, brake, dark, dim, speed, lamps, high, tails) {
+        var u = car.userData, lampsOn0 = lampsOn, tailsOn = lampsOn > 0;      // headlights and tail lights always come on together, by day as well
         if (lamps !== undefined) {
-          lampsOn0 = lamps; dark0 = dark && lamps > 0; high = high || 0;
+          lampsOn0 = lamps; tailsOn = tails === undefined ? lamps > 0 : tails > 0; high = high || 0;
           // The low beam stays as it is: the high beam is the fan of pixels on top of it, each as bright as it is lit now.
           u.pixels.forEach(function (px) { var o = lamps * (dark ? 0.62 : 0.22) * high * px.w * px.k; px.mesh.visible = o > 0.004; px.mesh.material.opacity = o; });
         }
@@ -446,11 +447,11 @@
         u.glare.visible = lampsOn0 > 0; u.glare.material.opacity = lampsOn0 * (dark ? 0.95 : 0.6);
         var mist = wetNow * Math.min(1, (speed || 0) / 22);
         u.spray.visible = u.spray2.visible = mist > 0.08; u.spray.material.opacity = mist * (dark ? 0.3 : 0.6) * (car === me ? 0.6 : 1);
-        // By day the lamps are unlit until you brake. After dark they are on at half strength,
-        // and braking takes them to full: exactly double the brightness.
-        u.tail.color.set(brake ? 0xff3b2f : (dark0 ? 0x801e18 : 0x8f2019));
+        // With the headlights off the tail lamps are unlit until you brake. With them on, by day or
+        // after dark, the tail lamps are on at half strength, and braking takes them to full.
+        u.tail.color.set(brake ? 0xff3b2f : (tailsOn ? (dark ? 0x801e18 : 0xc32a20) : 0x8f2019));
         u.high.color.set(brake ? 0xff3b2f : 0x3a0d0c);
-        u.haze.visible = !!dark0 || !!brake; u.haze.material.opacity = dark0 ? (brake ? 0.9 : 0.45) : 0.55;      // by day the brake lights throw a little glow too
+        u.haze.visible = tailsOn || !!brake; u.haze.material.opacity = tailsOn ? (dark ? (brake ? 0.9 : 0.45) : (brake ? 0.7 : 0.3)) : 0.55;      // by day the lamps throw a smaller glow
         u.head.color.set(lampsOn0 > 0 ? 0xfff6c9 : 0xe9e6d2);
       }
       var bark = new THREE.MeshLambertMaterial({ color: 0x70543a, map: barkTex }), leaf = new THREE.MeshLambertMaterial({ color: 0x3f8f55, map: leafTex });
@@ -1073,7 +1074,7 @@
           for (pi = 0; pi < PIX; pi++) { var px = pixels[pi]; px.k += (px.want - px.k) * 0.3; if (Math.abs(px.want - px.k) < 0.01) px.k = px.want; litSum += px.k * px.w; wSum += px.w; }
           var litK = highK * litSum / wSum;                  // how much of the high beam is really shining: the lamp's own light on the scenery follows it
           lampLight.intensity = dark ? 1.15 * Math.min(1, myLamps) * (1 + 0.8 * litK) : 0; lampLight.distance = 60 + 55 * litK; lampLight.position.z = -17 - 11 * litK;
-          dressCar(me, mine.colour, mine.braking, dark, 0, mine.speed, myLamps, highK);
+          dressCar(me, mine.colour, mine.braking, dark, 0, mine.speed, myLamps, highK, L.myTails === undefined ? myLamps : L.myTails);
           me.userData.blinkL.visible = mine.blink && mine.sides.indexOf(-1) >= 0; me.userData.blinkR.visible = mine.blink && mine.sides.indexOf(1) >= 0;
           me.traverse(function (o) { if (o.material && o.material.opacity !== undefined && o !== me.userData.frame && o !== me.userData.haze && !o.userData.fx) { o.material.transparent = mine.faded; o.material.opacity = mine.faded ? 0.45 : 1; } });
           renderer.render(scene, camera);
