@@ -7,11 +7,11 @@
 //             city   - a coastal city in the style of Vancouver: glass towers, with the
 //                      snow-capped North Shore mountains behind them
 //   Times:    day, dusk (sunrise or sunset), night
-//   Weather:  sunny, fog, rain
+//   Weather:  clear (kept as "sunny" in what is saved), fog, rain
 (function () {
   var PLACES = [{ id: "hills", name: "Green hills", cost: 0 }, { id: "desert", name: "Desert", cost: 100 }, { id: "city", name: "City", cost: 200 }];
   var TIMES = [{ id: "day", name: "Day", cost: 0 }, { id: "dusk", name: "Sunrise", cost: 100 }, { id: "night", name: "Night", cost: 200 }];
-  var WEATHER = [{ id: "sunny", name: "Sunny", cost: 0 }, { id: "fog", name: "Fog", cost: 150 }, { id: "rain", name: "Rain", cost: 125 }];
+  var WEATHER = [{ id: "sunny", name: "Clear", cost: 0 }, { id: "fog", name: "Fog", cost: 150 }, { id: "rain", name: "Rain", cost: 125 }];
 
   function parts(hex) { return [parseInt(hex.substr(1, 2), 16), parseInt(hex.substr(3, 2), 16), parseInt(hex.substr(5, 2), 16)]; }
   function mix(a, b, t) {                                  // a colour part of the way from a to b
