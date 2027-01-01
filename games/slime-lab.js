@@ -9,7 +9,7 @@
     id: "slime-lab",
     name: "Slime lab",
     tagline: "Mix your own slime, then poke, bounce, squeeze, stretch and fold it.",
-    how: "Tap the round play button to start, and the arrow at the top left to go back to the home page. You make the slime from scratch. First tap Find the scale: you squat down to the drawer under the table, tap the drawer to open it and tap the scale to take it out. The bowl then stands on the scale, which shows the grams in it. The blue i button gives the recipe: 100 grams of glue, 50 grams of water and 4 grams of borax. Press and hold a pot to pour: it pours gram by gram, slowly at first and then faster, and stops when you let go. A short tap pours one gram. The recipe's amount and up to 5 grams more is accepted and turns green; more than that turns red, and you empty the bowl and weigh again. You can only stir a bowl that is weighed right. The gear has a Units button for grams or ounces. When the recipe is in, clear bottles of red, yellow and blue food colouring and glitter slide in from the right: tap one to add a drop, which your hand shoots into the bowl like a basketball into a hoop. The finished slime is handled with two hands: Bounce throws it up and it comes back down, Stretch pulls it apart with a hand on each end, and Merge squeezes and rolls it back into shape. Slime lab is free play with no levels. Tap the pots to add what you like, tap Stir it and drag round and round in the bowl. Your mix shows the ratio of paints so far. The blue i button at the top shows how to play and how to mix eight common colours. Finished slime: poke it, drag an edge to fold it, and use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 7 add, E empties, S starts stirring and holding Space stirs.",
+    how: "Tap the round play button to start, and the arrow at the top left to go back to the home page. On the home page, tap the Hand button to work with your left or right hand; the i beside it says what it is for. You make the slime from scratch. First tap Find the scale: you squat down to the drawer under the table, tap the drawer to open it and tap the scale to take it out. The bowl then stands on the scale, which shows the grams in it. The blue i button gives the recipe: 100 grams of glue, 50 grams of water and 4 grams of borax. Press and hold a pot to pour: it pours gram by gram, slowly at first and then faster, and stops when you let go. A short tap pours one gram. The recipe's amount and up to 5 grams more is accepted and turns green; more than that turns red, and you empty the bowl and weigh again. You can only stir a bowl that is weighed right. The gear has a Units button for grams or ounces. When the recipe is in, clear bottles of red, yellow and blue food colouring and glitter slide in from the right: tap one to add a drop, which your hand shoots into the bowl like a basketball into a hoop. The finished slime is handled with two hands: Bounce throws it up and it comes back down, Stretch pulls it apart with a hand on each end, and Merge squeezes and rolls it back into shape. Slime lab is free play with no levels. Tap the pots to add what you like, tap Stir it and drag round and round in the bowl. Your mix shows the ratio of paints so far. The blue i button at the top shows how to play and how to mix eight common colours. Finished slime: poke it, drag an edge to fold it, and use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 7 add, E empties, S starts stirring and holding Space stirs.",
     width: 320,
     height: 370,
     wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
@@ -72,6 +72,15 @@
       // Grams or ounces: your choice in Settings, remembered. Everything is still poured gram by gram.
       var UNITS_KEY = "relaxing-slime-units-v1", units = "g";
       try { var savedUnits = window.Store ? window.Store.get(UNITS_KEY) : localStorage.getItem(UNITS_KEY); if (savedUnits === "oz") units = "oz"; } catch (e) {}
+      // The hand you work with: your own choice here if you have made one, otherwise the one from Pressure wall.
+      var HAND_KEY = "relaxing-slime-hand-v1", hand = "right";
+      try {
+        var wallSaved = JSON.parse((window.Store ? window.Store.get("relaxing-wall-shop-v1") : localStorage.getItem("relaxing-wall-shop-v1")) || "null");
+        if (wallSaved && wallSaved.hand === "left") hand = "left";
+        var savedHand = window.Store ? window.Store.get(HAND_KEY) : localStorage.getItem(HAND_KEY);
+        if (savedHand === "left" || savedHand === "right") hand = savedHand;
+      } catch (e) {}
+      function HS() { return hand === "left" ? -1 : 1; }     // 1 for the right hand, -1 for the left
       function setUnits(u) { units = u; try { if (window.Store) window.Store.set(UNITS_KEY, u); else localStorage.setItem(UNITS_KEY, u); } catch (e) {} sfx("tap"); }
       function amount(gr) { return units === "oz" ? (gr / 28.35).toFixed(2) : String(Math.round(gr)); }
       function show(gr) { return amount(gr) + (units === "oz" ? " oz" : " g"); }
@@ -109,7 +118,7 @@
       function matches() { return words(ratioOf(g.have)) === words(ratioOf(target)) && g.have.glue >= 1 && g.have.activator >= 1; }
 
       if (api.fresh) { atHome = true; gotScale = false; } // just opened from the menu: start on the home page, with the scale still in its drawer
-      var HOME_PLAY = { x: 160, y: 168, r: 38 }, HOME_PLACE = { x: 100, y: 228, w: 120, h: 28 };
+      var HOME_PLAY = { x: 160, y: 168, r: 38 }, HOME_PLACE = { x: 100, y: 224, w: 120, h: 28 }, HOME_HAND = { x: 88, y: 262, w: 112, h: 28 }, HOME_HAND_INFO = { x: 208, y: 263, w: 26, h: 26 };
       var pour = null;                                    // the pot you are pouring from: { i, key, k, held, acc, t, owe, linger, press, flow }
       var g = {
         home: atHome,              // on the home page, before you press play
@@ -425,11 +434,34 @@
         ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
         ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(HOME_PLAY.x - 12, HOME_PLAY.y - 19); ctx.lineTo(HOME_PLAY.x + 21, HOME_PLAY.y); ctx.lineTo(HOME_PLAY.x - 12, HOME_PLAY.y + 19); ctx.closePath(); ctx.fill();
         button(ctx, HOME_PLACE, "Choose a place");
+        button(ctx, HOME_HAND, "Hand: " + hand);
+        ctx.fillStyle = "#1f7ae0"; ctx.beginPath(); ctx.arc(HOME_HAND_INFO.x + 13, HOME_HAND_INFO.y + 13, 13, 0, Math.PI * 2); ctx.fill();      // a round blue i, as in Pressure wall and Marble pipes
+        ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "italic 700 17px Georgia, 'Times New Roman', serif";
+        ctx.fillText("i", HOME_HAND_INFO.x + 13, HOME_HAND_INFO.y + 14); ctx.textBaseline = "alphabetic";
+        if (g.handNote) {                                  // what the Hand button means, on a small card above it
+          var lines = ["This is the hand you pour, throw in the", "colouring, stir, poke and squeeze with.", "Bounce, Stretch and Merge use both hands.", "Tap the button to switch between your", "left and right hand. It is only for looks:", "the game plays the same with either,", "and your choice is remembered."];
+          var cardH = 16 + lines.length * 15, cardY = HOME_HAND.y - cardH - 8;
+          ctx.globalAlpha = 0.97; ctx.fillStyle = col.card; ctx.fillRect(34, cardY, 252, cardH); ctx.globalAlpha = 1;
+          ctx.strokeStyle = "#1f7ae0"; ctx.lineWidth = 2; ctx.strokeRect(34, cardY, 252, cardH);
+          ctx.fillStyle = col.ink; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.font = "12.5px 'Atkinson Hyperlegible', Arial, sans-serif";
+          lines.forEach(function (t, i) { ctx.fillText(t, 160, cardY + 20 + i * 15); });
+        }
       }
-      function play() { g.home = atHome = false; sfx("confirm"); }
+      function setHand(v) {                                // the arms that work alone are made again, as that hand
+        hand = v; try { if (window.Store) window.Store.set(HAND_KEY, v); else localStorage.setItem(HAND_KEY, v); } catch (e) {}
+        try {
+          if (handA && handA.holder.parent) handA.holder.parent.remove(handA.holder);
+          if (handD && handD.group.parent) handD.group.parent.remove(handD.group);
+        } catch (e) {}
+        handA = null; handD = null; sfx("tap");
+      }
+      function play() { g.handNote = false; g.home = atHome = false; sfx("confirm"); }
       function goHome() { letGoAll(); touch = null; reach = null; toss = null; g.drawer = null; g.stirring = false; g.keyStir = false; g.home = atHome = true; sfx("tap"); }      // your mix is kept for when you come back
       function homeTap(pos) {
         var dx = pos.x - HOME_PLAY.x, dy = pos.y - HOME_PLAY.y;
+        if (g.handNote) { g.handNote = false; sfx("tap"); return; }      // any tap closes the note about the Hand button
+        if (inside(pos, HOME_HAND_INFO)) { g.handNote = true; sfx("tap"); return; }
+        if (inside(pos, HOME_HAND)) { setHand(hand === "left" ? "right" : "left"); return; }
         if (dx * dx + dy * dy <= (HOME_PLAY.r + 6) * (HOME_PLAY.r + 6)) play();
         else if (inside(pos, HOME_PLACE)) { g.menu = true; sfx("tap"); }
       }
@@ -576,7 +608,7 @@
         var out = d.step < 2 ? 0 : d.step === 2 ? ease((d.t - 0.25) / 0.5) : 1, lift = d.step === 4 ? ease((d.t - 0.3) / 0.6) : 0;
         st.view({ pos: [CAB_X, -345 + 50 * squat, 235 - 135 * squat], look: [CAB_X, -10 - 40 * squat, -25 - 40 * squat], fov: 58 });
         v3.drawer.position.y = -132 * out; v3.dScale.position.z = 150 * lift; v3.dScale.position.y = -30 * lift;
-        if (!handD) { handD = window.Hand3D.arm(st.THREE, { side: 1, scale: 4.6, shoulder: [120, -480, 60], rest: [215, -255, -40] }); v3.cab.add(handD.group); }
+        if (!handD) { handD = window.Hand3D.arm(st.THREE, { side: HS(), scale: 4.6, shoulder: [HS() * 120, -480, 60], rest: [HS() * 215, -255, -40] }); v3.cab.add(handD.group); }
         var want = null;
         if (d.step === 2) want = { x: 0, y: -12 - 132 * out, z: -54, pose: d.t < 0.18 ? "claw" : "grab", spot: "grip", tilt: -0.25 };                 // on the handle, pulling
         else if (d.step === 4) want = { x: 0, y: 84 - 132 - 30 * lift, z: -66 + 150 * lift, pose: d.t < 0.2 ? "claw" : "grab", spot: "grip", tilt: -0.3 };      // on the scale, lifting it out
@@ -616,12 +648,13 @@
           var up = toss.t < 0.2 ? 24 : 84, wide = toss.t < 0.4 ? 0.72 : 1.05;
           return { x: mid.x + side * mid.R * wide, y: -mid.y, z: up, pose: toss.t < 0.4 ? "grab" : "open", spot: "grip", tilt: toss.t < 0.4 ? -0.3 : 0.45, turn: side * 0.7 };
         }
-        if (touch) return side < 0 ? null : (touch.fold ? { x: touch.x, y: -touch.y, z: 20, pose: "pinch", spot: "tip", tilt: -0.8 }
+        var own = side === HS();                            // is this the hand you chose to work with?
+        if (touch) return !own ? null : (touch.fold ? { x: touch.x, y: -touch.y, z: 20, pose: "pinch", spot: "tip", tilt: -0.8 }
                                : { x: touch.x, y: -touch.y, z: seated ? 13 : 8, pose: "open", spot: "tips", tilt: seated ? -0.3 : -0.6 });      // an open hand, every finger out, pressing its fingertips in
         if (stretch) return { x: mine.x + side * (lumps.length > 1 ? mine.R * 0.35 : mine.R * 0.78), y: -mine.y, z: 34, pose: "grab", spot: "grip", tilt: -0.3, turn: side * 1.0 };      // a hand on each end, pulling apart
-        if (merge) return side > 0 ? { x: mid.x + Math.cos(g.t * 7) * mid.R * 0.22, y: -(mid.y + Math.sin(g.t * 7) * mid.R * 0.22), z: 40, pose: "grab", spot: "grip", tilt: -0.3, twist: 0.5 * Math.sin(g.t * 7) }      // squeezing and rolling it round
-                                    : { x: mid.x - mid.R * 0.8, y: -mid.y, z: 34, pose: "claw", spot: "grip", tilt: -0.3, turn: -1.0 };                                                                 // while the other hand holds it in
-        if (squeeze) return side > 0 ? { x: lump.x, y: -lump.y, z: 40, pose: "grab", spot: "grip", tilt: -0.3 } : null;
+        if (merge) return own ? { x: mid.x + Math.cos(g.t * 7) * mid.R * 0.22, y: -(mid.y + Math.sin(g.t * 7) * mid.R * 0.22), z: 40, pose: "grab", spot: "grip", tilt: -0.3, twist: 0.5 * Math.sin(g.t * 7) }      // squeezing and rolling it round
+                                    : { x: mid.x - HS() * mid.R * 0.8, y: -mid.y, z: 34, pose: "claw", spot: "grip", tilt: -0.3, turn: -HS() * 1.0 };                                                                 // while the other hand holds it in
+        if (squeeze) return own ? { x: lump.x, y: -lump.y, z: 40, pose: "grab", spot: "grip", tilt: -0.3 } : null;
         return null;
       }
       // Shooting a scoop: the time to take it from the pot, the moment it leaves the hand, and when the hand is done.
@@ -633,7 +666,7 @@
       function handWant() {
         if (g.home || g.menu || g.info || g.drawer) return null;
         if (g.phase === "add") {
-          if (pour) { var pp = potPose(pour.i); return { x: pp.x + 15, y: -(pp.y + 4), z: pp.z + 12, pose: "hold", spot: "grip", tilt: -0.3 - 0.35 * pp.tip, turn: 0.55 }; }      // round the pot, lifting and tipping it
+          if (pour) { var pp = potPose(pour.i); return { x: pp.x + HS() * 15, y: -(pp.y + 4), z: pp.z + 12, pose: "hold", spot: "grip", tilt: -0.3 - 0.35 * pp.tip, turn: HS() * 0.55 }; }      // round the pot, lifting and tipping it
           if (!reach) return null;
           var set = setPoint(reach);
           if (reach.t < TAKE) return { x: reach.x, y: -reach.y, z: 40, pose: reach.t < TAKE * 0.5 ? "claw" : "grab", spot: "cup", tilt: -0.3 };        // down onto the pot
@@ -660,7 +693,7 @@
           if (toss.t >= 1.05 || g.phase !== "done") toss = null;
         }
         var mine = g.phase === "done" && surf && !surfFailed && surf.scene ? surf : null;       // the finished slime has a picture of its own, and the hands must be in it to touch the slime
-        if (!handA) handA = makeArm(st.THREE, st.scene, true, 1);
+        if (!handA) handA = makeArm(st.THREE, st.scene, true, HS());
         if (mine && (!handB || handB.owner !== mine)) { handB = makeArm(mine.THREE, mine.scene, false, 1); handL = makeArm(mine.THREE, mine.scene, false, -1); handB.owner = mine; }
         handA.holder.visible = !mine && !g.home && !g.drawer;
         if (handB) handB.holder.visible = handL.holder.visible = !!mine && !g.home;
@@ -865,9 +898,9 @@
         target: target, matches: matches, toScreen: function (x, y, z) { return onScreen(x, y, z); },
         slime: function () { return surf && !surfFailed ? surf.info() : null; },
         scale: function () { return { got: gotScale, grams: weight(), base: baseDone(), gr: g.gr, units: units, pouring: !!pour }; },
-        hand: function () { var a = g.phase === "done" && handB ? handB : handA; return a ? { x: a.wrist.x, y: -a.wrist.y, z: a.wrist.z, bend: a.hand.bend(), shown: a.holder.visible } : null; },
+        hand: function () { var a = g.phase === "done" && handB ? (HS() < 0 ? handL : handB) : handA; return a ? { x: a.wrist.x, y: -a.wrist.y, z: a.wrist.z, bend: a.hand.bend(), shown: a.holder.visible, which: hand, side: a.hand.side } : null; },
         layout: { CX: CX, CY: CY, BOWL: BOWL, TILE_X: TILE_X, TILE_Y: TILE_Y, TILE_W: TILE_W, TILE_H: TILE_H, TILE_GAP: TILE_GAP,
-                  EMPTY: EMPTY, STIR: STIR, AGAIN: AGAIN, GEAR: GEAR, BACK: BACK, UNFOLD: UNFOLD, HOME_PLAY: HOME_PLAY, HOME_PLACE: HOME_PLACE, FIND: FIND, BASE: BASE, UNITS: UNITS,
+                  EMPTY: EMPTY, STIR: STIR, AGAIN: AGAIN, GEAR: GEAR, BACK: BACK, UNFOLD: UNFOLD, HOME_PLAY: HOME_PLAY, HOME_PLACE: HOME_PLACE, HOME_HAND: HOME_HAND, HOME_HAND_INFO: HOME_HAND_INFO, FIND: FIND, BASE: BASE, UNITS: UNITS,
                   keys: ING.map(function (i) { return i.key; }) },
 
         step: function (dt) {
