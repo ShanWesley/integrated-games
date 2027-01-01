@@ -875,6 +875,8 @@
       return one;
     },
     failed: false,
+    // The same paints and materials, for another game that wants rooms with the same look (Past self).
+    kit: { T: T, M: M, C: C, lit: lit },
     // How long the marble run takes to build itself from a box of n pipes, in seconds.
     runTime: function (n) { return RISE + n * gapFor(n) + FLY; },
     STEP: STEP
