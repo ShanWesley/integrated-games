@@ -925,6 +925,7 @@
         },
         // Everything standing on the ground this frame, then draw. Returns the canvas holding the picture.
         render: function (things, mine, pxW, pxH, dark, grassCss, L) {
+          if (renderer.getContext().isContextLost()) throw new Error("3D graphics lost");
           if (pxW !== sizeW || pxH !== sizeH) { sizeW = pxW; sizeH = pxH; renderer.setSize(pxW, pxH, false); camera.aspect = pxW / pxH; camera.updateProjectionMatrix(); }
           geo.attributes.position.needsUpdate = true; geo.attributes.aCol.needsUpdate = true; geo.attributes.aKind.needsUpdate = true; geo.setDrawRange(0, count);
           // The place, time of day and weather set the haze and the light.

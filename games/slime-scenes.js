@@ -277,10 +277,10 @@
         cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
         var rooms = window.SlimeRooms, shot = rooms && rooms.ready() && rooms.has(id) ? rooms.shoot(cv, id, cv.width, cv.height, W, H, view || "front") : null;
         var c = cv.getContext("2d");
-        if (!shot) { c.setTransform(cv.width / 320, 0, 0, cv.width / 320, 0, 0); PAINT[id](c, 320, 370); }
         c.setTransform(scale, 0, 0, scale, 0, 0);
+        if (!shot) { c.fillStyle = dark ? "#1d232b" : "#dfe6e4"; c.fillRect(0, 0, W, H); }      // no photograph yet: a plain wall, and it is tried again next time
         c.fillStyle = dark ? "rgba(6,10,26,0.45)" : "rgba(0,0,0,0.12)"; c.fillRect(0, 0, W, H);     // kept a little dim, so the game in front stands out
-        back.key = key;
+        back.key = shot ? key : "";
       }
       ctx.drawImage(back.canvas, 0, 0, W, H);
       return true;
@@ -294,8 +294,9 @@
       var now = Date.now(); if (now - thumbAt < 150) return null;
       var cv = document.createElement("canvas"); cv.width = 276; cv.height = 319;
       var rooms = window.SlimeRooms, shot = rooms && rooms.ready() && rooms.has(id) ? rooms.shoot(cv, id, cv.width, cv.height, 320, 370) : null;
-      if (!shot) { var c = cv.getContext("2d"); c.setTransform(cv.width / 320, 0, 0, cv.width / 320, 0, 0); PAINT[id](c, 320, 370); }
-      thumbAt = Date.now(); thumbs[id] = cv; return cv;
+      thumbAt = Date.now();
+      if (!shot) return null;                              // no photograph yet: tried again in a moment
+      thumbs[id] = cv; return cv;
     },
     // Paints the place onto ctx. t: seconds, for the moving parts. quiet: leave the moving parts still.
     draw: function (ctx, id, W, H, t, dark, quiet) {
@@ -327,9 +328,9 @@
           shot.glows.forEach(function (g) { glow(c, g.x, g.y, g.r, g.hue, 0.55); });     // the haze round each lamp
           var v = c.createRadialGradient(W / 2, H * 0.55, H * 0.3, W / 2, H * 0.55, Math.max(H * 0.85, W / 2 + side));
           v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.3)"); c.fillStyle = v; c.fillRect(-side, 0, W + 2 * side, H);
-        } else { still.info = { edge: EDGE, bulbs: BULBS, real: false, side: 0 }; PAINT[id](c, W, H); }
+        } else { still.info = { edge: EDGE, bulbs: [], glows: [], real: false, side: 0 }; c.fillStyle = "#dfe6e4"; c.fillRect(0, 0, W, H); }      // no photograph yet: a plain wall, and it is tried again
         if (dark) { c.fillStyle = "rgba(6,10,26,0.34)"; c.fillRect(-side, 0, W + 2 * side, H); }      // dark mode: evening in every place
-        still.key = key; still.side = side;
+        still.key = shot ? key : ""; still.side = side;
       }
       side = still.side || 0;
       ctx.drawImage(still.canvas, -side, 0, W + 2 * side, H);

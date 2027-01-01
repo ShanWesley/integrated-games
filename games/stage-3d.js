@@ -13,13 +13,13 @@
 (function () {
   var shared = null, sharedFailed = false;                 // one renderer for all the games
   function renderer(THREE) {
-    if (shared || sharedFailed) return shared;
+    if (shared) return shared;
     try {
       shared = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       shared.shadowMap.enabled = true;
       shared.shadowMap.type = THREE.PCFSoftShadowMap;
       shared.setClearColor(0x000000, 0);
-    } catch (e) { shared = null; sharedFailed = true; }
+    } catch (e) { shared = null; }                            // not for good: it is tried again later (see only-3d.js)
     return shared;
   }
   // A rough, speckled surface with darker edges, so a plain box reads as fired clay or stone.
@@ -42,6 +42,8 @@
   }
 
   window.Stage3D = {
+    // Throw the shared renderer away: the next picture gets a new one (see only-3d.js). The scenes themselves are kept.
+    reset: function () { if (shared) { try { shared.dispose(); if (shared.forceContextLoss) shared.forceContextLoss(); } catch (e) {} } shared = null; },
     // o.W, o.H: the game's size. o.backZ: how far back the wall behind everything is.
     // o.down: "y" when loose pieces fall down the screen (a side view), "z" when they fall away
     // from you onto the playing surface (a view from above). o.floorY: where the floor is, for "y".
@@ -178,6 +180,8 @@
             if (m !== side) { side = m; camera.aspect = (W + 2 * side) / H; camera.updateProjectionMatrix(); }
             scale = Math.min(scale, Math.sqrt(4200000 / ((W + 2 * side) * H)));
             var pw = Math.round((W + 2 * side) * scale), ph = Math.round(H * scale);
+            gl = renderer(THREE);                            // the shared renderer may have been replaced since last time
+            if (!gl || gl.getContext().isContextLost()) return false;
             if (pw !== sizeW || ph !== sizeH || gl.domElement.width !== pw || gl.domElement.height !== ph) { sizeW = pw; sizeH = ph; gl.setSize(pw, ph, false); }
             stepLoose(dt);
             ambient.intensity = dark ? 0.42 : 0.6; sun.intensity = dark ? 0.7 : 0.85;

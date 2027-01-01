@@ -356,7 +356,7 @@
   };
 
   window.SlimeRooms = {
-    ready: function () { return !failed && !!window.THREE && !!(window.SlimeScenes && window.SlimeScenes.tools); },
+    ready: function () { return !!window.THREE && (!window.Only3D || window.Only3D.canTry("rooms")) && !!(window.SlimeScenes && window.SlimeScenes.tools); },
     has: function (id) { return !!BUILD[id]; },
     // Photographs the place onto the canvas "out" (pxW by pxH pixels). W, H: the game's own size.
     // Gives back where things ended up on the picture, for the moving extras, or null if 3D failed.
@@ -366,6 +366,7 @@
       T = window.SlimeScenes.tools;
       var scene = null, env = null, pmrem = null, envScene = null;
       try {
+        if (gl && gl.getContext().isContextLost()) gl = null;      // the browser took the graphics away: start again with new ones
         if (!gl) {
           gl = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
           gl.outputEncoding = THREE.sRGBEncoding; gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -402,12 +403,17 @@
         c.save(); c.globalCompositeOperation = "soft-light"; c.globalAlpha = 0.26; c.drawImage(gl.domElement, 0, 0, pxW, pxH); c.restore();
         var spot = function (p) { var v = new THREE.Vector3(p[0], p[1], p[2]).project(cam); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; };
         var edge = spot([0, 0, -125]).y;
+        if (window.Only3D) window.Only3D.good("rooms");
         return {
           edge: edge,
           bulbs: look.bulbs.map(function (b, i) { var s = spot(b); s.hue = ["255,196,110", "255,150,120", "255,226,160"][i % 3]; return s; }),
           glows: look.glows.map(function (g) { var s = spot(g); s.r = g[3]; s.hue = g[4]; return s; })
         };
-      } catch (e) { failed = true; return null; }
+      } catch (e) {                                        // not for good: the renderer is thrown away and the photograph is tried again shortly
+        var old = gl; gl = null;
+        if (window.Only3D) window.Only3D.fail("rooms", function () { if (old) { old.dispose(); if (old.forceContextLoss) old.forceContextLoss(); } });
+        return null;
+      }
       finally {                                            // the set is struck once the photograph is taken
         try {
           if (envScene) envScene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });

@@ -92,9 +92,10 @@ var RECYCLE_NEXT = null;                                 // set by the round but
     // The hall as a real 3D place (see recycle-3d.js). False if this device cannot draw it: then the flat drawing below is used.
     var dropN = 0, view3 = null;
     function draw3d(ctx) {
-      var view = window.Recycle3D ? window.Recycle3D.get(BINS.map(function (b) { return { label: b.label, colour: b.colour, text: b.text, sample: SAMPLE[b.key] }; }), binX) : null;
+      // 3D only (see only-3d.js): if the view cannot be had or fails, it is thrown away and built again shortly.
+      var O3 = window.Only3D, view = window.Recycle3D && O3.canTry("recycle") ? window.Recycle3D.get(BINS.map(function (b) { return { label: b.label, colour: b.colour, text: b.text, sample: SAMPLE[b.key] }; }), binX) : null;
       view3 = null;
-      if (!view) return false;
+      if (!view) { if (O3.canTry("recycle")) O3.fail("recycle", window.Recycle3D && window.Recycle3D.reset); return false; }
       var f = g.screen === "play" && !g.done && !g.over ? facing() : null, playing = g.screen === "play";
       var ok = view.draw(ctx, {
         px: g.px, walkT: g.walk ? g.walkT : 0, hold: playing ? g.hold : [], sel: g.sel, spots: spots(g.hold.length),
@@ -102,7 +103,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
         facing: f && f.kind === "bin" ? f.i : -1, flash: g.flashT > 0 ? g.flash : -1, drop: g.drop,
         dark: !!(window.Stage3D && window.Stage3D.dark()), reduce: api.reduceMotion
       });
-      if (ok) view3 = view;
+      if (ok) { view3 = view; O3.good("recycle"); } else O3.fail("recycle", window.Recycle3D.reset);
       return ok;
     }
     // Where a point of the dispenser (so far across the hall, so far up from the floor) shows on the picture.
@@ -409,7 +410,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
       draw: function (ctx) {
         var col = api.col, real = draw3d(ctx), i;
         if (real) { for (i = 0; i < BINS.length; i++) binFrame(ctx, i); }
-        else { drawHall(ctx); for (i = 0; i < BINS.length; i++) drawBin(ctx, i); drawDispenser(ctx); }
+        else { var room0 = api.side ? api.side() : 0; window.Only3D.notice(ctx, -room0, 0, W + 2 * room0, H, "recycle", col.paper, col.ink); }      // no picture this moment: never the old flat drawing
         if (g.screen === "home") {
           ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(0, 0, W, H);
           ctx.fillStyle = col.card; ctx.fillRect(50, 48, 220, 44);
@@ -422,7 +423,7 @@ var RECYCLE_NEXT = null;                                 // set by the round but
           return;
         }
         nextMark(ctx);
-        drawHands(ctx, real);
+        drawHands(ctx, true);
         topBar(ctx);
         if (g.done || g.over) {
           ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0, 34, W, H - 34);

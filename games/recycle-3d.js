@@ -434,6 +434,8 @@
     var v3 = new THREE.Vector3();
 
     return {
+      // Throws this view's graphics away (see only-3d.js): the next one is built afresh.
+      kill: function () { try { gl.dispose(); if (gl.forceContextLoss) gl.forceContextLoss(); } catch (e) {} },
       // s: px (where you stand), walkT (seconds walking, 0 when still), hold (the things you carry: up to
       // three), sel (which of them goes into a bin next), spots (how far left or right each is held),
       // box (what is in the clear box: [{ e, x, y, back }]), poured (the button has been pressed), pouring
@@ -442,6 +444,7 @@
       // dark, reduce (less motion).
       draw: function (ctx, s) {
         try {
+          if (gl.getContext().isContextLost()) return false;
           var tr = ctx.getTransform ? ctx.getTransform() : null, a = tr ? tr.a : 1;
           wide = tr && tr.a ? Math.max(0, Math.round(tr.e / tr.a * 100) / 100) : 0;
           var now = performance.now(), dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016); last = now; t += dt;
@@ -513,7 +516,7 @@
           ctx.drawImage(gl.domElement, -wide, 0, fw, H);
           grade(ctx, s.dark);
           return true;
-        } catch (e) { failed = true; if (window.console) console.warn("Recycle sort 3D view failed:", e); return false; }
+        } catch (e) { if (window.console) console.warn("Recycle sort 3D view failed:", e); return false; }
       },
       // Where a point of the hall shows on the picture.
       toScreen: function (x, y, z) { v3.set(x, y, z).project(camera); return { x: (v3.x + 1) / 2 * (W + 2 * wide) - wide, y: (1 - v3.y) / 2 * H }; }
@@ -525,9 +528,11 @@
     get: function (bins, binX) {
       if (failed || !window.THREE) return null;
       if (one) return one;
-      try { one = make(bins, binX); } catch (e) { failed = true; if (window.console) console.warn("Recycle sort 3D view could not start:", e); one = null; }
+      try { one = make(bins, binX); } catch (e) { if (window.console) console.warn("Recycle sort 3D view could not start:", e); one = null; }
       return one;
     },
+    // Throw the view away, so that the next get() builds a new one (see only-3d.js).
+    reset: function () { if (one && one.kill) one.kill(); one = null; },
     ok: function () { return !failed; }
   };
 })();

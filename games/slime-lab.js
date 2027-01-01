@@ -354,10 +354,12 @@
       function letGoAll() { arrows.up = arrows.down = arrows.left = arrows.right = arrows.s = false; held = ""; hands(); }
       var H = 370, surf = null, surfFailed = false, lastSurfT = 0;
       function surface() {
-        if (surfFailed || !window.Slime3D) return null;
+        if (!window.Slime3D) return null;                   // 3D only (see only-3d.js): a failed slime is thrown away and made again shortly
         if (!surf) {
+          if (!window.Only3D.canTry("slime")) return null;
           try { surf = window.Slime3D.make(W, H); } catch (e) { surf = null; }
-          if (!surf) { surfFailed = true; return null; }
+          if (!surf) { window.Only3D.fail("slime"); return null; }
+          if (g.blob && g.phase === "done") { try { surf.fresh(); surf.round(g.blob.cx, g.blob.cy, slimeR()); surf.look(slimeColour(), (g.have.glitter || 0) / 3); } catch (e) {} }      // the slime you made, again
         }
         return surf;
       }
@@ -388,8 +390,9 @@
           s.view(seated);
           var picture = s.render(Math.round(W * scale), Math.round(H * scale), placed() && window.Stage3D ? window.Stage3D.dark() : false);
           ctx.drawImage(picture, 0, 0, W, H);
+          window.Only3D.good("slime");
           return true;
-        } catch (e) { surfFailed = true; return false; }
+        } catch (e) { var old = surf; surf = null; window.Only3D.fail("slime", function () { if (old) old.dispose(); }); return false; }
       }
       function finish() {
         g.phase = "done"; g.stirring = false; g.keyStir = false; sfx("squish");
@@ -702,7 +705,7 @@
       }
       function build3d() {
         st = window.Stage3D ? window.Stage3D.make({ W: W, H: 370, backZ: 0, down: "z", gravity: 900 }) : null;
-        if (!st) { if (window.THREE) v3.failed = true; return; }
+        if (!st) return;
         var T = st.THREE;
         // A real bowl standing on the table: a flat floor, sloping sides and a rolled rim.
         var side = [[0, 1.5], [60, 1.5], [BOWL - 3, RIM], [BOWL + 2, RIM], [66, 0], [0, 0]].map(function (q) { return new T.Vector2(q[0], q[1]); });
@@ -772,16 +775,18 @@
         return d;
       }
       function draw3d(ctx) {
-        if (v3.failed || !window.Stage3D) return false;
+        var O3 = window.Only3D;                             // 3D only (see only-3d.js): a failed picture gets new graphics and is tried again shortly
+        if (!window.Stage3D || !O3.canTry("stage")) return false;
         if (!st) build3d();
-        if (!st) return false;
+        if (!st) { O3.fail("stage", window.Stage3D.reset); return false; }
         var col = api.col, dark = window.Stage3D.dark(), dt = st.dt, done = g.phase === "done";
         var f = g.phase === "add" ? 0 : Math.min(1, g.angle / (g.turns * Math.PI * 2));
         try { handStep(dt); } catch (e) { if (handA) handA.holder.visible = false; }
         v3.cab.visible = !!g.drawer;
         if (g.drawer) {                                // squatting at the drawer: nothing of the table is in view
           st.backdrop(null, true); drawerShow(dt);
-          if (!st.render(ctx, false, api.reduceMotion)) { v3.failed = true; return false; }
+          if (!st.render(ctx, false, api.reduceMotion)) { O3.fail("stage", window.Stage3D.reset); return false; }
+          O3.good("stage");
           return true;
         }
         v3.pots.forEach(function (p, i) {              // a pot you are pouring from is lifted over the bowl and tipped
@@ -883,7 +888,8 @@
             st.put(m, gx, gy, height(gx, gy, gs) + 1.5);
           }
         }
-        if (!st.render(ctx, dark, api.reduceMotion)) { v3.failed = true; return false; }
+        if (!st.render(ctx, dark, api.reduceMotion)) { O3.fail("stage", window.Stage3D.reset); return false; }
+        O3.good("stage");
         return true;
       }
 
@@ -922,14 +928,15 @@
           var col = api.col, f = g.phase === "add" ? 0 : Math.min(1, g.angle / (g.turns * Math.PI * 2));
           if (g.drawer) {                                  // at the drawer: its own picture, and a line saying what to do
             var room = api.side ? api.side() : 0; ctx.fillStyle = "#cfc8bd"; ctx.fillRect(-room, 0, W + 2 * room, 370);
-            if (draw3d(ctx)) { ctx.textBaseline = "alphabetic"; drawerWords(ctx); return; }
-            g.drawer = null; gotScale = true;              // the 3D picture gave up: you have the scale all the same
+            if (!draw3d(ctx)) window.Only3D.notice(ctx, -room, 0, W + 2 * room, 370, "stage", "#cfc8bd", "#1b2a26");      // no picture this moment: it is tried again
+            ctx.textBaseline = "alphabetic"; drawerWords(ctx); return;
           }
           var isDark = !!(window.Stage3D && window.Stage3D.dark());
           var inPlace = placed() && scenes.draw(ctx, sceneId, W, 370, g.t, isDark, api.reduceMotion);    // the room or the view, and the table
           seated = inPlace && scenes.real() ? SEAT : null;  // in a 3D room you look from your seat; otherwise straight down
           var in3d = draw3d(ctx);                          // the bowl and pots in 3D; the words and buttons go on top
           if (g.phase === "done" && drawSurface(ctx)) in3d = true;   // the finished slime, glossy and round, on the table
+          if (!in3d) { window.Only3D.notice(ctx, 0, 40, W, 290, g.phase === "done" && window.Only3D.fails("slime") ? "slime" : "stage", false, isDark ? "#ffffff" : "#1b2a26"); in3d = true; }      // no picture this moment: never the old flat bowl
           ctx.textBaseline = "alphabetic";
           if (g.home) { drawHome(ctx); if (g.menu) drawMenu(ctx); return; }
           drawTop(ctx);

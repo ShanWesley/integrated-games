@@ -337,6 +337,7 @@
         },
         // Draws the slime and gives back the canvas holding the picture.
         render: function (pxW, pxH, dark) {
+          if (renderer.getContext().isContextLost()) throw new Error("3D graphics lost");
           if (pxW !== sizeW || pxH !== sizeH) { sizeW = pxW; sizeH = pxH; renderer.setSize(pxW, pxH, false); }
           shape();
           uniforms.uT.value = time; uniforms.uDim.value = dark ? 0.86 : 1;

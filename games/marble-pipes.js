@@ -230,7 +230,7 @@
       function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
       function say(text, key) { g.note = text; g.noteT = 3; g.noteKey = key || "ink"; }
       function pipeCount() { var k = 0; g.grid.forEach(function (row) { row.forEach(function (m) { if (m) k++; }); }); return k; }
-      function pov() { return !povFailed && window.WallPOV && !window.WallPOV.failed ? window.WallPOV.get(320, 296) : null; }
+      function pov() { return window.WallPOV && window.Only3D.canTry("pov") ? window.WallPOV.get(320, 296) : null; }      // 3D only (see only-3d.js)
       function sitDown() { if (g.sit) return; g.sit = seated = true; g.note = ""; g.noteT = 0; sfx("tap"); }
       function standUp() { if (!g.sit) return; g.sit = seated = false; g.note = ""; g.noteT = 0; sfx("tap"); }
       function openLid() {
@@ -373,10 +373,9 @@
       }
 
       // ---- The picture, seen through your own eyes (see wall-pov.js).
-      var povFailed = false;
       function drawPov(ctx) {
-        var view = pov();
-        if (!view) return false;
+        var view = pov(), O3 = window.Only3D;
+        if (!view) { if (O3.canTry("pov")) O3.fail("pov", window.WallPOV && window.WallPOV.reset); return false; }
         var col = api.col, at = null;
         if (g.roll) at = marbleAt(g.roll); else if (g.fall) at = g.fall;
         var marble = at ? { gx: (at.x - g.ox) / g.cell, gy: (at.y - g.oy) / g.cell } : (g.cleared ? { gx: g.cupCol + 0.5, gy: g.rows + 0.45 } : { gx: g.startCol + 0.5, gy: -0.45 });
@@ -389,7 +388,7 @@
           aim: g.aimT > 0 ? g.aim : null, push: g.aimT > 0 ? clamp((0.55 - g.aimT) / 0.12, 0, 1) * clamp(g.aimT / 0.15, 0, 1) : 0,
           go: col.go, pipe: col.brick, ball: col.signal, ink: col.ink
         });
-        if (!ok) povFailed = true;
+        if (ok) O3.good("pov"); else O3.fail("pov", window.WallPOV.reset);      // a failed view is thrown away and built again shortly
         return ok;
       }
       // ---- No 3D on this device: the flat drawing. First the box, then the board.
@@ -602,6 +601,7 @@
 
         draw: function (ctx) {
           g.three = drawPov(ctx);
+          if (!g.three) { var room0 = api.side ? api.side() : 0; window.Only3D.notice(ctx, -room0, 0, W + 2 * room0, H, "pov", api.col.paper, api.col.ink); g.three = true; }      // no picture this moment: never the old flat drawing
           if (g.home) { drawHome(ctx); return; }
           if (g.pick) { drawLevels(ctx); return; }
           if (!g.three) { if (g.openK < 1) flatBox(ctx); else flatBoard(ctx); }

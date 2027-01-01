@@ -732,6 +732,8 @@
 
     var last = 0, aimKey = "", aimAt = null, size = 0, wasDark = null, ray = new THREE.Vector3(), target = new THREE.Vector3(), shoulder = new THREE.Vector3(), pole = new THREE.Vector3();
     return {
+      // Throws this view's graphics away (see only-3d.js): the next one is built afresh.
+      kill: function () { try { gl.dispose(); if (gl.forceContextLoss) gl.forceContextLoss(); } catch (e) {} },
       // Draw one picture. s says what to show; see pressure-wall.js for where each value comes from.
       reach: null,
       draw: function (ctx, s) {
@@ -902,9 +904,11 @@
     get: function (W, H) {
       if (one) return one;
       if (!window.THREE) return null;
-      try { one = make(W, H); } catch (e) { one = null; window.WallPOV.failed = true; }
+      try { one = make(W, H); } catch (e) { one = null; }
       return one;
     },
+    // Throw the view away, so that the next get() builds a new one (see only-3d.js).
+    reset: function () { if (one && one.kill) one.kill(); one = null; },
     failed: false,
     // The same paints and materials, for another game that wants rooms with the same look (Past self).
     kit: { T: T, M: M, C: C, lit: lit },

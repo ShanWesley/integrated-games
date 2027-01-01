@@ -3333,7 +3333,10 @@
       // or if anything goes wrong with it, the game's own flat drawing is used instead.
       var three = { view: null, failed: false, things: null, mine: null, dark: false, grass: "" };
       function drawView(ctx) {
-        if (set.three && !three.failed && window.Drive3D) {
+        // 3D only (see only-3d.js): if the view cannot be had or fails, it is thrown away and built again shortly.
+        var O3 = window.Only3D;
+        if (window.Drive3D && O3.canTry("drive")) {
+          ctx.save();
           try {
             if (!three.view) three.view = window.Drive3D.make({ lanes: LANES.slice(0, 3), arrowLanes: LANES, centre: CENTRE, roadHalf: ROAD_HALF });
             if (three.view) {
@@ -3344,12 +3347,15 @@
               });
               var picture = view.render(three.things, three.mine, Math.round(VW * scale), Math.round(VIEW_H * scale), three.dark, three.grass, three.L);
               ctx.drawImage(picture, 0, 0, VW, VIEW_H);
+              ctx.restore(); O3.good("drive"); three.failed = false;
               return;
             }
-            three.failed = true;
-          } catch (e) { three.failed = true; }
+            O3.fail("drive");
+          } catch (e) { var old = three.view; three.view = null; O3.fail("drive", function () { if (old) old.dispose(); }); }
+          ctx.restore();
         }
-        drawRoad(ctx, null);
+        three.failed = true;                                 // no picture this moment: never the old flat road
+        O3.notice(ctx, 0, 0, VW, VIEW_H, "drive", api.col.paper, api.col.ink);
       }
       // The dashboard buttons hardly ever change, so they are drawn once onto a spare canvas
       // and that picture is reused every frame until something on it changes. This saves

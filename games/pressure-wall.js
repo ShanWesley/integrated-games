@@ -473,10 +473,11 @@ var WALL_NEXT = null;                                    // set by the level pag
 
     // ---- The picture, seen through your own eyes (see wall-pov.js). This works out what to show:
     // which tiles are standing and how big each is, where you stand and look, and where your hand goes.
-    var povFailed = false, povWas = null, povGrow = [], povLast = 0;
+    var povWas = null, povGrow = [], povLast = 0;
     function drawPov(ctx) {
-      var pov = !povFailed && window.WallPOV && !window.WallPOV.failed ? window.WallPOV.get(320, H) : null;
-      if (!pov) return false;
+      // 3D only (see only-3d.js): if the view cannot be had or fails, it is thrown away and built again shortly.
+      var O3 = window.Only3D, pov = window.WallPOV && O3.canTry("pov") ? window.WallPOV.get(320, H) : null;
+      if (!pov) { if (O3.canTry("pov")) O3.fail("pov", window.WallPOV && window.WallPOV.reset); return false; }
       var now = performance.now(), dt = povLast ? Math.min(0.05, (now - povLast) / 1000) : 0.016; povLast = now;
       var exact = g.strength / 100 * g.blocks, shown = Math.ceil(exact - 1e-9), tiles = [], first = !povWas; if (first) povWas = [];
       for (var i = 0; i < g.blocks; i++) {
@@ -493,7 +494,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         spot: onPlay ? (g.spot || 0) : 0, phase: g.phase || 0, walk: onPlay ? (g.walkAmp || 0) : 0,
         hand: shop.hand, aim: onPlay && !g.cleared && !g.over && g.aim ? g.aim : null, push: g.pushT || 0, pressing: !!g.holding
       });
-      if (!ok) povFailed = true;
+      if (ok) O3.good("pov"); else O3.fail("pov", window.WallPOV.reset);
       return ok;
     }
     function snowy() { return shop.bg === "balcony-winter"; }
@@ -907,6 +908,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       draw: function (ctx) {
         var onPlay = g.screen === "play", bob = onPlay && g.walking && !api.reduceMotion ? Math.sin(Date.now() / 70) * 1.5 : 0;
         g.pov = drawPov(ctx);
+        if (!g.pov) { var room0 = api.side ? api.side() : 0; window.Only3D.notice(ctx, -room0, 0, 320 + 2 * room0, H, "pov", api.col.paper, api.col.ink); g.pov = true; }      // no picture this moment: never the old flat drawing
         if (g.pov) {
           if (onPlay) gauge2d(ctx);
           words(ctx); topBar(ctx); if (g.shopOpen) drawShop(ctx); return;

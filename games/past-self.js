@@ -288,11 +288,12 @@
       }
 
       // ---- The 3D picture (see past-3d.js)
-      var view = null, failed = false, lastDraw = 0;
+      var view = null, lastDraw = 0;
       function draw3d(ctx) {
-        if (failed || !PH || PH.failed) return false;
+        var O3 = window.Only3D, drop = function () { view = null; if (PH && PH.reset) PH.reset(); };      // 3D only (see only-3d.js)
+        if (!PH || !O3.canTry("past")) return false;
         if (!view) view = PH.get();
-        if (!view) { if (window.THREE && PH.failed) failed = true; return false; }
+        if (!view) { O3.fail("past", drop); return false; }
         var now = performance.now(), dt = lastDraw ? Math.min(0.05, (now - lastDraw) / 1000) : 0.016; lastDraw = now;
         var blink = g.safe > 0 && !api.reduceMotion && Math.floor(g.t / 0.12) % 2 === 0;
         var s = { W: W, H: H, side: api.side ? api.side() : 0, dark: bg === "night", reduce: api.reduceMotion, dt: dt, t: g.clock, room: roomFor };
@@ -304,7 +305,8 @@
           s.ghosts = copies(); s.flag = g.won ? null : g.flag; s.aim = g.won ? null : g.aim;
           var from = g.t - copyCount() * CFG.delay; s.trail = g.hist.filter(function (p) { return p.t >= from; });
         }
-        try { view.draw(ctx, s); } catch (e) { failed = true; return false; }
+        try { view.draw(ctx, s); } catch (e) { O3.fail("past", drop); return false; }      // thrown away, and built again shortly
+        O3.good("past");
         return true;
       }
 
@@ -386,7 +388,7 @@
         state: g,
         config: CFG,
         layout: { PLAY: PLAY, B_LEVELS: B_LEVELS, B_HOW: B_HOW, B_DAY: B_DAY, B_NIGHT: B_NIGHT, BACK: BACK, C_HOME: C_HOME, C_AGAIN: C_AGAIN, C_NEXT: C_NEXT, L_BACK: L_BACK, HOW_DONE: HOW_DONE, levelBox: levelBox },
-        view: function () { return { three: !!view && !failed, bg: bg, error: PH && PH.error }; },
+        view: function () { return { three: !!view, bg: bg, error: PH && PH.error }; },
         walk: walk, copies: copies, sees: sees, route: function () { return { aim: g.aim, far: g.far, cost: cost }; }, onStairs: onStairs,
         destroy: function () { clearTimeout(window.WALL_AIR_T); window.WALL_AIR_T = setTimeout(function () { if (window.Sfx && window.Sfx.ambient) window.Sfx.ambient(null); }, 400); },
 
@@ -439,7 +441,7 @@
         },
 
         draw: function (ctx) {
-          if (!draw3d(ctx)) { ctx.fillStyle = api.col.paper; ctx.fillRect(-400, 0, W + 800, H); drawFlat(ctx); }
+          if (!draw3d(ctx)) window.Only3D.notice(ctx, -400, 0, W + 800, H, "past", api.col.paper, api.col.ink);      // no picture this moment: never the old flat plan
           if (g.how) drawHow(ctx);
           else if (g.home) drawHome(ctx);
           else if (g.pick) drawLevels(ctx);

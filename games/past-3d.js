@@ -390,8 +390,11 @@
     }
     var wide = 0;
     return {
+      // Throws this view's graphics away (see only-3d.js): the next one is built afresh.
+      kill: function () { try { gl.dispose(); if (gl.forceContextLoss) gl.forceContextLoss(); } catch (e) {} },
       // s: { W, H, side, dark, reduce, dt, t, mode ("play" or "home"), me, ghosts, flag, aim, trail, room }
       draw: function (ctx, s) {
+        if (gl.getContext().isContextLost()) throw new Error("3D graphics lost");
         var w = s.W, h = s.H; wide = s.side || 0;
         var a = ctx.getTransform ? ctx.getTransform().a : 1, fw = w + 2 * wide, want = Math.max(1, Math.min(3.5, a, Math.sqrt(2400000 / (fw * h)))), key = fw + "x" + h + "@" + want.toFixed(3);
         if (key !== size) { size = key; gl.setPixelRatio(1); gl.setSize(Math.round(fw * want), Math.round(h * want), false); camera.aspect = fw / h; camera.updateProjectionMatrix(); }
@@ -462,8 +465,10 @@
     get: function () {
       if (one) return one;
       if (!window.THREE || !window.WallPOV || !window.WallPOV.kit) return null;
-      try { one = make(); } catch (e) { one = null; window.PastHome.failed = true; window.PastHome.error = String(e && e.message || e); }
+      try { one = make(); } catch (e) { one = null; window.PastHome.error = String(e && e.message || e); }
       return one;
-    }
+    },
+    // Throw the picture away, so that the next get() builds a new one (see only-3d.js).
+    reset: function () { if (one && one.kill) one.kill(); one = null; }
   };
 })();
