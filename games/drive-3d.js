@@ -1038,7 +1038,7 @@
             else if (th.side) { var sc = cars.take(); place(sc, th.at, th.th); dressCar(sc, th.side, false, dark, dark ? 0.4 : 0, th.moving ? 8 : 0); sc.userData.frame.visible = false; sc.userData.blinkL.visible = sc.userData.blinkR.visible = false; }
             else if (th.car) {
               var c = cars.take(); place(c, th.at, th.th); seen.push(c.position.x, c.position.z);
-              dressCar(c, th.car.colour, th.braking, dark, dark ? 0.45 : 0, th.front ? 14 : th.car.v); c.userData.frame.visible = !!th.locked;
+              dressCar(c, th.car.colour, th.braking, dark, dark ? 0.45 * (1 - 0.85 * (L.flash || 0)) : 0, th.front ? 14 : th.car.v);      // (flashed with the high beams, it lights up) c.userData.frame.visible = !!th.locked;
               // Its turn signal: an amber lamp at the back corner, made large so that it shows from a distance.
               c.userData.blinkL.visible = th.sig === -1; c.userData.blinkR.visible = th.sig === 1;
               c.userData.blinkL.scale.set(2, 2.2, 1.5); c.userData.blinkR.scale.set(2, 2.2, 1.5);
