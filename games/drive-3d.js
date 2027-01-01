@@ -405,21 +405,26 @@
         u.frame.position.y = 0.95; u.frame.visible = false; car.add(u.frame);
         return car;
       }
-      var carShine = 0.4, lampsOn = 0, wetNow = 0;
-      function dressCar(car, colour, brake, dark, dim, speed) {
-        var u = car.userData;
+      var carShine = 0.4, lampsOn = 0, wetNow = 0, myLamps = 0, highK = 0;
+      // lamps, high: only for your own car, whose headlights follow its own switch (high: 0 low beam to 1 high beam).
+      function dressCar(car, colour, brake, dark, dim, speed, lamps, high) {
+        var u = car.userData, lampsOn0 = lampsOn, dark0 = dark;
+        if (lamps !== undefined) {
+          lampsOn0 = lamps; dark0 = dark && lamps > 0; high = high || 0;
+          u.beam.scale.set(1.9 + 0.5 * high, 1.7 + 1.3 * high, 1); u.beam.position.z = -2.3 - 15 - 13 * high;      // high beam reaches much further up the road
+        }
         u.body.color.set(colour); if (dim) u.body.color.multiplyScalar(1 - dim * 0.8);
         u.body.envMapIntensity = carShine;                 // how much of the sky the lacquer mirrors: most under a bright sun, hardly any at night
-        u.beam.visible = lampsOn > 0; u.beam.material.opacity = lampsOn * (dark ? 0.55 : 0.3);
-        u.glare.visible = lampsOn > 0; u.glare.material.opacity = lampsOn * (dark ? 0.95 : 0.6);
+        u.beam.visible = lampsOn0 > 0; u.beam.material.opacity = lampsOn0 * (dark ? 0.55 : 0.3) * (1 + 0.45 * (high || 0));
+        u.glare.visible = lampsOn0 > 0; u.glare.material.opacity = lampsOn0 * (dark ? 0.95 : 0.6);
         var mist = wetNow * Math.min(1, (speed || 0) / 22);
         u.spray.visible = u.spray2.visible = mist > 0.08; u.spray.material.opacity = mist * (dark ? 0.3 : 0.6) * (car === me ? 0.6 : 1);
         // By day the lamps are unlit until you brake. After dark they are on at half strength,
         // and braking takes them to full: exactly double the brightness.
-        u.tail.color.set(brake ? 0xff3b2f : (dark ? 0x801e18 : 0x8f2019));
+        u.tail.color.set(brake ? 0xff3b2f : (dark0 ? 0x801e18 : 0x8f2019));
         u.high.color.set(brake ? 0xff3b2f : 0x3a0d0c);
-        u.haze.visible = !!dark || !!brake; u.haze.material.opacity = dark ? (brake ? 0.9 : 0.45) : 0.55;      // by day the brake lights throw a little glow too
-        u.head.color.set(lampsOn > 0 ? 0xfff6c9 : 0xe9e6d2);
+        u.haze.visible = !!dark0 || !!brake; u.haze.material.opacity = dark0 ? (brake ? 0.9 : 0.45) : 0.55;      // by day the brake lights throw a little glow too
+        u.head.color.set(lampsOn0 > 0 ? 0xfff6c9 : 0xe9e6d2);
       }
       var bark = new THREE.MeshLambertMaterial({ color: 0x70543a, map: barkTex }), leaf = new THREE.MeshLambertMaterial({ color: 0x3f8f55, map: leafTex });
       // A saguaro cactus for the desert: a trunk with two bent arms.
@@ -930,7 +935,8 @@
           sun.castShadow = !dark;
           carShine = dark ? 0.25 : Math.min(3, 0.9 + 2.4 * L.sun);      // paint, glass and chrome shine with the sun: less under cloud, hardly at all at night
           lampsOn = L.lamps === undefined ? (dark ? 1 : 0) : L.lamps; wetNow = L.wet || 0;
-          lampLight.intensity = dark ? 1.15 : 0;
+          myLamps = L.myLamps === undefined ? lampsOn : L.myLamps; highK = L.high || 0;      // your own headlights: off, low beam or high beam
+          lampLight.intensity = dark ? 1.15 * Math.min(1, myLamps) * (1 + 0.8 * highK) : 0; lampLight.distance = 60 + 55 * highK; lampLight.position.z = -17 - 11 * highK;
           steel.reflectivity = dark ? 0.05 : 0.22;
           glass.reflectivity = dark ? 0.2 : Math.min(0.85, 0.4 + 0.5 * L.sun); chrome.reflectivity = dark ? 0.25 : 0.8; rim.reflectivity = dark ? 0.15 : 0.5;
           groundSkins.forEach(function (m) {
@@ -1021,7 +1027,7 @@
           var tilt = mine.tilt || 0;
           camera.rotation.order = "YXZ"; camera.rotation.set(-0.192, -camTurn, tilt);
           me.rotation.z = -tilt * 1.3; me.position.y = mine.lift - Math.abs(tilt) * 1.2;
-          dressCar(me, mine.colour, mine.braking, dark, 0, mine.speed);
+          dressCar(me, mine.colour, mine.braking, dark, 0, mine.speed, myLamps, highK);
           me.userData.blinkL.visible = mine.blink && mine.sides.indexOf(-1) >= 0; me.userData.blinkR.visible = mine.blink && mine.sides.indexOf(1) >= 0;
           me.traverse(function (o) { if (o.material && o.material.opacity !== undefined && o !== me.userData.frame && o !== me.userData.haze && !o.userData.fx) { o.material.transparent = mine.faded; o.material.opacity = mine.faded ? 0.45 : 1; } });
           renderer.render(scene, camera);
