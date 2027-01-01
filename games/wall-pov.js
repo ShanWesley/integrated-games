@@ -768,7 +768,7 @@
       ctx.restore();
     }
 
-    var last = 0, aimKey = "", aimAt = null, size = 0, wasDark = null, ray = new THREE.Vector3(), target = new THREE.Vector3(), shoulder = new THREE.Vector3(), pole = new THREE.Vector3();
+    var last = 0, aimKey = "", aimAt = null, aimT = 0, size = 0, wasDark = null, ray = new THREE.Vector3(), target = new THREE.Vector3(), shoulder = new THREE.Vector3(), pole = new THREE.Vector3();
     return {
       // Throws this view's graphics away (see only-3d.js): the next one is built afresh.
       kill: function () { try { gl.dispose(); if (gl.forceContextLoss) gl.forceContextLoss(); } catch (e) {} },
@@ -795,7 +795,7 @@
           if (s.aim) {
             var k2 = s.aim.x + "," + s.aim.y;
             if (k2 !== aimKey) {
-              aimKey = k2;
+              aimKey = k2; aimT = now;
               ray.set((s.aim.x + wide) / (W + 2 * wide) * 2 - 1, 1 - s.aim.y / H * 2, 0.5).unproject(camera).sub(camera.position);
               var t = (WALL_Z - camera.position.z) / (ray.z || -0.001), hw = s.cols * PITCH / 2 + 2, hh = s.rows * PITCH / 2 + 2;
               aimAt = { x: Math.max(-hw, Math.min(hw, camera.position.x + ray.x * t)), y: Math.max(WALL_Y - hh, Math.min(WALL_Y + hh, camera.position.y + ray.y * t)) };
@@ -804,13 +804,16 @@
           var push = s.push || 0;
           // Pressing, the flat hand becomes one pointing finger, and its tip is what touches the wall. Let go and it opens flat again.
           var pressing = !!aimAt && (s.pressing === undefined ? push > 0.05 : !!s.pressing);
+          // A moment after you let go, with nothing new to press, the hand goes back down to rest.
+          if (pressing) aimT = now;
+          var reachTo = aimAt && (pressing || now - aimT < 1200) ? aimAt : null;
           if (pressing) target.set(aimAt.x - camX + side * 3.25, aimAt.y - 13.3, WALL_Z + DEPTH / 2 + 9.3 + (1 - push) * 4.5);      // the fingertip is on the spot you press
-          else if (aimAt) target.set(aimAt.x - camX - side * 0.6, aimAt.y - 8.6, WALL_Z + DEPTH / 2 + 8.5);                         // flat, a little back from the wall
-          else target.set(side * 15, 131, -36);
+          else if (reachTo) target.set(aimAt.x - camX - side * 0.6, aimAt.y - 8.6, WALL_Z + DEPTH / 2 + 8.5);                         // flat, a little back from the wall
+          else target.set(side * 23, 86, 6 - Math.sin(ph) * side * 4 * amp);      // nothing to press: it hangs by your side, just as your other arm does
           var ease = s.reduce ? 1 : Math.min(1, dt * 12);
-          arm.wrist.lerp(target, ease); arm.k += ((aimAt ? 1 : 0) - arm.k) * ease;
-          shoulder.set(side * 19, 141, 5); pole.set(side * 0.75, -1, 0.25);
-          poseArm(arm, shoulder, arm.wrist, pole, turnHand(arm, pressing ? qPoint[side] : aimAt ? qAim[side] : qRest[side], ease, pressing ? "point" : "flat"));
+          arm.wrist.lerp(target, ease); arm.k += ((reachTo ? 1 : 0) - arm.k) * ease;
+          shoulder.set(side * 19, 141, 5 + (1 - arm.k)); pole.set(side * (0.3 + 0.45 * arm.k), -arm.k, 1 - 0.75 * arm.k);      // (the elbow turns from hanging to reaching as the hand comes up)
+          poseArm(arm, shoulder, arm.wrist, pole, turnHand(arm, pressing ? qPoint[side] : reachTo ? qAim[side] : qHang[side], ease, pressing ? "point" : "flat"));
           // Your other arm hangs by your side.
           target.set(-side * 23, 86, 6 + Math.sin(ph) * side * 4 * amp); other.wrist.lerp(target, ease); other.k += (0 - other.k) * ease;
           shoulder.set(-side * 19, 141, 6); pole.set(-side * 0.3, 0, 1);
@@ -892,9 +895,9 @@
             shape = arm.wrist.distanceTo(target) < 5 ? "grab" : "reach";      // open on the way in, closed when it gets there
           }
           else if (s.held) { holdSpot(side, target).sub(holdOff[side]); target.y += lift; goal = qHold[side]; shape = "hold"; }
-          else target.set(side * (20 + 9 * sit), 122 - 14 * sit - 34 * look, -32 + 8 * sit + 14 * look);      // out of the way, low and to the side
-          arm.wrist.lerp(target, ease);
-          shoulder.set(side * 19, 141, 5); pole.set(side * 0.75, -1, 0.25);
+          else { target.set(side * (23 + 6 * sit), 86, 6 - 12 * sit); goal = qHang[side]; }      // nothing to do: by your side, or on the floor, just as your other hand is
+          arm.wrist.lerp(target, ease); arm.k += ((goal === qHang[side] ? 0 : 1) - arm.k) * ease;
+          shoulder.set(side * 19, 141, 5 + (1 - arm.k)); pole.set(side * (0.3 + 0.45 * arm.k), -arm.k, 1 - 0.75 * arm.k);      // (the elbow turns from hanging to reaching as the hand comes up)
           poseArm(arm, shoulder, arm.wrist, pole, turnHand(arm, goal, ease, shape));
           target.set(-side * (23 + 6 * sit), 86, 6 - 12 * sit); other.wrist.lerp(target, ease);     // your other hand: by your side, or on the floor
           shoulder.set(-side * 19, 141, 6); pole.set(-side * 0.3, 0, 1);
