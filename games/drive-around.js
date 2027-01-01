@@ -2190,7 +2190,7 @@
         var dark = night(), col = api.col, i;
         var L = look();
         var grassA = L.grassA, grassB = L.grassB, roadA = L.roadA, roadB = L.roadB, paint = L.paint;
-        var paintC = PL.mix("#f0c230", roadA, dark ? 0.45 : 0.08);      // the centre line, between you and the oncoming traffic, is yellow
+        var paintC = set.region === "na" ? PL.mix("#f0c230", roadA, dark ? 0.45 : 0.08) : paint;      // North America paints its centre lines yellow
         // Worn paint: some stretches of line have faded part of the way, or most of the way, back to tarmac.
         var worn = [[paint, PL.mix(paint, roadA, 0.45), PL.mix(paint, roadA, 0.72)], [paintC, PL.mix(paintC, roadA, 0.45), PL.mix(paintC, roadA, 0.72)]];
         // Broken road: the dark hole, its pale crumbled rim and loose pieces, a crack, and a newer patch of tarmac.
@@ -2412,7 +2412,7 @@
             var jd = jn(k);
             [[-95, lfK - 6], [rhK + 6, 95]].forEach(function (span) {
               if (jd.cross === "two") {                        // two-way: a double line down the middle
-                block(span[0], span[1], -0.3, -0.12, paintC); block(span[0], span[1], 0.12, 0.3, paintC);
+                block(span[0], span[1], -0.3, -0.12, paint); block(span[0], span[1], 0.12, 0.3, paint);
               }
               var lines = jd.cross === "two" ? (half >= 9 ? [-half / 2, half / 2] : []) : [0];   // dashes between lanes going the same way
               lines.forEach(function (zz) { for (var dx = span[0]; dx < span[1] - 4; dx += 10) block(dx, dx + 4, zz - 0.08, zz + 0.08, paint); });
