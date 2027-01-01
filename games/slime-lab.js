@@ -8,7 +8,7 @@
     id: "slime-lab",
     name: "Slime lab",
     tagline: "Mix your own slime, then poke, bounce, squeeze, stretch and fold it.",
-    how: "Tap the round play button to start. Your hand shows what you do: it comes down palm first to take a scoop and to mix, pokes the slime with every finger out, and closes on it to squeeze. Slime lab is free play with no levels. Tap the pots to add what you like, tap Stir it and drag round and round in the bowl. Your mix shows the ratio of paints so far. The blue i button at the top shows how to play and how to mix eight common colours. Finished slime: poke it, drag an edge to fold it, and use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
+    how: "Tap the round play button to start, and the arrow at the top left to go back to the home page. Your hand shows what you do: it takes a scoop from a pot and shoots it into the bowl like a basketball into a hoop, comes down palm first to mix, pokes the slime with every finger out, and closes on it to squeeze. Slime lab is free play with no levels. Tap the pots to add what you like, tap Stir it and drag round and round in the bowl. Your mix shows the ratio of paints so far. The blue i button at the top shows how to play and how to mix eight common colours. Finished slime: poke it, drag an edge to fold it, and use the buttons under it or the keys: B throws it up, holding the up and down arrows together squeezes it, holding S stretches it until it snaps in two, and holding the left and right arrows together slowly merges the two halves again. The gear opens Settings, where you choose the place. Keys 1 to 6 add, E empties, S starts stirring and holding Space stirs.",
     width: 320,
     height: 370,
     wide: true,                                          // in an expanded window the picture may be made wider than the game: see fitCanvas on the page
@@ -23,6 +23,7 @@
     create: function (api) {
       var W = 320;
       var GEAR = { x: 286, y: 4, w: 28, h: 28 };          // opens Settings
+      var BACK = { x: 4, y: 4, w: 28, h: 28 };            // back to the home page
       var CX = 160, CY = 182, BOWL = 84;                  // the bowl
       var TILE_Y = 282, TILE_W = 40, TILE_H = 68, TILE_GAP = 2, TILE_X = 35;   // the pots
       var EMPTY = { x: 224, y: 38, w: 88, h: 24 };        // "Empty bowl"
@@ -116,8 +117,8 @@
         if (g.phase !== "add" || !byKey(key)) return;
         if (g.mode === "diy" && g.drops.length >= MAX_DROPS) { g.note = "The bowl is full. Tap Stir it"; g.noteT = 2; return; }
         begin();
-        g.have[key]++; g.drops.push(key); sfx(key === "glitter" ? "sparkle" : "splash");
-        for (var i = 0; i < ING.length; i++) if (ING[i].key === key) { var pot = potAt(i); reach = { x: pot.x, y: pot.y, t: 0.5 }; }      // your hand goes to that pot
+        g.have[key]++; g.drops.push(key); sfx(st && !v3.failed && !api.reduceMotion ? "pop" : (key === "glitter" ? "sparkle" : "splash"));      // thrown in 3D, it splashes when it lands
+        for (var i = 0; i < ING.length; i++) if (ING[i].key === key) { var pot = potAt(i); reach = { x: pot.x, y: pot.y, t: 0, i: g.drops.length - 1 }; }      // your hand goes to that pot, takes a scoop and shoots it into the bowl
       }
       function sfx(name) { if (window.Sfx) window.Sfx.play(name); }
       function empty() { if (g.phase === "add") { reset(); sfx("whoosh"); } }
@@ -346,6 +347,7 @@
         button(ctx, HOME_PLACE, "Choose a place");
       }
       function play() { g.home = atHome = false; sfx("confirm"); }
+      function goHome() { letGoAll(); touch = null; reach = null; g.stirring = false; g.keyStir = false; g.home = atHome = true; sfx("tap"); }      // your mix is kept for when you come back
       function homeTap(pos) {
         var dx = pos.x - HOME_PLAY.x, dy = pos.y - HOME_PLAY.y;
         if (dx * dx + dy * dy <= (HOME_PLAY.r + 6) * (HOME_PLAY.r + 6)) play();
@@ -366,14 +368,16 @@
       function drawTop(ctx) {
         var col = api.col, small = "400 10.5px 'Atkinson Hyperlegible', Arial, sans-serif";
         ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-        strip(ctx, 4, 4, 244, 28);
+        ctx.fillStyle = col.card; ctx.fillRect(BACK.x, BACK.y, BACK.w, BACK.h); ctx.strokeStyle = col.line; ctx.lineWidth = 1.5; ctx.strokeRect(BACK.x, BACK.y, BACK.w, BACK.h);      // the back button
+        ctx.fillStyle = col.ink; ctx.beginPath(); ctx.moveTo(BACK.x + 8, BACK.y + 14); ctx.lineTo(BACK.x + 19, BACK.y + 7); ctx.lineTo(BACK.x + 19, BACK.y + 21); ctx.closePath(); ctx.fill();
+        strip(ctx, 36, 4, 212, 28);
         ctx.fillStyle = col.muted; ctx.font = small;
-        if (g.phase === "done" && surf && !surfFailed) ctx.fillText("Keys: B bounce \u00b7 \u2191\u2193 squeeze \u00b7 S stretch \u00b7 \u2190\u2192 merge", 9, 22);
+        if (g.phase === "done" && surf && !surfFailed) ctx.fillText("B bounce \u00b7 \u2191\u2193 squeeze \u00b7 S stretch \u00b7 \u2190\u2192 merge", 41, 22, 203);
         else {
-          ctx.fillText("Your mix", 10, 22);
+          ctx.fillText("Your mix", 42, 22);
           var mine = ratioOf(g.have);
-          if (!mine.length) ctx.fillText(g.drops.length ? "no paint yet" : "nothing yet", 60, 22);
-          else chips(ctx, mine, 60, 18);
+          if (!mine.length) ctx.fillText(g.drops.length ? "no paint yet" : "nothing yet", 92, 22);
+          else chips(ctx, mine, 92, 18);
         }
         var b = INFO;                                      // the round blue i: how to play, and colour recipes
         ctx.fillStyle = "#1f7ae0"; ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, 0, Math.PI * 2); ctx.fill();
@@ -459,7 +463,9 @@
       function potAt(i) { return { x: TILE_X + i * (TILE_W + TILE_GAP) + TILE_W / 2, y: TILE_Y + 26 }; }
       // ---- Your hand (see hand-3d.js). It shows what you are doing, as in the other games: it waits
       // flat beside the table; it comes down palm first, fingers hanging, and closes on a pot as you
-      // take a scoop; it mixes the same way, palm down with its fingers in the bowl, twisting at the
+      // take a scoop, then shoots the scoop into the bowl as you would a basketball into a hoop: the
+      // wrist bends back with the scoop on the palm, then snaps forward and the scoop flies in a high
+      // arc; it mixes palm down too, palm down with its fingers in the bowl, twisting at the
       // wrist as it goes round; it pokes the slime with an open hand, every finger out, pinches its edge to fold or
       // stretch it, and closes on it palm down to squeeze. When you let go it opens flat and goes back.
       var HAND_K = 4.2, handA = null, handB = null, reach = null, touch = null, ptr = null, pat = 0;
@@ -469,9 +475,21 @@
         var a = window.Hand3D.arm(T, { side: 1, scale: HAND_K, shoulder: [W / 2 + 70, -(370 + 230), 170], rest: [W - 2, -352, 30] });      // the arm comes from below and a little to the right, as your own does
         holder.add(a.group); a.holder = holder; return a;
       }
+      // Shooting a scoop: the time to take it from the pot, the moment it leaves the hand, and when the hand is done.
+      var TAKE = 0.2, SHOOT = 0.5, AFTER = 0.95, spotV = null;
+      function setPoint(r) {                               // where the hand holds the scoop to shoot from a pot, and which way the bowl is from there
+        var x = r.x + (CX - r.x) * 0.1, y = r.y - 4, dx = CX - x, dy = CY - y, far = Math.sqrt(dx * dx + dy * dy) || 1;
+        return { x: x, y: y, z: 92, dx: dx / far, dy: dy / far, turn: Math.atan2(-dx, -dy) };
+      }
       function handWant() {
         if (g.home || g.menu || g.info) return null;
-        if (g.phase === "add") return reach ? { x: reach.x, y: -reach.y, z: 46, pose: reach.t > 0.3 ? "claw" : "grab", spot: "grip", tilt: -0.3 } : null;
+        if (g.phase === "add") {
+          if (!reach) return null;
+          var set = setPoint(reach);
+          if (reach.t < TAKE) return { x: reach.x, y: -reach.y, z: 40, pose: reach.t < TAKE * 0.5 ? "claw" : "grab", spot: "cup", tilt: -0.3 };        // down onto the pot
+          if (reach.t < SHOOT) return { x: set.x, y: -set.y, z: set.z, pose: "hold", spot: "cup", tilt: 1.95, turn: set.turn };                    // wrist bent back, the scoop on the palm
+          return { x: set.x + set.dx * 12, y: -(set.y + set.dy * 12), z: set.z + 16, pose: "flat", spot: "palm", tilt: -0.85, turn: set.turn };    // the wrist has snapped forward: fingers left pointing at the bowl
+        }
         if (g.phase === "stir") {
           var sx = null, sy = 0;
           if (g.stirring && ptr) { var dx = ptr.x - CX, dy = ptr.y - CY, far = Math.sqrt(dx * dx + dy * dy) || 1, lim = Math.min(1, (BOWL - 22) / far); sx = CX + dx * lim; sy = CY + dy * lim; }
@@ -492,7 +510,7 @@
       }
       function handStep(dt) {
         if (!window.Hand3D || !st) return;
-        if (reach) { reach.t -= dt; if (reach.t <= 0) reach = null; }
+        if (reach) { reach.t += dt; if (reach.t >= AFTER || g.phase !== "add") reach = null; }
         if (pat > 0) pat -= dt;
         var mine = g.phase === "done" && surf && !surfFailed && surf.scene ? surf : null;       // the finished slime has a picture of its own, and the hand must be in it to touch the slime
         if (!handA) handA = makeArm(st.THREE, st.scene, true);
@@ -557,16 +575,24 @@
         for (var i = 0; i < n; i++) {
           var key = g.drops[i], d = drop3d(i);
           if (!key || done) { d.ball.visible = false; d.bits.forEach(function (b) { b.visible = false; }); d.key = null; continue; }
-          if (d.key !== key) { d.key = key; d.t = v3.first ? 1 : 0; }       // newly added: it is thrown from its pot
+          if (d.key !== key) { d.key = key; d.t = v3.first ? 1 : 0; d.fly = -1; d.at = null; }       // newly added: your hand takes it from its pot and shoots it in
           var ing = byKey(key), a = i * 2.399 + g.spin, rad = 11.5 * Math.sqrt(i + 0.5) * (1 - 0.7 * f);
           var tx = CX + Math.cos(a) * rad, ty = CY + Math.sin(a) * rad, x = tx, y = ty, z = 4;
           if (d.t < 1) {
-            var was = d.t; d.t = Math.min(1, d.t + dt / 0.42);
-            var from = potAt(ING.indexOf(ing)), k = d.t;
-            x = from.x + (tx - from.x) * k; y = from.y + (ty - from.y) * k; z = 16 + Math.sin(Math.PI * k) * 80;
-            if (was < 1 && d.t >= 1) {                       // it lands: a splash of its own colour
-              st.burst(tx, ty, 6, { n: key === "glitter" ? 10 : 7, css: ing.colour, kind: key === "glitter" ? "glow" : "shiny", size: 3.5, speed: 90, lift: 150, life: 1.1 });
-              if (!api.reduceMotion) st.shake(1.5);
+            var from = potAt(ING.indexOf(ing));
+            var inHand = d.fly < 0 && !api.reduceMotion && handA && handA.holder.visible && reach && reach.i === i && reach.t < SHOOT;
+            if (inHand) {                                    // still in your hand: on the pot until the hand closes on it, then wherever the hand takes it
+              if (reach.t > TAKE * 0.6) { spotV = spotV || new st.THREE.Vector3(); handA.at("cup", spotV); d.at = { x: spotV.x, y: -spotV.y, z: spotV.z }; }
+              x = d.at ? d.at.x : from.x; y = d.at ? d.at.y : from.y; z = d.at ? d.at.z : 16;
+            } else {                                         // it has left the hand: a high arc, down into the bowl
+              if (d.fly < 0) { d.fly = 0; d.from = d.at || { x: from.x, y: from.y, z: 16 }; if (!api.reduceMotion) sfx("swish"); }
+              d.fly = Math.min(1, d.fly + dt / 0.55); var k = d.fly;
+              x = d.from.x + (tx - d.from.x) * k; y = d.from.y + (ty - d.from.y) * k; z = d.from.z + (4 - d.from.z) * k + Math.sin(Math.PI * k) * 58;
+              if (k >= 1) {                                  // it lands: a splash of its own colour
+                d.t = 1;
+                st.burst(tx, ty, 6, { n: key === "glitter" ? 10 : 7, css: ing.colour, kind: key === "glitter" ? "glow" : "shiny", size: 3.5, speed: 90, lift: 150, life: 1.1 });
+                if (!api.reduceMotion) { st.shake(1.5); sfx(key === "glitter" ? "sparkle" : "splash"); }
+              }
             }
           }
           var size = 1 - f, glitter = key === "glitter";
@@ -638,7 +664,7 @@
         slime: function () { return surf && !surfFailed ? surf.info() : null; },
         hand: function () { var a = g.phase === "done" && handB ? handB : handA; return a ? { x: a.wrist.x, y: -a.wrist.y, z: a.wrist.z, bend: a.hand.bend(), shown: a.holder.visible } : null; },
         layout: { CX: CX, CY: CY, BOWL: BOWL, TILE_X: TILE_X, TILE_Y: TILE_Y, TILE_W: TILE_W, TILE_H: TILE_H, TILE_GAP: TILE_GAP,
-                  EMPTY: EMPTY, STIR: STIR, AGAIN: AGAIN, GEAR: GEAR, UNFOLD: UNFOLD, HOME_PLAY: HOME_PLAY, HOME_PLACE: HOME_PLACE,
+                  EMPTY: EMPTY, STIR: STIR, AGAIN: AGAIN, GEAR: GEAR, BACK: BACK, UNFOLD: UNFOLD, HOME_PLAY: HOME_PLAY, HOME_PLACE: HOME_PLACE,
                   keys: ING.map(function (i) { return i.key; }) },
 
         step: function (dt) {
@@ -748,6 +774,7 @@
           if (g.menu) { menuTap(pos); return; }
           if (g.home) { homeTap(pos); return; }
           if (g.info) { g.info = false; sfx("tap"); return; }
+          if (inside(pos, BACK)) { goHome(); return; }
           if (inside(pos, GEAR)) { g.menu = true; sfx("tap"); return; }
           if (inside(pos, INFO)) { g.info = true; letGoAll(); sfx("tap"); return; }
           var at = onTable(pos);                           // buttons are on the screen; the bowl, pots and slime are on the table
@@ -788,7 +815,7 @@
         key: function (key, isDown) {
           if (g.menu) { if (isDown && (key === "Escape" || key === "Enter")) g.menu = false; return true; }
           if (g.home) { if (isDown && (key === "Enter" || key === " ")) play(); return key === "Enter" || key === " "; }
-          if (isDown && key === "Escape") { letGoAll(); g.home = atHome = true; sfx("tap"); return true; }      // back to the home page
+          if (isDown && key === "Escape") { goHome(); return true; }      // back to the home page
           if (g.info) { if (isDown) g.info = false; return true; }
           if (isDown && (key === "i" || key === "I")) { g.info = true; letGoAll(); return true; }
           // The finished slime: B makes it bounce, and holding the up and down arrows together squeezes it.

@@ -27,7 +27,7 @@
   var FANS = [0.07, 0.02, -0.03, -0.1];
   // Where on the hand a thing is touched or held, measured from the wrist of a right hand:
   // the tip of the index finger, the hollow of the curled fingers, and the middle of the palm.
-  var SPOTS = { tip: [-3.25, 15.6, 0.15], grip: [-0.5, 12.5, -4], palm: [0, 6, -1], tips: [-0.6, 15.8, 0.1] };      // tips: the ends of the fingers of an open hand
+  var SPOTS = { tip: [-3.25, 15.6, 0.15], grip: [-0.5, 12.5, -4], palm: [0, 6, -1], tips: [-0.6, 15.8, 0.1], cup: [0, 8.8, -3.8] };      // cup: just off the palm, where a small thing rests in the hand      // tips: the ends of the fingers of an open hand
 
   function build(THREE, s, mats) {
     var h = new THREE.Group(), ball1 = new THREE.SphereGeometry(1, 20, 14);
@@ -93,8 +93,8 @@
     var V = THREE.Vector3, Q = THREE.Quaternion;
     var shoulder = new V(o.shoulder[0], o.shoulder[1], o.shoulder[2]), rest = new V(o.rest[0], o.rest[1], o.rest[2]);
     var wrist = rest.clone(), q = new Q(), goal = new V(), qGoal = new Q(), qz = new Q(), qx = new Q(), v = new V(), elbow = new V(), UP = new V(0, 1, 0), X = new V(1, 0, 0), Z = new V(0, 0, 1), first = true;
-    function aim(to, tilt, spot, twist) {                   // the wrist that puts a spot of the hand at "to", with the fingers dipped by "tilt" and the wrist turned by "twist"
-      var yaw = Math.atan2(-(to.x - shoulder.x), Math.max(1, to.y - shoulder.y)) * 0.75 + (twist || 0);
+    function aim(to, tilt, spot, twist, turn) {                   // the wrist that puts a spot of the hand at "to", with the fingers dipped by "tilt" and the wrist turned by "twist"
+      var yaw = turn !== undefined ? turn : Math.atan2(-(to.x - shoulder.x), Math.max(1, to.y - shoulder.y)) * 0.75 + (twist || 0);
       qz.setFromAxisAngle(Z, yaw); qx.setFromAxisAngle(X, tilt); qGoal.copy(qz).multiply(qx);
       hand.spot(spot, v).multiplyScalar(k).applyQuaternion(qGoal);
       goal.copy(to).sub(v);
@@ -102,11 +102,12 @@
     return {
       group: root, hand: hand,
       // what: null (the hand waits at its resting place, flat), or { x, y, z, pose, spot, tilt, twist }:
-      // the spot of the hand ("tip", "tips", "grip" or "palm") goes to x, y, z with the fingers in that pose.
-      // twist turns the hand at the wrist, to the left or right. { rest: true, pose } waits at the resting place with the fingers in that pose.
+      // the spot of the hand ("tip", "tips", "grip", "cup" or "palm") goes to x, y, z with the fingers in that pose.
+      // twist turns the hand at the wrist, to the left or right; turn says outright which way the fingers point (0 is straight away from you).
+      // tilt above 0 bends the wrist back, so that past a quarter turn the palm faces up and away. { rest: true, pose } waits at the resting place with the fingers in that pose.
       update: function (dt, what, reduce) {
         var e = reduce || first ? 1 : 1 - Math.exp(-dt * 13);
-        if (what && !what.rest) { v.set(what.x, what.y, what.z); var to = v.clone(); aim(to, what.tilt === undefined ? -0.55 : what.tilt, what.spot || "tip", what.twist); }
+        if (what && !what.rest) { v.set(what.x, what.y, what.z); var to = v.clone(); aim(to, what.tilt === undefined ? -0.55 : what.tilt, what.spot || "tip", what.twist, what.turn); }
         else { aim(rest.clone(), -0.3, "palm"); }
         wrist.lerp(goal, e); q.slerp(qGoal, e); first = false;
         hand.pose(what ? what.pose || "flat" : "flat", reduce ? 1 : 1 - Math.exp(-dt * 16));
@@ -117,7 +118,9 @@
         fore.position.copy(elbow).add(wrist).multiplyScalar(0.5); fore.quaternion.setFromUnitVectors(UP, v.negate()); fore.scale.set(k, elbow.distanceTo(wrist), k * 0.86);
         knob.position.copy(wrist); knob.scale.set(2.9 * k, 2.4 * k, 2.3 * k); knob.quaternion.copy(q);
       },
-      wrist: wrist
+      wrist: wrist,
+      // Where a spot of the hand is at this moment.
+      at: function (name, out) { return hand.spot(name, out).multiplyScalar(k).applyQuaternion(q).add(wrist); }
     };
   }
 
