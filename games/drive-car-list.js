@@ -15,7 +15,7 @@
   var T = {
     grey: col("Stealth Grey", "#45474b"), white: col("Pearl White Multi-Coat", "#f1f1ee", "pearl"), black: col("Diamond Black", "#0e0e11"),
     marine: col("Marine Blue", "#1f4c86"), frost: col("Frost Blue Metallic", "#9db3c6"), glacier: col("Glacier Blue", "#8194a6"),
-    coastal: col("Coastal Blue", "#3f6f98"), quick: col("Quicksilver", "#a9acb0"), red: col("Ultra Red", "#b3101f")
+    quick: col("Quicksilver", "#a9acb0"), red: col("Ultra Red", "#b3101f")
   };
   // A wheel: its size in inches, the tyre's full height and width, and how its face looks.
   function wheelOf(inch, tyreDia, width, look) { return { R: tyreDia / 2, width: width, rimR: inch * 0.0127 + 0.022, look: look }; }
@@ -55,12 +55,12 @@
   car("y", {
     make: "Tezla", name: "Type Y", ev: true, colours: T, lampY: 1.03, headY: 0.78,
     trims: [
-      { id: "standard", name: "Standard", sub: "Rear-wheel drive", cost: 0, paint: ["black", "grey", "white", "coastal"], bars: false, lampKey: "plain",
+      { id: "standard", name: "Standard", sub: "Rear-wheel drive", cost: 0, paint: ["black", "grey", "white"], bars: false, lampKey: "plain",
         wheel: wheelOf(18, 0.716, 0.235, { kind: "cover", colour: "#1d2023", blade: "#4c5056", rim: "#2b2e32", spokes: 5, wide: 0.62, tip: 0.34, sweep: 0.55 }) },
       { id: "premium-rwd", name: "Premium", sub: "Rear-wheel drive", cost: 250, paint: ["grey", "white", "black", "marine", "glacier", "quick", "red"], bars: true,
-        wheel: wheelOf(19, 0.714, 0.255, { kind: "spokes", colour: "#a9adb2", pocket: "#3c3f43", spokes: 10, wide: 0.13, tip: 0.26, sweep: 0.62 }) },
+        wheel: wheelOf(19, 0.714, 0.255, { kind: "twin", colour: "#b4b8bd", pocket: "#484b50", hub: "#1b1d20", spokes: 5, wide: 0.1, tip: 0.29, spread: 0.3, sweep: 0.5 }) },      // the 19-inch aero wheel: five pairs of broad silver blades swept round a dark hub, with only narrow gaps between them
       { id: "premium-awd", name: "Premium", sub: "All-wheel drive", cost: 320, paint: ["grey", "white", "black", "marine", "glacier", "quick", "red"], bars: true,
-        wheel: wheelOf(20, 0.714, 0.255, { kind: "twin", colour: "#cdd1d6", pocket: "#27292c", spokes: 5, wide: 0.15, tip: 0.17, spread: 0.27, sweep: 0.16 }) },
+        wheel: wheelOf(20, 0.714, 0.255, { kind: "twin", colour: "#c2c6cb", pocket: "#141517", hub: "#1b1d20", spokes: 5, wide: 0.12, tip: 0.15, spread: 0.23, sweep: 0.4 }) },      // the 20-inch wheel: five twisted pairs of slim bright spokes with black flanks, open between them
       { id: "performance", name: "Performance", sub: "All-wheel drive", cost: 450, paint: ["grey", "white", "black", "marine", "frost", "glacier", "quick", "red"], bars: true, perf: true, drop: 0.014,
         wheel: wheelOf(21, 0.72, 0.265, { kind: "spokes", colour: "#34363a", spokes: 10, wide: 0.13, tip: 0.17, caliper: "#c8141c", matt: true, dish: 0.055 }) }
     ],
@@ -132,9 +132,9 @@
       { id: "standard", name: "Standard", sub: "Rear-wheel drive", cost: 180, paint: ["grey", "white", "black"],
         wheel: wheelOf(18, 0.672, 0.235, { kind: "cover", colour: "#1d2023", blade: "#44484d", rim: "#2b2e32", spokes: 9, wide: 0.36, tip: 0.24, sweep: 0.6 }) },
       { id: "premium-rwd", name: "Premium", sub: "Rear-wheel drive", cost: 230, paint: ["grey", "white", "black", "marine", "glacier", "quick", "red"],
-        wheel: wheelOf(18, 0.672, 0.235, { kind: "twin", colour: "#a2a6ab", pocket: "#34373b", spokes: 5, wide: 0.17, tip: 0.2, spread: 0.3, sweep: 0.2 }) },
+        wheel: wheelOf(18, 0.672, 0.235, { kind: "cover", colour: "#1e2124", blade: "#a4a8ad", rim: "#2b2e32", spokes: 10, wide: 0.3, tip: 0.21, sweep: 0.5 }) },      // the 18-inch aero wheel: silver swept blades on a dark cover
       { id: "premium-awd", name: "Premium", sub: "All-wheel drive", cost: 290, paint: ["grey", "white", "black", "marine", "glacier", "quick", "red"],
-        wheel: wheelOf(19, 0.672, 0.235, { kind: "spokes", colour: "#777b80", pocket: "#2c2e31", spokes: 10, wide: 0.14, tip: 0.22, sweep: 0.3 }) },
+        wheel: wheelOf(19, 0.672, 0.235, { kind: "twin", colour: "#b6babf", pocket: "#2e3034", hub: "#1b1d20", spokes: 5, wide: 0.11, tip: 0.19, spread: 0.3, sweep: 0.16 }) },      // the 19-inch wheel: five pairs of bright blades that open out to the rim, dark between them
       { id: "performance", name: "Performance", sub: "All-wheel drive", cost: 400, paint: ["grey", "white", "black", "marine", "frost", "glacier", "quick", "red"], perf: true, drop: 0.01,
         wheel: wheelOf(20, 0.672, 0.255, { kind: "twin", colour: "#34363a", spokes: 5, wide: 0.13, tip: 0.13, spread: 0.24, caliper: "#c8141c", matt: true, dish: 0.055 }) }
     ],
