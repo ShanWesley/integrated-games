@@ -325,16 +325,17 @@
 
   // ======== Toyoka Carolla (saloon) ========
   // Four made-up version names, for the four looks Toyoka sells under other names around the world.
+  // Which wheels drive each one is made up too: the two hybrids drive all four, the two petrol ones the front pair.
   car("corolla", {
     make: "Toyoka", name: "Carolla", ev: false, colours: Y, lampY: 0.93, headY: 0.67,
     trims: [
-      { id: "base", name: "Base", sub: "Steel wheels", cost: 80, paint: ["ice", "silver", "celest", "under", "inked", "blue", "bluem", "massive", "bronze"],
+      { id: "base", name: "Base", sub: "Front-wheel drive", fuel: "petrol", cost: 80, paint: ["ice", "silver", "celest", "under", "inked", "blue", "bluem", "massive", "bronze"],
         wheel: wheelOf(16, 0.632, 0.205, { kind: "cover", colour: "#b6babe", blade: "#8f9398", spokes: 8, wide: 0.3, tip: 0.3 }) },
-      { id: "comfort", name: "Comfort", sub: "Hybrid", cost: 110, paint: ["ice", "pearl", "silver", "celest", "under", "inked", "blue", "ruby", "bluem", "massive", "bronze"], chrome: true,
+      { id: "comfort", name: "Comfort", sub: "All-wheel drive", fuel: "hybrid", cost: 110, paint: ["ice", "pearl", "silver", "celest", "under", "inked", "blue", "ruby", "bluem", "massive", "bronze"], chrome: true,
         wheel: wheelOf(16, 0.632, 0.205, { kind: "spokes", colour: "#c6cace", pocket: "#6d7176", spokes: 10, wide: 0.15, tip: 0.2 }) },
-      { id: "sport", name: "Sport", sub: "Mesh grille, spoiler", cost: 140, paint: ["ice", "pearl", "silver", "celest", "under", "inked", "blue", "ruby"], sport: true,
+      { id: "sport", name: "Sport", sub: "Front-wheel drive", fuel: "petrol", cost: 140, paint: ["ice", "pearl", "silver", "celest", "under", "inked", "blue", "ruby"], sport: true,
         wheel: wheelOf(18, 0.637, 0.225, { kind: "twin", colour: "#c9cdd1", pocket: "#1b1c1f", spokes: 5, wide: 0.15, tip: 0.18, spread: 0.27 }) },
-      { id: "sport-plus", name: "Sport Plus", sub: "Black roof", cost: 180, paint: ["hot", "ice", "pearl", "silver", "celest", "under", "blue", "ruby"], sport: true, blackRoof: true, wing: true,
+      { id: "sport-plus", name: "Sport Plus", sub: "All-wheel drive", fuel: "hybrid", cost: 180, paint: ["hot", "ice", "pearl", "silver", "celest", "under", "blue", "ruby"], sport: true, blackRoof: true, wing: true,
         wheel: wheelOf(18, 0.637, 0.225, { kind: "twin", colour: "#2a2c2f", spokes: 5, wide: 0.14, tip: 0.16, spread: 0.26 }) }
     ],
     lamps: {
