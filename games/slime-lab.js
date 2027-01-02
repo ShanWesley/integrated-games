@@ -34,6 +34,20 @@
       var MAX_DROPS = 20;                                 // how much a DIY bowl holds
       // The place you are making slime in (see slime-scenes.js). Tap the Place button to change it.
       var SCENE_KEY = "relaxing-slime-scene-v1", PLAIN = "#f6f9f7";
+      // Studio light for the table, painted: a paper colour, a pool of light on the bowl, and the corners falling into shade.
+      // (The picture is twice as wide and as tall as the game, with the game in its middle.)
+      function studioTable(c, w, h, base, pool, k, reach, edge, edgeK) {
+        var bx = w / 2 + (CX - 160) / 640 * w, by = h / 2 + (CY - 185) / 740 * h;      // the bowl, in the picture
+        c.fillStyle = base; c.fillRect(0, 0, w, h);
+        var gr = c.createRadialGradient(bx, by - h * 0.012, 0, bx, by, reach * w);
+        [[0, 1], [0.28, 0.9], [0.55, 0.5], [0.8, 0.16], [1, 0]].forEach(function (q) { gr.addColorStop(q[0], "rgba(" + pool + "," + (q[1] * k).toFixed(3) + ")"); });
+        c.fillStyle = gr; c.fillRect(0, 0, w, h);
+        var sh = c.createRadialGradient(bx, by, reach * w * 0.75, bx, by, w * 0.42);
+        sh.addColorStop(0, "rgba(" + edge + ",0)"); sh.addColorStop(1, "rgba(" + edge + "," + edgeK + ")");
+        c.fillStyle = sh; c.fillRect(0, 0, w, h);
+      }
+      function studioDay(c, w, h) { studioTable(c, w, h, "#d3d0cb", "255,255,255", 1, 0.26, "58,55,52", 0.5); }
+      function studioNight(c, w, h) { studioTable(c, w, h, "#2b2f39", "214,224,255", 1, 0.23, "0,0,0", 0.8); }
       var scenes = window.SlimeScenes || null, sceneId = "home";
       try { var savedScene = window.Store ? window.Store.get(SCENE_KEY) : localStorage.getItem(SCENE_KEY); if (savedScene && scenes && (scenes.has(savedScene) || savedScene === "plain")) sceneId = savedScene; } catch (e) {}
       function placed() { return !!(scenes && scenes.has(sceneId)); }
@@ -826,8 +840,9 @@
         var bottlesOff = slideIn();
         v3.bottles.forEach(function (q) { q.group.visible = !done && g.bottleK > 0.01; st.put(q.group, q.at.x + bottlesOff, q.at.y, 0); });
         v3.scale.visible = gotScale && !done;
-        st.backdrop(placed() ? null : PLAIN);          // the plain table is the same in light and dark themes
-        if (!placed()) dark = false;
+        // With no place chosen the table stands in a studio: one soft light from above, aimed at the bowl, and shade round it.
+        // By night the paper is dark and the light is a tighter, cooler spot.
+        if (placed()) st.backdrop(null); else st.backdropPicture(dark ? "studio-night" : "studio-day", dark ? studioNight : studioDay);
         st.view(seated);
         v3.inner.visible = v3.rim.visible = !done;
         v3.bowlMat.color.set(placed() ? "#f4f2ec" : "#e9efec"); v3.rim.material = st.mat(placed() ? "#2f6f62" : "#14312b", "shiny");

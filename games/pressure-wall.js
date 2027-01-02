@@ -254,7 +254,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       }
     }
     var BREAK_COST = 8, FREEZE_COST = 6, BREAK_BRICKS = 3, FREEZE_SECONDS = 5;
-    var BACKDROPS = [["plain", "Plain", 0], ["home", "Home", 0], ["balcony-summer", "Balcony, summer", 25], ["balcony-winter", "Balcony, winter", 25], ["bedroom-summer", "Bedroom, summer", 35], ["bedroom-winter", "Bedroom, winter", 35]];
+    var BACKDROPS = [["plain", "Studio", 0], ["home", "Home", 0], ["balcony-summer", "Balcony, summer", 25], ["balcony-winter", "Balcony, winter", 25], ["bedroom-summer", "Bedroom, summer", 35], ["bedroom-winter", "Bedroom, winter", 35]];
     // While playing: time, the two power-ups and the i button. On the home page: coins on the
     // left, the i button and the Shop on the right, and a big play button in the middle.
     var B_BACK = { x: 6, y: 5, w: 26, h: 26 }, B_TIME = { x: 36, y: 5, w: 44, h: 26 }, B_BREAK = { x: 84, y: 5, w: 98, h: 26 }, B_FREEZE = { x: 186, y: 5, w: 98, h: 26 }, B_INFO = { x: 288, y: 5, w: 26, h: 26 };

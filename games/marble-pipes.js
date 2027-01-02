@@ -17,7 +17,7 @@
   var atHome = true;                                     // the home page shows when the game is opened, and again when you go back to it
   var atLevels = false;                                  // the level page: it comes after the home page, and the back arrow returns to it
   var PLACE_KEY = "relaxing-marble-place-v1";            // the place and the hand you chose are remembered in this browser
-  var PLACES = [["home", "Home", "#b8905f"], ["plain", "Plain", "#d9d4c8"], ["balcony-summer", "Balcony, summer", "#5aa7e0"], ["balcony-winter", "Balcony, winter", "#b7c6d6"], ["bedroom-summer", "Bedroom, summer", "#7fb0c9"], ["bedroom-winter", "Bedroom, winter", "#b9483c"]];
+  var PLACES = [["home", "Home", "#b8905f"], ["plain", "Studio", "#d9d4c8"], ["balcony-summer", "Balcony, summer", "#5aa7e0"], ["balcony-winter", "Balcony, winter", "#b7c6d6"], ["bedroom-summer", "Bedroom, summer", "#7fb0c9"], ["bedroom-winter", "Bedroom, winter", "#b9483c"]];
   // What you hear in each place: a breeze and birds in summer, snow and wind in winter. Indoors it comes through the window.
   var AIR = { "home": "birds-in", "balcony-summer": "birds", "balcony-winter": "snow", "bedroom-summer": "birds-in", "bedroom-winter": "snow-in" };
   // The colours the pipes come in. A pipe keeps its colour on the board; one that is joined to the funnel glows a little.
@@ -524,7 +524,7 @@
           var b = placeBox(k), on = place.bg === q[0];
           ctx.fillStyle = on ? col.paper : col.card; ctx.fillRect(b.x, b.y, b.w, b.h);
           ctx.strokeStyle = on ? col.go : col.line; ctx.lineWidth = on ? 3 : 1.5; ctx.strokeRect(b.x, b.y, b.w, b.h);
-          ctx.fillStyle = q[0] === "plain" ? col.paper : q[2]; ctx.fillRect(b.x + 7, b.y + 8, 28, 28); ctx.strokeStyle = col.line; ctx.lineWidth = 1; ctx.strokeRect(b.x + 7, b.y + 8, 28, 28);      // a chip of the place's colour
+          ctx.fillStyle = q[2]; ctx.fillRect(b.x + 7, b.y + 8, 28, 28); ctx.strokeStyle = col.line; ctx.lineWidth = 1; ctx.strokeRect(b.x + 7, b.y + 8, 28, 28);      // a chip of the place's colour
           if (/winter/.test(q[0])) { ctx.fillStyle = "#ffffff"; [[13, 15], [24, 12], [29, 22], [15, 26], [22, 31]].forEach(function (f) { ctx.beginPath(); ctx.arc(b.x + f[0], b.y + f[1], 1.6, 0, Math.PI * 2); ctx.fill(); }); }
           else if (/summer/.test(q[0])) { ctx.fillStyle = "#ffe08a"; ctx.beginPath(); ctx.arc(b.x + 27, b.y + 16, 5, 0, Math.PI * 2); ctx.fill(); }
           ctx.textAlign = "left"; ctx.fillStyle = col.ink; ctx.font = (on ? "700 " : "400 ") + "12" + font; ctx.fillText(q[1], b.x + 42, b.y + (on ? 20 : 26), b.w - 48);

@@ -13,7 +13,7 @@
     { id: "balcony-winter", name: "Balcony, winter" },
     { id: "bedroom-summer", name: "Bedroom, summer" },
     { id: "bedroom-winter", name: "Bedroom, winter" },
-    { id: "plain", name: "Plain" }
+    { id: "plain", name: "Studio" }
   ];
   function seeded(seed) { var s = seed; return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
   function grad(c, x0, y0, x1, y1, stops) { var g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(function (s) { g.addColorStop(s[0], s[1]); }); return g; }

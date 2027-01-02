@@ -33,7 +33,24 @@
   function rnd(seed) { var s = seed % 2147483647; if (s <= 0) s += 2147483646; return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
   // ---- Textures, painted once on small canvases. [width, height, painter]
+  // Studio light, painted: a backdrop colour, one soft pool of light on it, and the sides falling away into shade.
+  // cx, cy: the middle of the pool (0 to 1); rx, ry: how far it reaches; pool and edge are "r,g,b".
+  function studioLight(c, w, h, base, pool, k, cx, cy, rx, ry, edge, edgeK) {
+    c.fillStyle = base; c.fillRect(0, 0, w, h);
+    c.save(); c.translate(cx * w, cy * h); c.scale(rx * w, ry * h);
+    var g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    [[0, 1], [0.25, 0.86], [0.5, 0.5], [0.75, 0.17], [1, 0]].forEach(function (q) { g.addColorStop(q[0], "rgba(" + pool + "," + (q[1] * k).toFixed(3) + ")"); });
+    c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
+    var e = c.createLinearGradient(0, 0, w, 0);
+    [[0, 1], [0.2, 0.45], [0.36, 0], [0.64, 0], [0.8, 0.45], [1, 1]].forEach(function (q) { e.addColorStop(q[0], "rgba(" + edge + "," + (q[1] * edgeK).toFixed(3) + ")"); });
+    c.fillStyle = e; c.fillRect(0, 0, w, h);
+  }
   var PAINT = {
+    // The studio's floor and its backdrop, by day (light grey paper, a wide soft light) and by night (dark paper, one tight cool spot).
+    studioFloorDay: [512, 320, function (c, w, h) { studioLight(c, w, h, "#cfccc7", "255,255,255", 1, 0.5, 0.5, 0.3, 0.46, "52,50,48", 0.42); }],
+    studioFloorNight: [512, 320, function (c, w, h) { studioLight(c, w, h, "#24272e", "168,180,214", 0.8, 0.5, 0.5, 0.2, 0.34, "0,0,0", 0.7); }],
+    studioWallDay: [512, 256, function (c, w, h) { studioLight(c, w, h, "#cfccc7", "255,255,255", 1, 0.5, 0.45, 0.3, 0.5, "52,50,48", 0.42); }],
+    studioWallNight: [512, 256, function (c, w, h) { studioLight(c, w, h, "#24272e", "150,166,214", 0.72, 0.5, 0.45, 0.2, 0.4, "0,0,0", 0.7); }],
     // Skin: a warm tan with the fine criss-cross creases you see on the back of a hand.
     skin: [256, 256, function (c, w, h, r) {
       c.fillStyle = "#c98b58"; c.fillRect(0, 0, w, h);
@@ -361,9 +378,45 @@
           var dm = mesh(DISC, dust, g, false); dm.scale.set(ds, 1, ds * (0.6 + r() * 0.5)); dm.position.set(dx, 0.12 + k * 0.004, dz); dm.rotation.y = r() * 3; dm.receiveShadow = false;
         }
       }
-      if (kind === "plain") {                              // a bare room in the page's own colour
-        R.paper = M(paper, { tex: "plaster", rx: 6, ry: 4 });
-        shell(540, -430, 220, 265, R.paper, R.paper, R.paper);
+      if (kind === "plain") {                              // a photo studio: one seamless backdrop and the lights on it
+        // The floor is glossy, and sweeps up into the back wall through a curve, so there is no corner to see: only light.
+        // The light is aimed at what you are working on: the wall of tiles, or the box on the floor under it.
+        var SW = 900, ZF = 230, ZC = -330, CR = 90, ZB = ZC - CR, SH = 340;
+        var flD = shiny(M("#ffffff", { tex: "studioFloorDay", rough: 0.42, coat: 0 }), 0.5, 2.4, 0.1), flN = shiny(M("#ffffff", { tex: "studioFloorNight", rough: 0.4, coat: 0 }), 0.42, 2.6, 0.1);
+        var fl = mesh(new THREE.PlaneGeometry(SW, ZF - ZC), flD, g, false); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0, (ZF + ZC) / 2);
+        R.under.push(fl); R.shine = true; R.swaps.push([fl, flD, flN]);
+        var pos = [], nor = [], uv = [], idx = [], arc = CR * Math.PI / 2, all = arc + SH - CR, N = 14;
+        for (var si = 0; si <= N + 1; si++) {
+          var th = Math.min(1, si / N) * Math.PI / 2, top = si > N, py = top ? SH : CR - CR * Math.cos(th), pz = ZC - CR * Math.sin(th), pv = top ? 1 : th * CR / all;
+          [-SW / 2, SW / 2].forEach(function (px, e) { pos.push(px, py, pz); nor.push(0, Math.cos(th), Math.sin(th)); uv.push(e, pv); });
+          if (si) { var a0 = (si - 1) * 2; idx.push(a0, a0 + 1, a0 + 2, a0 + 1, a0 + 3, a0 + 2); }
+        }
+        var sweep = new THREE.BufferGeometry();
+        sweep.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); sweep.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); sweep.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); sweep.setIndex(idx);
+        var bkD = M("#ffffff", { tex: "studioWallDay", rough: 0.95, coat: 0 }), bkN = M("#ffffff", { tex: "studioWallNight", rough: 0.95, coat: 0 });
+        bkD.side = bkN.side = THREE.DoubleSide;
+        var bk = mesh(sweep, bkD, g, false); R.swaps.push([bk, bkD, bkN]);
+        // What is outside the paper is left in shade: the studio's own dark walls and ceiling.
+        var shade = M("#55575c", { rough: 1, coat: 0 });
+        B(SW, 2, ZF - ZB, shade, 0, SH + 1, (ZF + ZB) / 2, g, false); B(SW, SH, 2, shade, 0, SH / 2, ZF + 1, g, false);
+        B(2, SH, ZF - ZB, shade, -SW / 2 - 1, SH / 2, (ZF + ZB) / 2, g, false); B(2, SH, ZF - ZB, shade, SW / 2 + 1, SH / 2, (ZF + ZB) / 2, g, false);
+        // Softboxes: a black housing with a glowing white front, on a stand or hung from a boom. They glow more by night.
+        var black = M("#17181a", { rough: 0.7, coat: 0 }), steel = M("#3a3d41", { rough: 0.4, metal: 0.6 });
+        function softbox(x, y, z, w, h, ry, rx, stand) {
+          var o = new THREE.Group(); o.position.set(x, y, z); o.rotation.order = "YXZ"; o.rotation.y = ry; o.rotation.x = rx; g.add(o);
+          var face = M("#ffffff", { glow: "#fff7ea", glowK: 0.85 });
+          B(w + 8, h + 8, 24, black, 0, 0, -12.4, o, false); B(w, h, 1, face, 0, 0, 0, o, false); R.glows.push([face, 0.85, 1.35]);
+          [-1, 1].forEach(function (e) { B(1.6, h + 8, 3, black, e * (w / 2 + 4.8), 0, 1.5, o, false); B(w + 11.2, 1.6, 3, black, 0, e * (h / 2 + 4.8), 1.5, o, false); });      // the rim round the front
+          if (stand) {
+            var back = new THREE.Vector3(x - Math.sin(ry) * 26, y, z - Math.cos(ry) * 26), foot = new THREE.Vector3(back.x, 0, back.z);
+            var pole = mesh(CYL, steel, g, false); pole.scale.set(1.5, 1, 1.5); place(pole, foot, back);
+            [0, 2.1, 4.2].forEach(function (a) { var leg = mesh(CYL, steel, g, false); leg.scale.set(1, 1, 1); place(leg, new THREE.Vector3(foot.x + Math.cos(a) * 34, 0.8, foot.z + Math.sin(a) * 34), new THREE.Vector3(foot.x, 36, foot.z)); });
+          } else { var arm = mesh(CYL, steel, g, false); arm.scale.set(1.6, 1, 1.6); place(arm, new THREE.Vector3(x, y + 6, z - 14), new THREE.Vector3(x + 40, SH, z - 60)); }
+        }
+        softbox(-34, 266, -250, 112, 46, 0.1, 0.5, false);      // the key light, overhead on a boom and tipped towards you
+        softbox(-214, 164, -350, 66, 104, 0.55, 0.04, true);    // a tall strip light, back left
+        softbox(236, 150, -360, 56, 84, -0.6, 0.04, true);      // a smaller fill light, back right
+        R.day = [0.82, 0.5]; R.night = [0.3, 0.1, 1.15]; R.sunAt = [-300, 300, 160]; R.lampAt = [-10, 270, 0]; R.lampCol = 0xdfe8ff;
       } else if (kind === "home") {                        // the living room
         var wall = M("#efe8dc", { tex: "plaster", rx: 8, ry: 4 }), oak = M("#b8905f", { tex: "wood", rx: 1, ry: 1, rough: 0.6 });
         // The floor is polished wood: it shines, most of all over by the window.
@@ -706,7 +759,7 @@
         var L = s.dark ? room.night : room.day;
         hemi.intensity = L[0]; sun.intensity = L[1]; lamp.intensity = s.dark ? L[2] : 0;
         hemi.color.set(s.dark ? 0x8f9cc4 : 0xffffff); sun.color.set(s.dark ? 0xaebbe6 : 0xfff6e6);
-        lamp.position.set(room.lampAt[0], room.lampAt[1], room.lampAt[2]);
+        lamp.position.set(room.lampAt[0], room.lampAt[1], room.lampAt[2]); lamp.color.set(room.lampCol || 0xffd9a0);
         room.swaps.forEach(function (w) { w[0].material = s.dark ? w[2] : w[1]; });
         room.glows.forEach(function (w) { w[0].emissiveIntensity = s.dark ? w[2] : w[1]; });
         room.dayOnly.forEach(function (m) { m.visible = !s.dark; });

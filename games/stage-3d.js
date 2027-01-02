@@ -157,6 +157,18 @@
         // shadows showing, so a picture already painted underneath shows through.
         backdrop: function (css, bare) { back.visible = !bare;     // bare: nothing behind at all, not even shadows
           back.material = css ? mat(css) : (shadowOnly || (shadowOnly = new THREE.ShadowMaterial({ opacity: 0.32 }))); },
+        // The same, but with a painted picture on it (a canvas, stretched over the part of the table you can see and a
+        // little more): for light that is painted on. key names the picture, so that each is only turned into a texture once.
+        backdropPicture: function (key, paint) {
+          var id = "picture|" + key;
+          if (!mats[id]) {
+            var cv = document.createElement("canvas"); cv.width = cv.height = 512; paint(cv.getContext("2d"), 512, 512);
+            var tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding;
+            tx.repeat.set(2, 2); tx.offset.set(-0.5, -0.5); tx.wrapS = tx.wrapT = THREE.ClampToEdgeWrapping;      // the picture covers the middle half of the big sheet
+            mats[id] = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tx, roughness: 0.78, metalness: 0, envMapIntensity: 0.1 });
+          }
+          back.visible = true; back.material = mats[id];
+        },
         toss: toss,
         // Where you look from. null: straight down from above. Otherwise { pos: [x, y, z],
         // look: [x, y, z], fov }, measured from the middle of the game with z as height.
