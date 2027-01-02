@@ -3356,7 +3356,16 @@
         go:       { x: 250, y: 416, w: 64,  h: 48 }
       };
       // ---- Settings panel. Each row is a label and a few choices; "pick" says what a choice does.
-      var PANEL = { x: 10, y: 6, w: 300, h: 458 };
+      // "at" says which group a row belongs to; "short" and "note" are its name in two parts, for the full-screen page.
+      // In a phone-sized window: one list in a box. In an expanded window: a page that covers the whole picture, with the
+      // groups side by side. Either way the rows are fitted to the room there is, so that none is ever cut off.
+      var PANEL = { x: 10, y: 6, w: 300, h: 458 }, LABEL = "400 13px 'Atkinson Hyperlegible', Arial, sans-serif", NOTE = "400 11px 'Atkinson Hyperlegible', Arial, sans-serif";
+      var GROUPS = { all: "Car and road", road: "Road", car: "Car", drive: "Driving mode", self: "Self-driving profile", safety: "Safety" };
+      var COLUMNS = [null, [["all", "drive", "self", "safety"]], [["road", "safety"], ["car", "drive", "self"]], [["all"], ["drive", "self"], ["safety"]]];      // which groups go in which column, for one, two or three columns
+      var ROOM = { side: 16, between: 30, top: 54, foot: 12, least: 232 };       // the page's margins, and how narrow a column may get
+      var TALL = { head: 29, apart: 11, one: 27.5, noted: 35, two: 49, box: 21 };  // the least height of a heading, the space between groups, a row on one line, one with a note under its name, one with its choices underneath, and a button
+      var gauge = null, fitWas = { key: "" }, guideWas = { key: "" };
+      function wide1(text, font) { if (!gauge) gauge = document.createElement("canvas").getContext("2d"); gauge.font = font; return gauge.measureText(text).width; }
       function setUnit(unit) {                               // the set speed moves to the nearest round number in the new unit
         if (set.unit === unit) return;
         set.unit = unit;
@@ -3368,68 +3377,128 @@
         var parked = g.gear === "P", self = selfDriving();
         return [
           { head: "Car and road" },
-          { label: "Speed unit", choices: [{ text: "km/h", on: !mph(), w: 50, pick: function () { setUnit("kmh"); } }, { text: "mph", on: mph(), w: 50, pick: function () { setUnit("mph"); } }] },
-          { label: "Location", choices: [{ text: "N. America", on: set.region === "na", w: 76, pick: function () { set.region = "na"; } }, { text: "Elsewhere", on: set.region !== "na", w: 70, pick: function () { set.region = "world"; } }] },
-          { label: "Traffic", choices: DENSITY.map(function (d, i) { return { text: d.label, on: set.density === i, pick: function () { set.density = i; fillTraffic(); } }; }) },
-          { label: "Drive mode (pull of Go)", choices: [{ text: "Comfort", w: 56, on: set.drive !== "sport", pick: function () { set.drive = "comfort"; } }, { text: "Sport", w: 44, on: set.drive === "sport", pick: function () { set.drive = "sport"; } }] },
+          { at: "road", label: "Speed unit", choices: [{ text: "km/h", on: !mph(), w: 50, pick: function () { setUnit("kmh"); } }, { text: "mph", on: mph(), w: 50, pick: function () { setUnit("mph"); } }] },
+          { at: "road", label: "Location", choices: [{ text: "N. America", on: set.region === "na", w: 76, pick: function () { set.region = "na"; } }, { text: "Elsewhere", on: set.region !== "na", w: 70, pick: function () { set.region = "world"; } }] },
+          { at: "road", label: "Traffic", choices: DENSITY.map(function (d, i) { return { text: d.label, on: set.density === i, pick: function () { set.density = i; fillTraffic(); } }; }) },
+          { at: "car", short: "Drive mode", note: "pull of Go", label: "Drive mode (pull of Go)", choices: [{ text: "Comfort", w: 56, on: set.drive !== "sport", pick: function () { set.drive = "comfort"; } }, { text: "Sport", w: 44, on: set.drive === "sport", pick: function () { set.drive = "sport"; } }] },
           // Electric cars only: how hard the car slows by itself when you let go of Go.
-          isEV() ? { label: "Regenerative braking", info: "How hard an electric car slows by itself when you let go of Go. Standard: like pressing the brake, right down to a stop. Low: about half as hard, so the car rolls on further and you use the Brake button more. Either way it still stops by itself and holds there.", choices: [{ text: "Standard", w: 62, on: set.regen !== "low", pick: function () { set.regen = "standard"; } }, { text: "Low", w: 40, on: set.regen === "low", pick: function () { set.regen = "low"; } }] } : null,
+          isEV() ? { at: "car", label: "Regenerative braking", info: "How hard an electric car slows by itself when you let go of Go. Standard: like pressing the brake, right down to a stop. Low: about half as hard, so the car rolls on further and you use the Brake button more. Either way it still stops by itself and holds there.", choices: [{ text: "Standard", w: 62, on: set.regen !== "low", pick: function () { set.regen = "standard"; } }, { text: "Low", w: 40, on: set.regen === "low", pick: function () { set.regen = "low"; } }] } : null,
           // (Sound has no row here: the Sound button beside the game's name, at the top, is the one switch for it.)
           // One driving mode at a time, and only changed while parked.
-          { label: "Green light chime", greyed: !set.sound, choices: onOff(set.greenChime, function (v) { set.greenChime = v; if (v) chime("green"); }) },      // no sound, no chime: greyed out until Sound is on again, and it keeps your choice
-          { label: "Adaptive headlights", info: "Adaptive headlights turn the beams the way you steer, by up to 15 degrees, so the light goes round a corner or into the lane you are moving to before the car does. Off: the beams always point straight ahead of the car.", choices: onOff(set.adaptive, function (v) { set.adaptive = v; }) },
-          { head: parked ? "Driving mode" : "Driving mode (shift to P to change)", greyed: !parked, choices: [
+          { at: "road", label: "Green light chime", greyed: !set.sound, choices: onOff(set.greenChime, function (v) { set.greenChime = v; if (v) chime("green"); }) },      // no sound, no chime: greyed out until Sound is on again, and it keeps your choice
+          { at: "car", label: "Adaptive headlights", info: "Adaptive headlights turn the beams the way you steer, by up to 15 degrees, so the light goes round a corner or into the lane you are moving to before the car does. Off: the beams always point straight ahead of the car.", choices: onOff(set.adaptive, function (v) { set.adaptive = v; }) },
+          { at: "drive", note: parked ? "" : "shift to P to change", head: parked ? "Driving mode" : "Driving mode (shift to P to change)", greyed: !parked, choices: [
             { text: "Assistance", w: 76, on: !self, pick: function () { set.mode = "assist"; g.confirm = -1; syncCentring(); applyLayout(); } },
             { text: "Self-driving", w: 82, on: self, pick: function () { set.mode = "self"; syncCentring(); applyLayout(); } }] },
           // Self-driving treats every assistance feature as switched on, so those rows show On and are greyed out there.
-          { label: self ? "Lane centring (always on)" : "Lane centring with cruise", greyed: self, choices: onOff(self || (g.centringWanted && !g.overridden), function (v) { g.centringWanted = v; g.overridden = false; set.centring = v; syncCentring(); }) },
+          { at: "drive", short: self ? "Lane centring" : "", note: self ? "always on" : "", label: self ? "Lane centring (always on)" : "Lane centring with cruise", greyed: self, choices: onOff(self || (g.centringWanted && !g.overridden), function (v) { g.centringWanted = v; g.overridden = false; set.centring = v; syncCentring(); }) },
           // Self-driving sets its own speed and gap, so those two rows are left out while it is the mode.
-          self ? null : { label: "Follow distance", choices: [{ text: "\u2212", pick: function () { setFollow(set.follow - 1); } }, { text: String(set.follow), on: true, wide: true }, { text: "+", pick: function () { setFollow(set.follow + 1); } }] },
-          self ? null : { label: "ACC starts at", choices: [
+          self ? null : { at: "drive", label: "Follow distance", choices: [{ text: "\u2212", pick: function () { setFollow(set.follow - 1); } }, { text: String(set.follow), on: true, wide: true }, { text: "+", pick: function () { setFollow(set.follow + 1); } }] },
+          self ? null : { at: "drive", label: "ACC starts at", choices: [
             { text: mph() ? "Limit \u22123" : "Limit \u22125", w: 50, on: set.startAt !== "current" && set.startOffset === -5, pick: function () { set.startAt = "limit"; set.startOffset = -5; } },
             { text: "Limit", w: 38, on: set.startAt !== "current" && set.startOffset === 0, pick: function () { set.startAt = "limit"; set.startOffset = 0; } },
             { text: mph() ? "Limit +3" : "Limit +5", w: 50, on: set.startAt !== "current" && set.startOffset === 5, pick: function () { set.startAt = "limit"; set.startOffset = 5; } },
             { text: "Current", w: 50, on: set.startAt === "current", pick: function () { set.startAt = "current"; } }] },
           // In Self-driving this is always on, so it is shown on and greyed out there.
           // It can only be switched while parked: turning it off on the move, close to a light, would be dangerous.
-          { label: self ? "Traffic light control (always on)" : (parked ? "Traffic light control" : "Traffic light control (P to change)"), greyed: self || !parked, choices: onOff(self || set.tlc, function (v) { set.tlc = v; }) },
+          { at: "drive", short: "Traffic light control", note: self ? "always on" : parked ? "" : "P to change", label: self ? "Traffic light control (always on)" : (parked ? "Traffic light control" : "Traffic light control (P to change)"), greyed: self || !parked, choices: onOff(self || set.tlc, function (v) { set.tlc = v; }) },
           // Self-driving always follows the route and changes lane by itself. Its profile says how
           // fast it cruises on a clear road and how keen it is to overtake.
           { head: "Self-driving: " + profile().about, greyed: !self },
-          { label: "Profile", greyed: !self, choices: PROFILES.map(function (p) { return { text: p.label, w: p.w, on: profile() === p, pick: function () { set.profile = p.key; } }; }) },
+          { at: "self", about: profile().about, label: "Profile", greyed: !self, choices: PROFILES.map(function (p) { return { text: p.label, w: p.w, on: profile() === p, pick: function () { set.profile = p.key; } }; }) },
           { head: "Safety" },
-          { label: "Emergency braking", choices: onOff(set.aeb, function (v) { set.aeb = v; }) },
-          { label: "Collision warning", choices: FCW.map(function (f) { return { text: f.label, w: f.w, on: set.fcw === f.key, pick: function () { set.fcw = f.key; } }; }) },
-          { label: "Emergency lane departure", choices: onOff(set.elk, function (v) { set.elk = v; }) },
-          { label: "Traction control", choices: onOff(set.tc, function (v) { set.tc = v; if (!v) say("Traction control off: the tyres can slip", 3); }) },
+          { at: "safety", label: "Emergency braking", choices: onOff(set.aeb, function (v) { set.aeb = v; }) },
+          { at: "safety", label: "Collision warning", choices: FCW.map(function (f) { return { text: f.label, w: f.w, on: set.fcw === f.key, pick: function () { set.fcw = f.key; } }; }) },
+          { at: "safety", label: "Emergency lane departure", choices: onOff(set.elk, function (v) { set.elk = v; }) },
+          { at: "safety", label: "Traction control", choices: onOff(set.tc, function (v) { set.tc = v; if (!v) say("Traction control off: the tyres can slip", 3); }) },
           // Lane departure is greyed out while lane centring is steering, because centring already keeps the lane.
-          { label: "Lane departure", greyed: g.centring, choices: DEPART.map(function (d) { return { text: d.label, on: set.depart === d.key, pick: function () { set.depart = d.key; } }; }) }
+          { at: "safety", label: "Lane departure", greyed: g.centring, choices: DEPART.map(function (d) { return { text: d.label, on: set.depart === d.key, pick: function () { set.depart = d.key; } }; }) }
         ].filter(function (row) { return row; });
       }
+      function choiceW(choices, i) { var ch = choices[i]; return ch.w || (ch.wide ? 58 : (choices.length === 3 && !choices[1].wide ? 50 : 40)); }
+      function sumW(choices) { var t = 3 * (choices.length - 1); choices.forEach(function (c, i) { t += choiceW(choices, i); }); return t; }
       function layoutPanel() {                               // where every row and choice sits
-        var y = PANEL.y + 36, out = [], done = { x: PANEL.x + PANEL.w - 66, y: PANEL.y + 6, w: 56, h: 26 };
-        var other = { x: PANEL.x + PANEL.w - 66 - 102, y: PANEL.y + 6, w: 98, h: 26 };
+        return roomWas && roomWas.fill ? pageLayout(rows()) : listLayout(rows());
+      }
+      // The box with one list, for a phone-sized window.
+      function listLayout(list) {
+        PANEL = { x: 10, y: 6, w: 300, h: 458 }; PANEL_K = Math.min(1, H / 470); PANEL_X = (W - DW * PANEL_K) / 2;
+        var x = PANEL.x + 12, w = PANEL.w - 24, y = PANEL.y + 36, out = [], need = 0;
+        function tall(row) { return row.head ? (row.choices ? 29 : 20) : 20.4; }
+        list.forEach(function (row) { need += tall(row); });
+        var f = Math.min(1, (PANEL.y + PANEL.h - 7 - y) / need), bh = 18.5 - 20.4 * (1 - f);      // (a long list: every row a little less tall)
         function place(choices) {
           var boxes = [], right = PANEL.x + PANEL.w - 10;
-          for (var i = choices.length - 1; i >= 0; i--) {
-            var ch = choices[i], w = ch.w || (ch.wide ? 58 : (choices.length === 3 && !choices[1].wide ? 50 : 40));
-            right -= w;
-            boxes.unshift({ x: right, y: y, w: w, h: 18.5, choice: ch });
-            right -= 3;
-          }
+          for (var i = choices.length - 1; i >= 0; i--) { var cw = choiceW(choices, i); right -= cw; boxes.unshift({ x: right, y: y, w: cw, h: bh, choice: choices[i] }); right -= 3; }
           return boxes;
         }
-        rows().forEach(function (row) {
-          if (row.head) {
-            if (row.choices) { out.push({ head: row.head, y: y + 16, line: y + 25, boxes: place(row.choices), greyed: !!row.greyed }); y += 29; }   // a set's heading, with its switch
-            else { out.push({ head: row.head, y: y + 13, line: y + 17 }); y += 20; }
-            return;
-          }
-          var placed = place(row.choices);
-          out.push({ label: row.label, y: y, boxes: placed, greyed: !!row.greyed, info: row.info || "", i: row.info ? { x: placed[0].x - 15, y: y + 9.2, r: 8 } : null });      // (i: the round blue i that explains the row)
-          y += 20.4;
+        list.forEach(function (row) {
+          var boxes = row.choices ? place(row.choices) : null;
+          if (row.head) out.push({ head: row.head, x: x, w: w, y: y + (boxes ? 16 : 13) * f, line: y + (boxes ? 25 : 17) * f, strong: !!boxes, headW: boxes ? boxes[0].x - x - 6 : w, boxes: boxes, greyed: !!row.greyed });
+          else out.push({ label: row.label, x: x, w: w, ty: y + bh / 2 + 4, labelW: boxes[0].x - x - (row.info ? 28 : 6), boxes: boxes, greyed: !!row.greyed, info: row.info || "", i: row.info ? { x: boxes[0].x - 15, y: y + bh / 2, r: 8 } : null });      // (i: the round blue i that explains the row)
+          y += tall(row) * f;
         });
-        return { rows: out, done: done, other: other };
+        return { rows: out, done: { x: PANEL.x + PANEL.w - 66, y: PANEL.y + 6, w: 56, h: 26 }, other: { x: PANEL.x + PANEL.w - 168, y: PANEL.y + 6, w: 98, h: 26 }, title: { x: x, y: PANEL.y + 27, size: 20 } };
+      }
+      // The full-screen page, for an expanded window.
+      // How a row fits a column this wide: on one line, with its note underneath, or with its choices underneath.
+      function rowKind(row, cw) {
+        if (row.head) return "two0";                         // (the driving mode's own switch: two big buttons under its heading)
+        if (row.about) return "two";
+        var left = cw - sumW(row.choices) - 9 - (row.info ? 24 : 0), name = wide1(row.short || row.label, LABEL), note = row.note ? wide1(row.note, NOTE) + 7 : 0;
+        return name * 0.95 > left ? "two" : note && name + note > left ? "noted" : "one";
+      }
+      function kindTall(kind) { return kind === "two0" ? TALL.box + 9 : TALL[kind]; }
+      function groupRows(list, name) { return list.filter(function (row) { return row.choices && (row.at === name || (name === "all" && (row.at === "road" || row.at === "car"))); }); }
+      function columnTall(list, names, cw) {
+        var t = 0;
+        names.forEach(function (name, i) { t += TALL.head + (i ? TALL.apart : 0); groupRows(list, name).forEach(function (row) { t += kindTall(rowKind(row, cw)); }); });
+        return t;
+      }
+      // How far a column's rows can be spread out to fill this height (1: they only just fit; less than 1: they do not).
+      function spread(list, names, cw, free) { var heads = TALL.head * names.length; return Math.min(1.75, (free - heads) / (columnTall(list, names, cw) - heads)); }
+      function pageLayout(list) {
+        // The number of columns and the size of everything: as large as the picture allows. Worked out only when something has changed.
+        var key = [W, H, wide1("Settings", LABEL)].concat(list.map(function (row) { return (row.label || row.head) + (row.note || "") + sumW(row.choices || []); })).join("|");
+        if (fitWas.key !== key) {
+          fitWas = { key: key, n: 1, k: 0.3, mark: 0 };
+          for (var n = 1; n <= 3; n++) for (var k = 1.7; k >= 0.3; k -= 0.01) {
+            var cw = (W / k - 2 * ROOM.side - (n - 1) * ROOM.between) / n, free = H / k - ROOM.top - ROOM.foot;
+            if (cw < ROOM.least) continue;
+            var least = Math.min.apply(null, COLUMNS[n].map(function (names) { return spread(list, names, cw, free); }));
+            if (least < 1) continue;
+            var mark = k * Math.pow(least, 0.2);              // (larger words count most, and then more space between the rows)
+            if (mark > fitWas.mark) fitWas = { key: key, n: n, k: k, mark: mark };
+            break;
+          }
+        }
+        var cols = COLUMNS[fitWas.n], out = [];
+        PANEL_K = fitWas.k; PANEL_X = 0; PANEL = { x: 0, y: 0, w: W / PANEL_K, h: H / PANEL_K };
+        var colW = (PANEL.w - 2 * ROOM.side - (cols.length - 1) * ROOM.between) / cols.length, room = PANEL.h - ROOM.top - ROOM.foot;
+        var loose = cols.map(function (names) { return spread(list, names, colW, room); }), bh = TALL.box * Math.min(1.5, Math.min.apply(null, loose));      // the room left over goes between the rows, and into taller buttons
+        cols.forEach(function (names, c) {
+          var x = ROOM.side + c * (colW + ROOM.between), y = ROOM.top, f = loose[c];
+          names.forEach(function (name, gi) {
+            var mine = groupRows(list, name), lead = mine[0] && mine[0].head ? mine[0] : null, dim = name === "self" && mine[0] && mine[0].greyed;
+            if (gi) y += TALL.apart * f;
+            out.push({ head: GROUPS[name], x: x, w: colW, y: y + 13, line: y + 18, headW: colW, hint: lead ? lead.note : "", greyed: false, dim: dim });
+            y += TALL.head;
+            mine.forEach(function (row) {
+              var kind = rowKind(row, colW), tall = kindTall(kind) * f, under = kind === "two" || kind === "two0", named = kind === "two" ? 18 : 0, inner = under ? named + bh : Math.max(bh, kind === "noted" ? 27 : 0), at = y + (tall - inner) / 2;
+              var by = under ? at + named : y + (tall - bh) / 2, grow = under ? (colW - 4 * (row.choices.length - 1)) / (sumW(row.choices) - 3 * (row.choices.length - 1)) : 1, gap = under ? 4 : 3;
+              var bx = under ? x : x + colW - sumW(row.choices), boxes = row.choices.map(function (ch, i) { var w = under && row.choices.length < 4 ? (colW - gap * (row.choices.length - 1)) / row.choices.length : choiceW(row.choices, i) * grow, box = { x: bx, y: by, w: w, h: bh, choice: ch }; bx += w + gap; return box; });
+              y += tall;
+              if (row.head) { out.push({ boxes: boxes, greyed: !!row.greyed, strong: true }); return; }
+              var label = row.short || row.label, ty = kind === "two" ? at + 11 : kind === "noted" ? at + 12 : by + bh / 2 + 4.5, free = (under ? x + colW : boxes[0].x) - x - (row.info ? 28 : 6);
+              var o = { label: row.about ? "" : label, title: row.label, x: x, w: colW, ty: ty, labelW: free, boxes: boxes, greyed: !!row.greyed, info: row.info || "" };
+              if (row.info) o.i = { x: under ? x + Math.min(free, wide1(label, LABEL)) + 15 : boxes[0].x - 15, y: ty - 4.5, r: 8 };
+              if (row.about) o.note = { text: row.about, x: x, y: ty, w: colW };
+              else if (row.note) o.note = kind === "noted" ? { text: row.note, x: x, y: ty + 13, w: free } : { text: row.note, x: x + wide1(label, LABEL) + 7, y: ty, w: free };
+              out.push(o);
+            });
+          });
+        });
+        return { rows: out, full: true, done: { x: PANEL.w - ROOM.side - 68, y: 11, w: 68, h: 30 }, other: { x: PANEL.w - ROOM.side - 68 - 112, y: 11, w: 106, h: 30 }, title: { x: ROOM.side, y: 34, size: 24 } };
       }
       function button(ctx, box, text, on, key) {
         ctx.fillStyle = on ? api.col[key || "ink"] : api.col.card;
@@ -3442,32 +3511,36 @@
         ctx.fillText(text, box.x + box.w / 2, box.y + box.h / 2 + 1, box.w - 6);
         ctx.textBaseline = "alphabetic";
       }
-      function drawPanel(ctx) {
-        var col = api.col, lay = layoutPanel();
-        ctx.globalAlpha = 0.55; ctx.fillStyle = "#000000"; ctx.fillRect(-PANEL_X / PANEL_K, 0, W / PANEL_K, H / PANEL_K); ctx.globalAlpha = 1;
+      function drawPanel(ctx, lay) {
+        var col = api.col;
+        if (!lay.full) { ctx.globalAlpha = 0.55; ctx.fillStyle = "#000000"; ctx.fillRect(-PANEL_X / PANEL_K, 0, W / PANEL_K, H / PANEL_K); ctx.globalAlpha = 1; }
         ctx.fillStyle = col.paper; ctx.fillRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
-        ctx.strokeStyle = col.ink; ctx.lineWidth = 2; ctx.strokeRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
+        if (!lay.full) { ctx.strokeStyle = col.ink; ctx.lineWidth = 2; ctx.strokeRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h); }
         ctx.fillStyle = col.ink; ctx.textAlign = "left";
-        ctx.font = "700 20px 'Bricolage Grotesque', 'Avenir Next', sans-serif";
-        ctx.fillText(g.page === "lights" ? "Lights" : "Settings", PANEL.x + 12, PANEL.y + 27);
+        ctx.font = "700 " + lay.title.size + "px 'Bricolage Grotesque', 'Avenir Next', sans-serif";
+        ctx.fillText(g.page === "lights" ? "Lights" : "Settings", lay.title.x, lay.title.y);
         button(ctx, lay.other, g.page === "lights" ? "Settings" : "Lights guide", false);
         button(ctx, lay.done, "Done", true, "go");
-        if (g.page === "lights") { drawGuide(ctx); return; }
+        if (g.page === "lights") { drawGuide(ctx, lay.full); return; }
         lay.rows.forEach(function (row) {
           ctx.textAlign = "left";
-          if (row.head) {
-            var set2 = !!row.boxes;                           // a set heading is drawn stronger than a plain one
-            ctx.fillStyle = set2 ? col.ink : col.muted; ctx.font = "700 12px 'Atkinson Hyperlegible', Arial, sans-serif";
-            ctx.fillText(row.head.toUpperCase(), PANEL.x + 12, row.y, set2 ? row.boxes[0].x - PANEL.x - 18 : PANEL.w - 24);
-            ctx.fillStyle = set2 ? col.ink : col.line; ctx.fillRect(PANEL.x + 12, row.line, PANEL.w - 24, 1.5);
+          if (row.head) {                                    // a set heading is drawn stronger than a plain one
+            ctx.globalAlpha = row.dim ? 0.5 : 1;
+            ctx.fillStyle = row.strong ? col.ink : col.muted; ctx.font = "700 12px 'Atkinson Hyperlegible', Arial, sans-serif";
+            ctx.fillText(row.head.toUpperCase(), row.x, row.y, row.headW);
+            if (row.hint) { ctx.font = NOTE; ctx.textAlign = "right"; ctx.fillText(row.hint, row.x + row.w, row.y); ctx.textAlign = "left"; }
+            ctx.fillStyle = row.strong ? col.ink : col.line; ctx.fillRect(row.x, row.line, row.w, 1.5);
+          }
+          if (row.head || row.strong) {
             ctx.globalAlpha = row.greyed ? 0.45 : 1;
             (row.boxes || []).forEach(function (bx) { button(ctx, bx, bx.choice.text, !!bx.choice.on, "go"); });
             ctx.globalAlpha = 1;
             return;
           }
           ctx.globalAlpha = row.greyed ? 0.35 : 1;
-          ctx.fillStyle = col.ink; ctx.font = "400 13px 'Atkinson Hyperlegible', Arial, sans-serif";
-          ctx.fillText(row.label, PANEL.x + 12, row.y + 13, row.boxes[0].x - PANEL.x - (row.i ? 40 : 18));
+          ctx.fillStyle = col.ink; ctx.font = LABEL;
+          if (row.label) ctx.fillText(row.label, row.x, row.ty, row.labelW);
+          if (row.note) { ctx.fillStyle = col.muted; ctx.font = NOTE; ctx.fillText(row.note.text, row.note.x, row.note.y, row.note.w); }
           row.boxes.forEach(function (bx) { button(ctx, bx, bx.choice.text, !!bx.choice.on, bx.choice.pick ? null : "muted"); });
           ctx.globalAlpha = 1;
           if (row.i) {
@@ -3477,9 +3550,9 @@
         });
         if (g.tip) {                                         // what a row's i says: a card over the list, until the next tap
           ctx.font = "400 12.5px 'Atkinson Hyperlegible', Arial, sans-serif";
-          var tw = PANEL.w - 40, lines = [], words = g.tip.text.split(" "), line = "";
+          var tw = Math.min(PANEL.w - 40, 300), lines = [], words = g.tip.text.split(" "), line = "";
           words.forEach(function (wd) { var t = line ? line + " " + wd : wd; if (ctx.measureText(t).width > tw - 24 && line) { lines.push(line); line = wd; } else line = t; }); if (line) lines.push(line);
-          var th = 50 + lines.length * 16, ty = clamp(g.tip.y - th / 2, PANEL.y + 40, PANEL.y + PANEL.h - th - 8), tx = PANEL.x + 20;
+          var th = 50 + lines.length * 16, ty = clamp(g.tip.y - th / 2, PANEL.y + 40, PANEL.y + PANEL.h - th - 8), tx = lay.full ? clamp(g.tip.x - tw / 2, 12, PANEL.w - tw - 12) : PANEL.x + 20;
           ctx.globalAlpha = 0.35; ctx.fillStyle = "#000000"; ctx.fillRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h); ctx.globalAlpha = 1;
           ctx.fillStyle = col.card; ctx.fillRect(tx, ty, tw, th); ctx.strokeStyle = col.ink; ctx.lineWidth = 2; ctx.strokeRect(tx, ty, tw, th);
           ctx.textAlign = "left"; ctx.fillStyle = col.ink; ctx.font = "700 13px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.fillText(g.tip.title, tx + 12, ty + 20);
@@ -3490,18 +3563,37 @@
         }
       }
       // The lights guide: what each light means.
-      function wrapText(ctx, text, x, y, maxW, lineH) {
+      function wrapText(ctx, text, x, y, maxW, lineH, dry) {   // (dry: only work out how tall it gets)
         var words = text.split(" "), line = "";
         for (var i = 0; i < words.length; i++) {
           var test = line ? line + " " + words[i] : words[i];
-          if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); line = words[i]; y += lineH; }
+          if (ctx.measureText(test).width > maxW && line) { if (!dry) ctx.fillText(line, x, y); line = words[i]; y += lineH; }
           else line = test;
         }
-        if (line) { ctx.fillText(line, x, y); y += lineH; }
+        if (line) { if (!dry) ctx.fillText(line, x, y); y += lineH; }
         return y;
       }
-      function drawGuide(ctx) {
-        var col = api.col, y = PANEL.y + 58, x = PANEL.x + 12;
+      function drawGuide(ctx, full) {
+        if (!full) { guideNotes(ctx, PANEL.x + 12, guideLamps(ctx, PANEL.x + 12, PANEL.y + 58, PANEL.w - 24), PANEL.w - 24); return; }
+        // The full-screen page: as large as fits, in one column or two (the lamps on the left, the notes on the right).
+        var w = PANEL.w - 2 * ROOM.side, h = PANEL.h - ROOM.top - ROOM.foot, key = [W, H, PANEL_K, set.region, wide1("Lights", LABEL)].join("|");
+        if (guideWas.key !== key) {
+          guideWas = { key: key, n: 1, k: 0.3 };
+          for (var n = 1; n <= 2; n++) for (var k = 1.7; k > guideWas.k * (n === 1 ? 1 : 1.08); k -= 0.02) {          // (two columns only if that makes the words clearly larger)
+            var cw = (w / k - (n - 1) * ROOM.between) / n, end = guideLamps(gauge, 0, 12, cw, true);
+            if (cw < 200) continue;
+            if (Math.max(end, guideNotes(gauge, 0, n === 1 ? end + 10 : 12, cw, true)) * k > h) continue;
+            guideWas = { key: key, n: n, k: k }; break;
+          }
+        }
+        var s = guideWas.k, cwide = (w / s - (guideWas.n - 1) * ROOM.between) / guideWas.n;
+        ctx.save(); ctx.translate(ROOM.side, ROOM.top); ctx.scale(s, s);
+        var foot = guideLamps(ctx, 0, 12, cwide);
+        guideNotes(ctx, guideWas.n === 1 ? 0 : cwide + ROOM.between, guideWas.n === 1 ? foot + 10 : 12, cwide);
+        ctx.restore();
+      }
+      function guideLamps(ctx, x, y, w, dry) {
+        var col = api.col;
         var items = [
           { lamp: "red",   text: "Red (top): stop behind the white line and wait." },
           { lamp: "amber", text: "Amber, or yellow (middle): about to turn red. Stop, unless you are too close to stop safely." },
@@ -3512,10 +3604,14 @@
           { lamp: "red",   arrow: 1,  text: "Red arrow: that turn lane waits, even when straight on is green." }
         ];
         items.forEach(function (it) {
-          drawHead(ctx, x + 9, y + 9, 10.5, it.lamp, it.arrow || 0);   // a small three-lamp head with the right lamp lit
+          if (!dry) drawHead(ctx, x + 9, y + 9, 10.5, it.lamp, it.arrow || 0);   // a small three-lamp head with the right lamp lit
           ctx.fillStyle = col.ink; ctx.textAlign = "left"; ctx.font = "400 12.5px 'Atkinson Hyperlegible', Arial, sans-serif";
-          y = Math.max(wrapText(ctx, it.text, x + 26, y, PANEL.w - 48, 13.5), y + 26) + 5;
+          y = Math.max(wrapText(ctx, it.text, x + 26, y, w - 24, 13.5, dry), y + 26) + 5;
         });
+        return y;
+      }
+      function guideNotes(ctx, x, y, w, dry) {
+        var col = api.col;
         var notes = [
           ["Junctions", "Arrows on the road show what each lane may do. At a major junction you can turn: follow the route line at the top."],
           ["A light over each lane", "With a left turn: every lane goes green together. After 10 seconds the turn lanes go amber, then red, and only straight on stays green. With straight on and right only: straight on goes first, and the right turn joins it for the last 10 seconds."],
@@ -3523,10 +3619,12 @@
         ];
         notes.forEach(function (nt) {
           ctx.fillStyle = col.ink; ctx.font = "700 13px 'Atkinson Hyperlegible', Arial, sans-serif";
-          ctx.fillText(nt[0], x, y + 3); y += 17;
+          if (!dry) ctx.fillText(nt[0], x, y + 3);
+          y += 17;
           ctx.font = "400 11.5px 'Atkinson Hyperlegible', Arial, sans-serif"; ctx.fillStyle = col.muted;
-          y = wrapText(ctx, nt[1], x, y, PANEL.w - 24, 13) + 2;
+          y = wrapText(ctx, nt[1], x, y, w, 13, dry) + 2;
         });
+        return y;
       }
       function tapPanel(pos) {
         var lay = layoutPanel();
@@ -3536,7 +3634,7 @@
         if (inBox(lay.other)) { g.page = g.page === "lights" ? "settings" : "lights"; return; }
         if (g.page === "lights") return;
         lay.rows.forEach(function (row) {
-          if (row.i && Math.abs(pos.x - row.i.x) <= row.i.r + 4 && Math.abs(pos.y - row.i.y) <= row.i.r + 2) { g.tip = { title: row.label, text: row.info, y: row.i.y }; return; }
+          if (row.i && Math.abs(pos.x - row.i.x) <= row.i.r + 4 && Math.abs(pos.y - row.i.y) <= row.i.r + 2) { g.tip = { title: row.title || row.label, text: row.info, x: row.i.x, y: row.i.y }; return; }
           if (row.greyed) return;
           (row.boxes || []).forEach(function (bx) { if (bx.choice.pick && inBox(bx)) { bx.choice.pick(); saveSettings(); } });
         });
@@ -3823,7 +3921,7 @@
         headlights: function () { return { clicks: [played.flash || 0, played.unflash || 0], flash_at: FLASH_BTN, flashing: !!g.flashing, mode: set.hbMode, hbOn: set.hbOn, manual: manualBeam(), sw: set.lights, ahb: set.ahb, on: g.lightsOn, high: g.highOn, lux: g.lux, vis: g.vis, locked: ahbLocked(), run: g.darkRun, needed: lightsNeeded(), sw_at: LIGHT_SW, ahb_at: AHB_BTN, back_at: BACK_BTN, mid: MID }; }, setLights: setLights, toggleAhb: toggleAhb,
         LANES: LANES, nearestLane: nearestLane, solidAt: solidAt, horn: horn, hornSound: function () { return { on: !!hornS, held: g.hornHeld, asked: played.horn || 0 }; },
         lanesAt: lanesAt, oppAt: oppAt, residentialAt: residentialAt, refog: function (m) { g.fogVis = m; zones = {}; }, nextLight: nextLight, inJunction: inJunction, addMinor: addMinor, minorList: minorList, laneCode: laneCode, crossGeo: crossGeo, forceWant: function (k, d) { wantForce[k] = d; },
-        junction: jn, junctionAt: junctionAt, lightState: lightState, zebras: zebraList, dashAt: DASH, midAt: MID, panelAt: { x: PANEL_X, k: PANEL_K },   // for looking inside while testing
+        junction: jn, junctionAt: junctionAt, lightState: lightState, zebras: zebraList, dashAt: DASH, midAt: MID, get panelAt() { layoutPanel(); return { x: PANEL_X, k: PANEL_K }; },   // for looking inside while testing
         panel: layoutPanel,
         goal: GOAL,
         lights: { next: nextLight, state: lightState, at: junctionAt, major: isMajor, stopBack: stopBack },
@@ -4055,7 +4153,7 @@
           if (!g.over && !g.done && !g.menu && g.screen === "drive") backDraw(ctx);
           else if (g.screen !== "drive" && g.screen !== "cond") { var wasPaused = g.pause; g.pause = false; backDraw(ctx); g.pause = wasPaused; }      // before the start too: every control the car has is on show (dimmed, like the dashboard; not where you choose the conditions: the Drive button sits there)
           ctx.restore();
-          if (g.menu) { ctx.save(); ctx.translate(PANEL_X, 0); ctx.scale(PANEL_K, PANEL_K); drawPanel(ctx); ctx.restore(); }
+          if (g.menu) { var lay = layoutPanel(); ctx.save(); ctx.translate(PANEL_X, 0); ctx.scale(PANEL_K, PANEL_K); drawPanel(ctx, lay); ctx.restore(); }
           if (g.screen !== "drive") drawMenus(ctx);
         },
 
@@ -4067,7 +4165,7 @@
             if (g.screen === "car" && pos.y < MY + 134 && !mIn({ x: pos.x - MX, y: pos.y - MY }, M.back)) pointers[e && e.pointerId !== undefined ? e.pointerId : 0] = { name: "show", x: pos.x, turn: g.showTurn };
             menuTap({ x: pos.x - MX, y: pos.y - MY }); return;
           }
-          if (g.menu) { tapPanel({ x: (pos.x - PANEL_X) / PANEL_K, y: pos.y / PANEL_K }); return; }
+          if (g.menu) { layoutPanel(); tapPanel({ x: (pos.x - PANEL_X) / PANEL_K, y: pos.y / PANEL_K }); return; }
           pos = onDash(raw);                                 // measured as on the phone layout of the dashboard
           if (g.over || g.done) { endTap({ x: raw.x - MID.x, y: raw.y - MID.y }); return; }
           if (backTap({ x: raw.x - MID.x, y: raw.y - MID.y })) return;
