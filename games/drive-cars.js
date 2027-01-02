@@ -31,6 +31,7 @@
   }
 
   var NC = 13, NJ = 2 * NC - 1;                            // 13 shaping points in half a cross-section, rounded off into 25
+  var WRAP = 0.4;                                          // how far round a corner a lamp or grille may reach along the car's side, in metres
   var UV = 2.1;                                            // how often the paint's flake pattern repeats, per metre
   // The measured shape of one car, as functions you can ask anywhere along it.
   function shapeOf(S) {
@@ -80,7 +81,18 @@
       for (var i = 0; i < 10; i++) { var mid = (lo + hi) / 2; if (sideX(rear ? L - mid : mid, y) >= x) hi = mid; else lo = mid; }
       return rear ? L - hi : hi;
     }
-    return { S: S, L: L, top: top, belt: belt, bot: bot, plan: plan, ring: ring, sideX: sideX, topY: topY, endU: endU, arch: arch, axF: axF, axR: axR, Ra: Ra, hw: hw,
+    // The nose and the tail end in a shallow dome (see bodyGeometry): how far it stands out at this spot.
+    var DOME = [[1, 0], [0.86, 0.012], [0.6, 0.021], [0.3, 0.026], [0, 0.028]], ends = {};
+    function endBulge(x, y, rear) {
+      var e = ends[rear ? 1 : 0];
+      if (!e) { var p = ring(rear ? L : 0), mid = (p[0][1] + p[NJ - 1][1]) / 2, a = 0, b = 0; p.forEach(function (q) { a = Math.max(a, q[0]); b = Math.max(b, Math.abs(q[1] - mid)); }); e = ends[rear ? 1 : 0] = { mid: mid, a: a, b: b }; }
+      if (e.a <= 0 || e.b <= 0) return 0;
+      var k = Math.max(Math.abs(x) / e.a, Math.abs(y - e.mid) / e.b);
+      if (k >= 1) return 0;
+      for (var i = 1; i < DOME.length; i++) if (k >= DOME[i][0]) return lerp(DOME[i][1], DOME[i - 1][1], (k - DOME[i][0]) / (DOME[i - 1][0] - DOME[i][0]));
+      return 0.028;
+    }
+    return { S: S, L: L, top: top, belt: belt, bot: bot, plan: plan, ring: ring, sideX: sideX, topY: topY, endU: endU, endBulge: endBulge, DOME: DOME, arch: arch, axF: axF, axR: axR, Ra: Ra, hw: hw,
       z: function (u) { return u - L / 2; } };               // u (from the nose) to z in the model: the nose points to minus z
   }
   // Which paint or glass covers each patch of the skin. j counts the stretches between shaping points.
@@ -105,10 +117,12 @@
   }
 
   // A pile of triangles for each kind of surface, built up bit by bit.
-  function Pile() { this.pos = {}; this.idx = {}; }
-  Pile.prototype.grid = function (name, rows, flip) {       // rows: lines of [x, y, z] points, all the same length
+  function Pile() { this.pos = {}; this.idx = {}; this.uv = {}; }
+  // rows: lines of [x, y, z] points, all the same length. A point may carry a fourth and fifth number: where it lies on a picture (a lamp's pattern).
+  Pile.prototype.grid = function (name, rows, flip) {
     var pos = this.pos[name] || (this.pos[name] = []), idx = this.idx[name] || (this.idx[name] = []), base = pos.length / 3, n = rows[0].length, r, c;
-    for (r = 0; r < rows.length; r++) for (c = 0; c < n; c++) pos.push(rows[r][c][0], rows[r][c][1], rows[r][c][2]);
+    var uvs = rows[0][0].length > 3 ? (this.uv[name] || (this.uv[name] = [])) : null;
+    for (r = 0; r < rows.length; r++) for (c = 0; c < n; c++) { pos.push(rows[r][c][0], rows[r][c][1], rows[r][c][2]); if (uvs) uvs.push(rows[r][c][3], rows[r][c][4]); }
     for (r = 0; r < rows.length - 1; r++) for (c = 0; c < n - 1; c++) {
       var a = base + r * n + c, b = a + 1, d = a + n, e = d + 1;
       if (flip) idx.push(a, d, b, b, d, e); else idx.push(a, b, d, b, e, d);
@@ -158,8 +172,8 @@
   Pile.prototype.make = function (THREE) {
     var out = {}, name;
     for (name in this.pos) {
-      var g = new THREE.BufferGeometry(), p = this.pos[name], uv = [];
-      for (var i = 0; i < p.length; i += 3) uv.push((p[i] + p[i + 2]) * UV, p[i + 1] * UV);
+      var g = new THREE.BufferGeometry(), p = this.pos[name], uv = this.uv[name] || [];
+      if (!this.uv[name]) for (var i = 0; i < p.length; i += 3) uv.push((p[i] + p[i + 2]) * UV, p[i + 1] * UV);
       g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(this.idx[name]); g.computeVertexNormals();
       out[name] = g;
     }
@@ -186,7 +200,7 @@
     var rings = us.map(function (v) { return sh.ring(v); }), zs = us.map(function (v) { return sh.z(v); });
     function dome(p, z0, way) {
       var mid = (p[0][1] + p[NJ - 1][1]) / 2, out = [];
-      [[0.86, 0.012], [0.6, 0.021], [0.3, 0.026], [0.001, 0.028]].forEach(function (s) { out.push({ p: p.map(function (q) { return [q[0] * s[0], mid + (q[1] - mid) * s[0]]; }), z: z0 + way * s[1] }); });
+      sh.DOME.slice(1).map(function (s) { return [Math.max(s[0], 0.001), s[1]]; }).forEach(function (s) { out.push({ p: p.map(function (q) { return [q[0] * s[0], mid + (q[1] - mid) * s[0]]; }), z: z0 + way * s[1] }); });
       return out;
     }
     dome(rings[0], zs[0], -1).forEach(function (d) { rings.unshift(d.p); zs.unshift(d.z); us.unshift(0); });
@@ -221,23 +235,70 @@
 
   // Things laid on the skin. Each takes the pile of triangles, the shape, and where to put it.
   var LIFT = 0.007;
-  function onEnd(pile, sh, name, rear, q, nx, ny, lift) {   // q: four corners [x, y] as seen from outside: bottom left, bottom right, top right, top left
-    var rows = [], r, c;
-    for (r = 0; r <= ny; r++) {
-      var row = [];
-      for (c = 0; c <= nx; c++) {
-        var s = c / nx, t = r / ny, x = lerp(lerp(q[0][0], q[1][0], s), lerp(q[3][0], q[2][0], s), t), y = lerp(lerp(q[0][1], q[1][1], s), lerp(q[3][1], q[2][1], s), t);
-        var u = sh.endU(x, y, rear);
-        if (u === null) { var w = sh.sideX(rear ? sh.L - 1.2 : 1.2, y); x = (x < 0 ? -1 : 1) * Math.max(0, w - 0.004); u = sh.endU(x, y, rear); if (u === null) u = rear ? sh.L - 1.2 : 1.2; }
-        row.push([x, y, sh.z(u) + (rear ? 1 : -1) * (lift || LIFT)]);
+  // pic: [u0, v0, u1, v1], the part of the lamp picture this patch shows (from its first corner to the one opposite).
+  function onEnd(pile, sh, name, rear, q, nx, ny, lift, pic) {   // q: four corners [x, y] as seen from outside: bottom left, bottom right, top right, top left
+    var rows = [], r, c, way = rear ? 1 : -1, up = lift || LIFT;
+    function at(s, t) {
+      var x = lerp(lerp(q[0][0], q[1][0], s), lerp(q[3][0], q[2][0], s), t), y = lerp(lerp(q[0][1], q[1][1], s), lerp(q[3][1], q[2][1], s), t);
+      var u = sh.endU(x, y, rear);
+      // A patch may wrap round the corner on to the car's side, but only so far: a spot wider than the car is there is brought in to the skin.
+      if (u === null || (rear ? sh.L - u : u) > WRAP) { var uw = rear ? sh.L - WRAP : WRAP, w = sh.sideX(uw, y); x = (x < 0 ? -1 : 1) * Math.max(0, Math.min(Math.abs(x), w - 0.003)); u = sh.endU(x, y, rear); if (u === null || (rear ? sh.L - u : u) > WRAP) u = uw; }
+      // The patch stands just off the skin. On the end of the car that is forwards or backwards; round
+      // the corner it has to be sideways, so it goes along the skin's own outward direction, seen from above.
+      var d = rear ? sh.L - u : u, ox = 0, oz = 1;
+      if (d > 0.004) {
+        var e = 0.02, d0 = Math.max(0, d - e), w1 = sh.sideX(rear ? sh.L - (d + e) : d + e, y), w0 = Math.max(0, sh.sideX(rear ? sh.L - d0 : d0, y));
+        if (w1 >= 0) { var slope = Math.max(0, (w1 - w0) / (d + e - d0)), len = Math.sqrt(1 + slope * slope); ox = 1 / len; oz = slope / len; }
       }
-      rows.push(row);
+      var pt = [x + (x < 0 ? -1 : 1) * up * ox, y, sh.z(u) + way * (up * oz + sh.endBulge(x, y, rear))];
+      if (pic) pt.push(lerp(pic[0], pic[2], s), lerp(pic[1], pic[3], t));
+      return { pt: pt, u: u };
     }
+    // Round a corner, equal steps across the patch become long steps along the car, and long flat
+    // pieces would cut through the curved skin: more columns are added wherever that happens.
+    var ss = [], pass;
+    for (c = 0; c <= nx; c++) ss.push(c / nx);
+    for (pass = 0; pass < 4; pass++) {
+      var next = [ss[0]], prev = at(ss[0], 0.5).u;
+      for (c = 1; c < ss.length; c++) { var here = at(ss[c], 0.5).u; if (Math.abs(here - prev) > 0.045 && next.length + ss.length - c < 48) next.push((ss[c - 1] + ss[c]) / 2); next.push(ss[c]); prev = here; }
+      if (next.length === ss.length) break;
+      ss = next;
+    }
+    for (r = 0; r <= ny; r++) rows.push(ss.map(function (sv) { return at(sv, r / ny).pt; }));
     pile.grid(name, rows, !rear);
   }
-  function onEnds(pile, sh, name, rear, q, nx, ny, lift) {   // the same on both sides of the car: q is given for the right-hand side (x > 0)
-    onEnd(pile, sh, name, rear, q, nx, ny, lift);
-    onEnd(pile, sh, name, rear, [[-q[1][0], q[1][1]], [-q[0][0], q[0][1]], [-q[3][0], q[3][1]], [-q[2][0], q[2][1]]], nx, ny, lift);
+  function onEnds(pile, sh, name, rear, q, nx, ny, lift, pic) {   // the same on both sides of the car: q is given for the right-hand side (x > 0)
+    onEnd(pile, sh, name, rear, q, nx, ny, lift, pic);
+    onEnd(pile, sh, name, rear, [[-q[1][0], q[1][1]], [-q[0][0], q[0][1]], [-q[3][0], q[3][1]], [-q[2][0], q[2][1]]], nx, ny, lift, pic && [pic[2], pic[1], pic[0], pic[3]]);
+  }
+  // ---- Lamp pictures. A lamp is more than a coloured patch: it has an outline, a dark housing, light
+  // strips and separate little lenses. Each car draws its own, in greys, and the lamp's colour and
+  // brightness (white, or red that brightens when braking) are laid over that when the car is lit.
+  // Everything is given in parts of the picture: x from the inner end (0) to the outer end (1), y from the bottom (0) to the top (1).
+  var lampPics = {};
+  function lampPicture(THREE, key, draw) {
+    if (lampPics[key]) return lampPics[key];
+    var W = 256, H = 128, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    var x = cv.getContext("2d"), grey = function (g) { var v = Math.round(clamp(g, 0, 1) * 255); return "rgb(" + v + "," + v + "," + v + ")"; };
+    var path = function (pts) { x.beginPath(); pts.forEach(function (q, i) { if (i) x.lineTo(q[0] * W, (1 - q[1]) * H); else x.moveTo(q[0] * W, (1 - q[1]) * H); }); };
+    draw({
+      shape: function (pts, g) { path(pts); x.closePath(); x.fillStyle = grey(g === undefined ? 0.07 : g); x.fill(); },      // the lamp's outline, filled with its dark housing
+      line: function (pts, w, g) { path(pts); x.lineWidth = w * H; x.lineCap = "round"; x.lineJoin = "round"; x.strokeStyle = grey(g === undefined ? 1 : g); x.stroke(); },      // a light strip
+      lens: function (cx, cy, w, h, g) {                   // one small square lens, with a bright middle
+        x.fillStyle = grey(0.3); x.fillRect((cx - w / 2) * W - 2, (1 - cy - h / 2) * H - 2, w * W + 4, h * H + 4);
+        x.fillStyle = grey(g === undefined ? 0.62 : g); x.fillRect((cx - w / 2) * W, (1 - cy - h / 2) * H, w * W, h * H);
+        x.fillStyle = grey(1); x.beginPath(); x.arc(cx * W, (1 - cy) * H, Math.min(w * W, h * H) * 0.24, 0, 7); x.fill();
+      },
+      mesh: function (pts, cell, g, bg) {                  // a grille: a dark opening filled with a diamond mesh
+        x.save(); path(pts); x.closePath(); x.fillStyle = grey(bg === undefined ? 0.03 : bg); x.fill(); x.clip();
+        x.strokeStyle = grey(g === undefined ? 0.2 : g); x.lineWidth = 1.6; x.beginPath();
+        for (var m = -H; m < W + H; m += cell * H) { x.moveTo(m, 0); x.lineTo(m + H * 1.7, H); x.moveTo(m, 0); x.lineTo(m - H * 1.7, H); }
+        x.stroke(); x.restore();
+      },
+      stripes: function (x0, x1, ys, w, g) { ys.forEach(function (y) { path([[x0, y], [x1, y]]); x.lineWidth = w * H; x.lineCap = "butt"; x.strokeStyle = grey(g === undefined ? 0.5 : g); x.stroke(); }); }
+    });
+    var t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
+    return (lampPics[key] = t);
   }
   function onSide(pile, sh, name, u0, u1, y0, y1, nx, ny, lift, y0b, y1b) {   // a patch on both flanks; y0b, y1b: the heights at the far end, if it slants
     [1, -1].forEach(function (sx) {
@@ -388,18 +449,32 @@
   // is what makes metallic paint sparkle. Over that lies a glass-smooth coat of clear lacquer,
   // which mirrors the sky sharply. Each finish mixes these differently.
   var FINISH = {
-    metal: { metal: 0.62, rough: 0.3, coat: 1, coatRough: 0.02, flake: 0.11, env: 0.62, deep: 1.25 },      // metallic: plenty of flake
-    pearl: { metal: 0.3, rough: 0.26, coat: 1, coatRough: 0.02, flake: 0.05, env: 0.6, deep: 1.1 },       // pearl: a finer, softer glow
-    solid: { metal: 0.02, rough: 0.4, coat: 1, coatRough: 0.015, flake: 0, env: 0.6, deep: 1 },           // plain gloss: colour and lacquer only
-    satin: { metal: 0.4, rough: 0.42, coat: 0.55, coatRough: 0.2, flake: 0.06, env: 0.45, deep: 1.05 }    // a soft half-matt sheen
+    metal: { metal: 0.32, rough: 0.3, coat: 1, coatRough: 0.03, flake: 0.1, env: 1, deep: 1.15 },      // metallic: plenty of flake
+    pearl: { metal: 0.18, rough: 0.3, coat: 1, coatRough: 0.03, flake: 0.05, env: 1, deep: 1.08 },       // pearl: a finer, softer glow
+    solid: { metal: 0.04, rough: 0.4, coat: 1, coatRough: 0.025, flake: 0, env: 1, deep: 1 },           // plain gloss: colour and lacquer only
+    satin: { metal: 0.35, rough: 0.42, coat: 0.6, coatRough: 0.16, flake: 0.05, env: 0.7, deep: 1.05 }    // a soft half-matt sheen
   };
   // The lacquer on a real car is thick and polished, and mirrors more than the thin clear coat the
-  // 3D library assumes. This makes that top layer about three times as reflective, so the sky, the
+  // 3D library assumes. This makes that top layer over twice as reflective, so the sky, the
   // horizon and the sun show in it as sharp shapes. (A screen cannot show how bright a real sky is
   // next to paint, so the mirror is made stronger than in life to give the same look.)
   function lacquer(shader) {
-    var chunk = window.THREE.ShaderChunk.lights_physical_pars_fragment.split("vec3( DEFAULT_SPECULAR_COEFFICIENT ), material.clearcoatRoughness )").join("vec3( 0.24 ), material.clearcoatRoughness )");
+    var chunk = window.THREE.ShaderChunk.lights_physical_pars_fragment.split("vec3( DEFAULT_SPECULAR_COEFFICIENT ), material.clearcoatRoughness )").join("vec3( 0.09 ), material.clearcoatRoughness )");
     shader.fragmentShader = shader.fragmentShader.replace("#include <lights_physical_pars_fragment>", chunk);
+    // The flakes are looked up by where a point is on the car, from three sides at once, and not from a
+    // flat unwrapping of the body: an unwrapping stretches on the nose and tail, where it smeared the flakes into streaks.
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vFlakeAt;\nvarying vec3 vFlakeFace;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFlakeAt = position * " + UV.toFixed(2) + ";\nvFlakeFace = normal;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vFlakeAt;\nvarying vec3 vFlakeFace;")
+      .replace("#include <normal_fragment_maps>", [
+        "#ifdef USE_NORMALMAP",
+        "  vec3 flakeW = vFlakeFace * vFlakeFace; flakeW /= ( flakeW.x + flakeW.y + flakeW.z + 0.0001 );",
+        "  vec2 flake = ( texture2D( normalMap, vFlakeAt.zy ).xy * flakeW.x + texture2D( normalMap, vFlakeAt.xz ).xy * flakeW.y + texture2D( normalMap, vFlakeAt.xy ).xy * flakeW.z ) * 2.0 - 1.0;",
+        "  flake *= normalScale;",
+        "  vec3 flakeT = cross( normal, abs( normal.y ) < 0.9 ? vec3( 0.0, 1.0, 0.0 ) : vec3( 1.0, 0.0, 0.0 ) ); flakeT = normalize( flakeT );",
+        "  normal = normalize( normal + flakeT * flake.x + cross( normal, flakeT ) * flake.y );",
+        "#endif"
+      ].join("\n"));
   }
   var skins = null;
   function makeSkins(THREE, env) {
@@ -419,9 +494,9 @@
     }
     function gloss(colour, shine, mirror, spec) { return new THREE.MeshPhongMaterial({ color: colour, shininess: shine, specular: spec || 0xffffff, envMap: env, combine: THREE.MixOperation, reflectivity: mirror }); }
     skins = {
-      env: env, flake: flakes(128, 31, true), flakeNear: flakes(256, 77, true), alloy: {}, tunnels: {},
-      glass: gloss(0x05080b, 220, 0.3, 0xe6eef5),          // dark tinted glass that mirrors the sky
-      black: gloss(0x121417, 90, 0.12, 0x9a9fa5),          // gloss black trim
+      env: env, flakeNear: flakes(256, 77, true), alloy: {}, tunnels: {}, pics: {},
+      glass: gloss(0x05080b, 220, 0.4, 0xe6eef5),          // dark tinted glass that mirrors the sky
+      black: gloss(0x101214, 140, 0.22, 0xb4b9bf),          // gloss black trim
       clad: new THREE.MeshPhongMaterial({ color: 0x24272b, shininess: 12, specular: 0x33363a }),      // grained plastic
       seam: new THREE.MeshBasicMaterial({ color: 0x0a0b0d }),
       lamp: gloss(0x14181d, 220, 0.45),                    // the clear cover over a lamp
@@ -447,7 +522,7 @@
   // Day and night: how strongly glass, chrome and wheels mirror the sky (k: 0 at night to 1 under a bright sun).
   function shine(k) {
     if (!skins) return;
-    skins.glass.reflectivity = 0.07 + 0.24 * k; skins.lamp.reflectivity = 0.1 + 0.38 * k; skins.chrome.reflectivity = 0.25 + 0.5 * k; skins.black.reflectivity = 0.03 + 0.1 * k;
+    skins.glass.reflectivity = 0.12 + 0.3 * k; skins.lamp.reflectivity = 0.1 + 0.38 * k; skins.chrome.reflectivity = 0.25 + 0.5 * k; skins.black.reflectivity = 0.05 + 0.2 * k;
     skins.silver.reflectivity = 0.08 + 0.24 * k; skins.disc.reflectivity = 0.08 + 0.24 * k;
     for (var key in skins.alloy) skins.alloy[key].reflectivity = skins.alloy[key].userData.mirror * (0.25 + 0.75 * k);
   }
@@ -458,12 +533,26 @@
     var car = new THREE.Group(), u = car.userData, hull = new THREE.Group();
     u.key = f.key; u.kit = k; u.half = S.L / 2; u.hull = hull;
     hull.position.y = -k.drop; car.add(hull);
-    u.body = new THREE.MeshPhysicalMaterial({ color: 0x888888, metalness: 0.5, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.03, envMap: o.env, envMapIntensity: 1, normalMap: o.near ? sk.flakeNear : sk.flake });
+    u.body = new THREE.MeshPhysicalMaterial({ color: 0x888888, metalness: 0.5, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.03, envMap: o.env, envMapIntensity: 1, normalMap: o.near ? sk.flakeNear : null });      // (metal flakes only on your own car: on the others they are too far away to see)
     u.body.onBeforeCompile = lacquer;
     u.tail = new THREE.MeshBasicMaterial({ color: 0x8f2019, fog: false });
     u.head = new THREE.MeshBasicMaterial({ color: 0xf4f1dc, fog: false });
     u.high = new THREE.MeshBasicMaterial({ color: 0x3a0d0c, fog: false });      // the high-mount brake light, lit only when braking
-    var map = { paint: u.body, paintParts: u.body, glass: sk.glass, black: sk.black, clad: sk.clad, seam: sk.seam, tail: u.tail, head: u.head, lamp: sk.lamp, high: u.high, plate: sk.plate, chrome: sk.chrome, silver: sk.silver, blinkL: sk.amber, blinkR: sk.amber, reverse: sk.reverse };
+    // The lamp units: each car's own lamp picture, tinted by the same colours as above, under a glassy cover that mirrors a little sky.
+    var lampsOf = f.def.lamps || {}, unit = function (which, tint) {
+      if (!lampsOf[which]) return tint;
+      var m = new THREE.MeshBasicMaterial({ map: lampPicture(THREE, f.def.id + "/" + which + "/" + (k.trim.lampKey || ""), function (d) { lampsOf[which](d, k.trim); }), alphaTest: 0.5, fog: false, envMap: o.env, combine: THREE.MixOperation, reflectivity: 0.1 });
+      m.color = tint.color; return m;                      // (the very same colour, so the unit brightens and dims with the plain lamps)
+    };
+    u.headUnit = unit("head", u.head); u.tailUnit = unit("tail", u.tail);
+    // Other pictured parts (a grille's mesh): drawn the same way, but lit by the scene like any trim.
+    var pics = f.def.pics || {}, pictured = {};
+    for (n in pics) (function (nm) {
+      var pk = f.def.id + "/pic/" + nm + "/" + (k.trim.lampKey || "");
+      pictured[nm] = sk.pics[pk] || (sk.pics[pk] = new THREE.MeshPhongMaterial({ map: lampPicture(THREE, pk, function (d) { pics[nm](d, k.trim); }), color: 0xffffff, shininess: 50, specular: 0x666666, alphaTest: 0.5 }));
+    })(n);
+    var map = { paint: u.body, paintParts: u.body, glass: sk.glass, black: sk.black, clad: sk.clad, seam: sk.seam, tail: u.tail, head: u.head, tailUnit: u.tailUnit, headUnit: u.headUnit, lamp: sk.lamp, high: u.high, plate: sk.plate, chrome: sk.chrome, silver: sk.silver, blinkL: sk.amber, blinkR: sk.amber, reverse: sk.reverse };
+    for (n in pictured) map[n] = pictured[n];
     hull.add(new THREE.Mesh(k.body.geometry, k.body.names.map(function (nm) { return map[nm] || sk.black; })));
     u.blinkL = new THREE.Group(); u.blinkR = new THREE.Group(); u.reverse = new THREE.Group();
     [u.blinkL, u.blinkR, u.reverse].forEach(function (g) { g.visible = false; hull.add(g); });
@@ -494,9 +583,11 @@
     var luma = 0.3 * m.color.r + 0.59 * m.color.g + 0.11 * m.color.b;
     // Metal flakes carry the colour in their reflections, so the colour itself is made a little richer to match.
     if (fin.deep !== 1) { var hsl = {}; m.color.getHSL(hsl); m.color.setHSL(hsl.h, Math.min(1, hsl.s * fin.deep), hsl.l); }
+    // Very pale paint is held a little below full white, so that it still shows light and shade and does not wash out flat.
+    m.color.multiplyScalar(1 - 0.2 * luma * luma);
     if (dim) m.color.multiplyScalar(1 - dim * 0.8);
     m.metalness = fin.metal; m.roughness = fin.rough; m.clearcoat = fin.coat; m.clearcoatRoughness = fin.coatRough; m.normalScale.set(fin.flake, fin.flake);
-    m.envMapIntensity = (sky === undefined ? 1 : sky) * fin.env * (1 - 0.45 * luma);      // (pale paint is bright already: it needs less of the sky added to it)
+    m.envMapIntensity = (sky === undefined ? 1 : sky) * fin.env * (0.8 - 0.22 * luma);      // (pale paint is bright already: it needs less of the sky added to it)
   }
 
   window.DriveCars = { curve: curve, shapeOf: shapeOf, kit: kit, wheel: wheel, build: build, paintCar: paintCar, shine: shine, CARS: CARS, ORDER: ORDER, car: car, find: find, lerp: lerp, clamp: clamp };

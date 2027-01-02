@@ -237,16 +237,32 @@
       // below, with the sun and its glare ahead of you, where the real light comes from. Paint,
       // glass and chrome mirror this picture, so a car shows a band of sky and a hot spot of sun.
       var skyCube = (function () {
-        var S = 128;
+        var S = 256, seed = 11, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
         function face(kind) {
-          var cv = document.createElement("canvas"); cv.width = cv.height = S; var x = cv.getContext("2d"), gr;
+          var cv = document.createElement("canvas"); cv.width = cv.height = S; var x = cv.getContext("2d"), gr, i;
           if (kind === "top") { gr = x.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, "#1b3a63"); gr.addColorStop(1, "#28507f"); }
-          else if (kind === "bottom") { gr = x.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, "#3a3d44"); gr.addColorStop(1, "#3a3d44"); }
-          else { gr = x.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, "#28507f"); gr.addColorStop(0.38, "#4f7fae"); gr.addColorStop(0.47, "#dfeaf1"); gr.addColorStop(0.5, "#fbf7ea"); gr.addColorStop(0.53, "#4a4d54"); gr.addColorStop(1, "#1e2126"); }
+          else if (kind === "bottom") { gr = x.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, "#4d504d"); gr.addColorStop(1, "#4d504d"); }
+          else { gr = x.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, "#28507f"); gr.addColorStop(0.34, "#4a7fb4"); gr.addColorStop(0.46, "#a9cbe6"); gr.addColorStop(0.492, "#e6eef2"); gr.addColorStop(0.5, "#fbf7ea"); gr.addColorStop(0.535, "#6b7068"); gr.addColorStop(0.7, "#585c57"); gr.addColorStop(1, "#444744"); }
           x.fillStyle = gr; x.fillRect(0, 0, S, S);
+          // Clouds: without something to mirror, even the glossiest paint looks flat. These slide across bonnets, roofs and glass as a car turns.
+          if (kind !== "bottom") for (i = 0; i < (kind === "top" ? 4 : 5); i++) {
+            var cx = S * (0.2 + 0.6 * rnd()), cy = kind === "top" ? S * (0.2 + 0.6 * rnd()) : S * (0.1 + 0.27 * rnd()), rw = S * (0.09 + 0.07 * rnd()), flat = kind === "top" ? 0.75 : 0.34;
+            for (var b = 0; b < 4; b++) {
+              var bx = cx + (b - 1.5) * rw * 0.55, by = cy + (rnd() - 0.5) * rw * 0.18, br = rw * (0.6 + 0.4 * rnd());
+              x.save(); x.translate(bx, by); x.scale(1, flat);
+              var puff = x.createRadialGradient(0, 0, 0, 0, 0, br); puff.addColorStop(0, "rgba(255,255,255,0.95)"); puff.addColorStop(0.55, "rgba(250,252,255,0.75)"); puff.addColorStop(1, "rgba(245,249,255,0)");
+              x.fillStyle = puff; x.beginPath(); x.arc(0, 0, br, 0, 7); x.fill(); x.restore();
+            }
+          }
+          // The horizon: a dark, uneven line of far hills and trees under the bright sky, which shows as a crisp line along a car's flanks.
+          if (kind === "side" || kind === "sun") {
+            x.fillStyle = "#2f3b33"; x.beginPath(); x.moveTo(0, S * 0.54);
+            for (i = 0; i <= S; i += 2) { var k = 2 * Math.PI * i / S; x.lineTo(i, S * (0.5 - 0.016 - 0.007 * Math.sin(3 * k) - 0.005 * Math.sin(7 * k + 1) - 0.003 * Math.sin(19 * k + 2))); }
+            x.lineTo(S, S * 0.54); x.closePath(); x.fill();
+          }
           if (kind === "sun" || kind === "top") {            // the sun, about a third of the way up the sky ahead, and its glare
-            var sy = kind === "sun" ? S * 0.17 : -S * 0.2, glare = x.createRadialGradient(S / 2, sy, 2, S / 2, sy, S * 0.62);
-            glare.addColorStop(0, "rgba(255,255,255,1)"); glare.addColorStop(0.07, "rgba(255,253,240,1)"); glare.addColorStop(0.2, "rgba(255,246,214,0.6)"); glare.addColorStop(1, "rgba(255,246,214,0)");
+            var sy = kind === "sun" ? S * 0.17 : -S * 0.2, glare = x.createRadialGradient(S / 2, sy, 2, S / 2, sy, S * 0.42);
+            glare.addColorStop(0, "rgba(255,255,255,1)"); glare.addColorStop(0.09, "rgba(255,253,240,1)"); glare.addColorStop(0.22, "rgba(255,246,214,0.5)"); glare.addColorStop(1, "rgba(255,246,214,0)");
             x.fillStyle = glare; x.fillRect(0, 0, S, S * (kind === "sun" ? 0.52 : 1));
           }
           return cv;
@@ -398,7 +414,7 @@
         u.spray.visible = u.spray2.visible = mist > 0.08; u.spray.material.opacity = mist * (dark ? 0.3 : 0.6) * (car === me ? 0.6 : 1);
         // With the headlights off the tail lamps are unlit until you brake. With them on, by day or
         // after dark, the tail lamps are on at half strength, and braking takes them to full.
-        u.tail.color.set(brake ? 0xff3b2f : (tailsOn ? (dark ? 0x801e18 : 0xc32a20) : 0x8f2019));
+        u.tail.color.set(brake ? 0xff3b2f : (tailsOn ? (dark ? 0x8c2119 : 0xc92b20) : 0xaa261c));
         u.high.color.set(brake ? 0xff3b2f : 0x3a0d0c);
         u.haze.visible = tailsOn || !!brake; u.haze.material.opacity = tailsOn ? (dark ? (brake ? 0.9 : 0.45) : (brake ? 0.7 : 0.3)) : 0.55;      // by day the lamps throw a smaller glow
         u.head.color.set(lampsOn0 > 0 ? 0xfff6c9 : 0xe9e6d2);
