@@ -9,7 +9,7 @@ var WALL_NEXT = null;                                    // set by the level pag
   id: "pressure-wall",
   name: "Pressure wall",
   tagline: "Hold to push. Break the wall before the time runs out and earn coins for the Shop.",
-  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium and hard have 60% less time on levels 1 to 5, easing to 50% less from level 9 on. In hard, each level tile shows the level's score on top and its gate check's score below, and the Official run replays both. Hard also has a gate check before each next level opens: the same wall with a green zone that jumps instead of gliding (Break and Freeze work there too). Its clock turns red for the last 3 seconds. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. You are standing in your own home (or on your balcony or in your bedroom, from the Shop), picturing a wall of tiles floating in front of you, seen through your own eyes. Your hand goes to where you tap and pushes there. Walk left and right with A and D or the left and right arrows; reaching across with your hand makes you step that way too. The Hand button on the home page chooses your left or right hand. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 40 coins at most; coins earned over that are lost. Coins: 4 for 80% to 99%, and 8 for the whole wall. The levels never end. Tapping a locked level opens it for 25 coins, in any order. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either an Official run (it counts: up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or a Warm-up (for fun: no coins, unlimited). You elect a level for it, once every 48 hours. Until its tutorial is finished, Training opens to that level only, and the tutorial must be finished within 24 hours; the run opens the moment it is done, with a button to start it on the feedback card. If the tutorial is not finished in time, the run is lost and still counts as your one in 48 hours. Training is the first choice on the mode page: it has no clock and four steps that teach accuracy and speed, on any level you like. The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
+  how: "Press and hold on the picture to raise the bar on the right, and let go to lower it. After the play button you choose easy, medium or hard; each keeps its own levels, and coins are shared. Medium and hard have 60% less time on levels 1 to 5, easing to 50% less from level 9 on. In hard, each level tile shows the level's score on top and its gate check's score below, and the Official run replays both. Hard also has a gate check before each next level opens: the same wall with a green zone that jumps instead of gliding (Break and Freeze work there too). Its clock turns red for the last 3 seconds. When a round ends, three round buttons appear: the house goes home, the circling arrow plays the level again and the arrow goes to the next level. You are standing in your own home (or on your balcony or in your bedroom, from the Shop), picturing a wall of tiles floating in front of you, seen through your own eyes. Your hand goes to where you tap and pushes there. Walk left and right with A and D or the left and right arrows; reaching across with your hand makes you step that way too. The Hand button on the home page chooses your left or right hand. Keep the bar inside the green zone to break the wall. The two yellow ends of the zone break bricks at half the rate. Outside the zone the wall slowly rebuilds, and hitting the red top rebuilds 10% of it. You pass the level if at least 80% of the bricks are broken when the time at the top left runs out, and the level ends at once if you break them all. You can hold 40 coins at most; coins earned over that are lost. Coins: 4 for 80% to 99%, and 8 for the whole wall. The levels never end. Tapping a locked level opens it for 25 coins, in any order. If the clock runs out and you have not passed, you can pay 15 coins on the spot to skip the level (or, in hard, its gate check) and open the next one. After the play button you choose a level, shown 12 at a time with buttons at the top for the previous and next 12 once level 13 is open; each shows the accuracy you passed it with. Playing a passed level again is either an Official run (it counts: up to 100%, the new score always replaces the old one, a lower score or a time-out under 80% costs 5 coins, and it is closed once the level has 100%) or a Warm-up (for fun: no coins, unlimited). You elect a level for it, once every 48 hours. Until its tutorial is finished, Training opens to that level only, and the tutorial must be finished within 24 hours; the run opens the moment it is done, with a button to start it on the feedback card. If the tutorial is not finished in time, the run is lost and still counts as your one in 48 hours. Training is the first choice on the mode page: it has no clock and four steps that teach accuracy and speed, on any level you like. The home page shows your coins and has the Shop, where coins buy power-ups and backdrops; tap play to start. The i button at the top shows these rules at any time. Break smashes three bricks at once (or press B) and Freeze stops the clock for 5 seconds (or press F). Holding Space pushes too.",
   width: 320,
   playAfterWin: true, ownButtons: true,                                  // the home, again and next buttons still work after a win
   height: 296,
@@ -264,7 +264,7 @@ var WALL_NEXT = null;                                    // set by the level pag
       "Keep the bar inside the green zone to break bricks. Its two yellow ends break them at half the rate. Outside it the wall slowly rebuilds, and hitting the red top rebuilds 10% of it.",
       "When the time runs out you pass if at least 80% of the bricks are broken. Breaking them all ends the level at once.",
       "You can hold 40 coins at most, so spend them as you go. Coins: 80% to 99% gives 4 and 100% gives 8.",
-      "A locked level can be opened in any order for 25 coins. Playing a passed level again: an Official run counts (the new score replaces the old, a lower score or under 80% costs 5 coins, closed once you have 100%). You elect a level for it, once every 48 hours. Until its tutorial is finished, Training opens to that level only, and the tutorial must be finished within 24 hours; the run opens the moment it is done, with a button to start it on the feedback card. If the tutorial is not finished in time, the run is lost and still counts as your one in 48 hours. A Warm-up is for fun (no coins, unlimited). Training is the first choice on the mode page: no clock, four steps for accuracy and speed, on any level you like.",
+      "A locked level can be opened in any order for 25 coins. If the clock runs out before you pass a level, or its gate check in hard, you can pay 15 coins there to skip it and open the next level. Playing a passed level again: an Official run counts (the new score replaces the old, a lower score or under 80% costs 5 coins, closed once you have 100%). You elect a level for it, once every 48 hours. Until its tutorial is finished, Training opens to that level only, and the tutorial must be finished within 24 hours; the run opens the moment it is done, with a button to start it on the feedback card. If the tutorial is not finished in time, the run is lost and still counts as your one in 48 hours. A Warm-up is for fun (no coins, unlimited). Training is the first choice on the mode page: no clock, four steps for accuracy and speed, on any level you like.",
       "Break (or B) smashes 3 bricks. Freeze (or F) stops the clock for 5 seconds. Buy more, and backdrops, in the Shop on the home page."
     ];
     var TAIL = 0.6, YELLOW = "#f5b000";                  // each tail is three tenths of the zone's length (0.6 of its half)
@@ -501,12 +501,22 @@ var WALL_NEXT = null;                                    // set by the level pag
     // ---- When a round ends: three round buttons for home, playing the level again, and the next level.
     var E_Y = WY + WH / 2 + 78, END = [{ what: "home", sign: "\ud83c\udfe0", x: WX + WW / 2 - 62 }, { what: "again", sign: "\u21ba", x: WX + WW / 2 }, { what: "next", sign: "\u27a1\ufe0f", x: WX + WW / 2 + 62 }];
     function nextOpen() { return isOpen(api.level + 1) || gateDue(api.level) || regateDue(api.level); }
+    // ---- Skipping. When the clock runs out and the level, or its gate check, is not passed, 15 coins open the next level anyway.
+    // (Nothing is recorded for the one you skipped: it stays unpassed, and can be played again at any time.)
+    var SKIP_COST = 15, B_SKIP = { x: WX + WW / 2 - 100, y: WY + WH / 2 + 6, w: 200, h: 30 };
+    function skipOn() { return g.over && !g.skipped && (g.mode === "gate" || (g.mode !== "train" && !passed(api.level))) && !isOpen(api.level + 1); }
+    function skip() {
+      if (shop.coins < SKIP_COST) { say(SKIP_COST + " coins needed to skip. You have " + shop.coins); return; }
+      shop.coins -= SKIP_COST; rec().open[api.level + 1] = true; keep(); g.skipped = true; g.noteT = 0; sfx("confirm");
+    }
     function endTap(pos) {
+      if (skipOn() && hit(pos, B_SKIP)) { skip(); return; }
       for (var i = 0; i < END.length; i++) {
         var b = END[i];
         if (Math.pow(pos.x - b.x, 2) + Math.pow(pos.y - E_Y, 2) > 26 * 26) continue;
         if (b.what === "home") { sfx("tap"); api.restart(); }
         else if (b.what === "again") { WALL_NEXT = { mode: g.mode === "gate" || g.mode === "train" ? g.mode : (passed(api.level) ? "form" : "first") }; api.restart(); }     // a level already passed is replayed for fun
+        else if (g.skipped) startLevel(api.level + 1, passed(api.level + 1) ? "form" : "first");      // paid to skip: straight on to the next level, past any gate check
         else if (!nextOpen()) say("Level " + (api.level + 2) + " is locked: pass this one first");
         else if (gateDue(api.level) || regateDue(api.level)) { WALL_NEXT = { mode: "gate" }; api.restart(); }      // hard: the gate check comes before the next level
         else startLevel(api.level + 1, passed(api.level + 1) ? "form" : "first");
@@ -620,7 +630,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         ctx.globalAlpha = 1; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
       });
       if (g.noteT > 0) api.plate(ctx, g.note, WX + WW / 2, E_Y + 40, "signal");
-      else if (gateDue(api.level) || regateDue(api.level)) api.plate(ctx, regateDue(api.level) ? "Next: redo the gate check" : "Next: the gate check", WX + WW / 2, E_Y + 40, "ink");
+      else if (!g.skipped && (gateDue(api.level) || regateDue(api.level))) api.plate(ctx, regateDue(api.level) ? "Next: redo the gate check" : "Next: the gate check", WX + WW / 2, E_Y + 40, "ink");
     }
     // Hard, when the given time runs out: buy the last fifth, or stop there.
     var O_BUY = { x: WX + WW / 2 - 104, y: WY + WH / 2 + 8, w: 120, h: 30 }, O_STOP = { x: WX + WW / 2 + 24, y: WY + WH / 2 + 8, w: 80, h: 30 };
@@ -839,7 +849,10 @@ var WALL_NEXT = null;                                    // set by the level pag
         if (g.fined !== undefined) api.plate(ctx, "Lower than before: \u2212" + g.fined + " coins", cx, cy + 34, "signal");
         else api.plate(ctx, g.mode === "form" ? "For fun: no coins" : "+" + g.earned + " coins" + (g.full ? " (wallet full: " + WALLET + ")" : ""), cx, cy + 34, "go"); endButtons(ctx); }
       else if (false) { }
-      else if (g.over) { api.plate(ctx, "Time is up: " + broken() + "% broken, " + passMark() + "% needed", cx, cy - 16, "signal"); if (g.mode === "sum") api.plate(ctx, "\u2212" + g.fined + " coins", cx, cy + 18, "signal"); endButtons(ctx); }
+      else if (g.over) { api.plate(ctx, "Time is up: " + broken() + "% broken, " + passMark() + "% needed", cx, cy - 16, "signal"); if (g.mode === "sum") api.plate(ctx, "\u2212" + g.fined + " coins", cx, cy + 18, "signal");
+        if (skipOn()) tile(ctx, B_SKIP, "Skip " + (g.mode === "gate" ? "the gate check" : "this level") + ": " + SKIP_COST + " coins", shop.coins >= SKIP_COST ? "go" : "line", true);
+        else if (g.skipped) api.plate(ctx, "Skipped: level " + (api.level + 2) + " is open \u27a1\ufe0f", cx, cy + 20, "go");
+        endButtons(ctx); }
       else if (g.noteT > 0) api.plate(ctx, g.note, cx, cy, "signal");
       else if (!g.started && g.screen === "play" && !g.infoOpen) api.plate(ctx, g.mode === "gate" ? "Gate check: the zone jumps" : "Press and hold to push", cx, cy, "ink");
     }
@@ -984,6 +997,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         }
         if (isDown && (key === "b" || key === "B")) { if (!e || !e.repeat) useBreak(); return true; }
         if (isDown && (key === "f" || key === "F")) { if (!e || !e.repeat) useFreeze(); return true; }
+        if (g.over && (key === "s" || key === "S") && skipOn()) { if (isDown && (!e || !e.repeat)) skip(); return true; }      // S: pay to skip
         if (g.over) { if (isDown && (!e || !e.repeat)) { if (g.mode !== "sum") WALL_NEXT = { mode: g.mode }; api.restart(); } return true; }
         if (key !== " " && key !== "Enter") return false;
         if (!isDown) letGo();
@@ -991,6 +1005,7 @@ var WALL_NEXT = null;                                    // set by the level pag
         return true;
       },
       status: function () {
+        if (g.over && skipOn()) return ["Time is up", "Play again, or skip for " + SKIP_COST + " coins (S)"];
         if (g.over) return ["Time is up", "Home, play again or next level"];
         if (g.screen === "home") return ["Tap play to start", shop.coins + " coins"];
         if (g.screen === "map") return ["Choose a level", "Passed levels show your accuracy"];

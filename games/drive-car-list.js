@@ -57,9 +57,11 @@
     p.grid(name, rows[1], true); p.grid(name, rows[-1], false);
   }
 
+  // "top" is a car's top speed in km/h, from its maker's own figures: on the car, or on one version where that one differs.
+  // (Tezla: 201, Performance 250 for the Type Y and 261 for the Type 3, over 400 for the Roadstar. Toyoka: held to 180.)
   // ======== Tezla Type Y ========
   car("y", {
-    make: "Tezla", name: "Type Y", ev: true, colours: T, lampY: 1.03, headY: 0.78,
+    make: "Tezla", name: "Type Y", ev: true, top: 201, colours: T, lampY: 1.03, headY: 0.78,
     trims: [
       { id: "standard", name: "Standard", sub: "Rear-wheel drive", cost: 0, paint: ["black", "grey", "white"], bars: false, lampKey: "plain",
         wheel: wheelOf(18, 0.716, 0.235, { kind: "cover", colour: "#1d2023", blade: "#4c5056", rim: "#2b2e32", spokes: 5, wide: 0.62, tip: 0.34, sweep: 0.55 }) },
@@ -67,7 +69,7 @@
         wheel: wheelOf(19, 0.714, 0.255, { kind: "twin", colour: "#b4b8bd", pocket: "#484b50", hub: "#1b1d20", spokes: 5, wide: 0.1, tip: 0.29, spread: 0.3, sweep: 0.5 }) },      // the 19-inch aero wheel: five pairs of broad silver blades swept round a dark hub, with only narrow gaps between them
       { id: "premium-awd", name: "Premium", sub: "All-wheel drive", cost: 320, paint: ["grey", "white", "black", "marine", "glacier", "quick", "red"], bars: true,
         wheel: wheelOf(20, 0.714, 0.255, { kind: "twin", colour: "#c2c6cb", pocket: "#141517", hub: "#1b1d20", spokes: 5, wide: 0.12, tip: 0.15, spread: 0.23, sweep: 0.4 }) },      // the 20-inch wheel: five twisted pairs of slim bright spokes with black flanks, open between them
-      { id: "performance", name: "Performance", sub: "All-wheel drive", cost: 450, paint: ["grey", "white", "black", "marine", "frost", "glacier", "quick", "red"], bars: true, perf: true, drop: 0.014,
+      { id: "performance", name: "Performance", sub: "All-wheel drive", cost: 450, paint: ["grey", "white", "black", "marine", "frost", "glacier", "quick", "red"], bars: true, perf: true, drop: 0.014, top: 250,
         wheel: wheelOf(21, 0.72, 0.265, { kind: "spokes", colour: "#34363a", spokes: 10, wide: 0.13, tip: 0.17, caliper: "#c8141c", matt: true, dish: 0.055 }) }
     ],
     // Lamp pictures. Standard: slim lamps at the corners. The others: three small lenses in a dark slot under the light bar.
@@ -133,7 +135,7 @@
 
   // ======== Tezla Type 3 ========
   car("3", {
-    make: "Tezla", name: "Type 3", ev: true, colours: T, lampY: 0.95, headY: 0.65,
+    make: "Tezla", name: "Type 3", ev: true, top: 201, colours: T, lampY: 0.95, headY: 0.65,
     trims: [
       { id: "standard", name: "Standard", sub: "Rear-wheel drive", cost: 180, paint: ["grey", "white", "black"],
         wheel: wheelOf(18, 0.672, 0.235, { kind: "cover", colour: "#1d2023", blade: "#44484d", rim: "#2b2e32", spokes: 9, wide: 0.36, tip: 0.24, sweep: 0.6 }) },
@@ -141,7 +143,7 @@
         wheel: wheelOf(18, 0.672, 0.235, { kind: "cover", colour: "#1e2124", blade: "#a4a8ad", rim: "#2b2e32", spokes: 10, wide: 0.3, tip: 0.21, sweep: 0.5 }) },      // the 18-inch aero wheel: silver swept blades on a dark cover
       { id: "premium-awd", name: "Premium", sub: "All-wheel drive", cost: 290, paint: ["grey", "white", "black", "marine", "glacier", "quick", "red"],
         wheel: wheelOf(19, 0.672, 0.235, { kind: "twin", colour: "#b6babf", pocket: "#2e3034", hub: "#1b1d20", spokes: 5, wide: 0.11, tip: 0.19, spread: 0.3, sweep: 0.16 }) },      // the 19-inch wheel: five pairs of bright blades that open out to the rim, dark between them
-      { id: "performance", name: "Performance", sub: "All-wheel drive", cost: 400, paint: ["grey", "white", "black", "marine", "frost", "glacier", "quick", "red"], perf: true, drop: 0.01,
+      { id: "performance", name: "Performance", sub: "All-wheel drive", cost: 400, paint: ["grey", "white", "black", "marine", "frost", "glacier", "quick", "red"], perf: true, drop: 0.01, top: 261,
         wheel: wheelOf(20, 0.672, 0.255, { kind: "twin", colour: "#34363a", spokes: 5, wide: 0.13, tip: 0.13, spread: 0.24, caliper: "#c8141c", matt: true, dish: 0.055 }) }
     ],
     lamps: {
@@ -185,7 +187,7 @@
   // ======== Tezla Roadstar ========
   // The new design shown in October 2026: a low wedge of flat planes, white over a black lower body.
   car("roadster", {
-    make: "Tezla", name: "Roadstar", ev: true, colours: { ano: col("Ano White", "#e3e5e4", "satin") }, lampY: 0.75, headY: 0.42,
+    make: "Tezla", name: "Roadstar", ev: true, top: 400, colours: { ano: col("Ano White", "#e3e5e4", "satin") }, lampY: 0.75, headY: 0.42,
     trims: [
       { id: "performance", name: "Performance", sub: "Rear-wheel drive", cost: 900, paint: ["ano"],
         wheel: wheelOf(20, 0.69, 0.3, { kind: "spokes", colour: "#2b2d30", spokes: 12, wide: 0.09, tip: 0.13, matt: true, dish: 0.06 }) }
@@ -243,7 +245,7 @@
   // Toyoka sells three looks under different names in each country. Here they are called Core,
   // Sport (dark trims and a black roof), Trail (the rugged one) and GZ Sport.
   car("rav4", {
-    make: "Toyoka", name: "RAW4", ev: false, colours: Y, lampY: 1.06, headY: 0.95,
+    make: "Toyoka", name: "RAW4", ev: false, top: 180, colours: Y, lampY: 1.06, headY: 0.95,
     trims: [
       { id: "core", name: "Core", sub: "Hybrid", cost: 150, paint: ["ice", "pearl", "black", "storm", "meteor", "blue", "ruby"], look: "core",
         wheel: wheelOf(19, 0.74, 0.235, { kind: "twin", colour: "#d6d9dc", pocket: "#17181a", spokes: 5, wide: 0.17, tip: 0.21, spread: 0.29 }) },
@@ -327,7 +329,7 @@
   // Four made-up version names, for the four looks Toyoka sells under other names around the world.
   // Which wheels drive each one is made up too: the two hybrids drive all four, the two petrol ones the front pair.
   car("corolla", {
-    make: "Toyoka", name: "Carolla", ev: false, colours: Y, lampY: 0.93, headY: 0.67,
+    make: "Toyoka", name: "Carolla", ev: false, top: 180, colours: Y, lampY: 0.93, headY: 0.67,
     trims: [
       { id: "base", name: "Base", sub: "Front-wheel drive", fuel: "petrol", cost: 80, paint: ["ice", "silver", "celest", "under", "inked", "blue", "bluem", "massive", "bronze"],
         wheel: wheelOf(16, 0.632, 0.205, { kind: "cover", colour: "#b6babe", blade: "#8f9398", spokes: 8, wide: 0.3, tip: 0.3 }) },
