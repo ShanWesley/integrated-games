@@ -349,6 +349,23 @@
     });
   }
   // A door mirror on each side: a rounded housing on a short stalk.
+  // A pull handle standing proud of a door, on both flanks: a rounded bar that is fattest in the middle and
+  // runs into the door at each end. out: how far it stands off; tall: its height.
+  function onHandle(pile, sh, name, u0, u1, y, tall, out) {
+    var sec = [[0, -0.5], [0.62, -0.5], [1, -0.2], [1, 0.2], [0.62, 0.5], [0, 0.5]];      // round the bar: [how far out, how far up], from its lower root to its upper root
+    [1, -1].forEach(function (sx) {
+      var rows = [], N = 6;
+      sec.forEach(function (q) {
+        var row = [];
+        for (var c = 0; c <= N; c++) {
+          var s = c / N, u = lerp(u0, u1, s), fat = Math.pow(Math.sin(Math.PI * s), 0.4), x = sh.sideX(u, y);
+          row.push([sx * (x + 0.003 + out * q[0] * fat), y + tall * q[1] * (0.6 + 0.4 * fat), sh.z(u)]);
+        }
+        rows.push(row);
+      });
+      pile.grid(name, rows, sx > 0);
+    });
+  }
   function mirrors(pile, sh, u, y, cap) {
     [1, -1].forEach(function (sx) {
       var x = sh.sideX(u, y - 0.04);
@@ -418,7 +435,7 @@
   var CARS = {}, ORDER = [];
   function car(id, def) { def.id = id; CARS[id] = def; ORDER.push(id); }
   var kits = {};
-  var tools = { onEnd: onEnd, onEnds: onEnds, onSide: onSide, onTop: onTop, onArch: onArch, onRail: onRail, mirrors: mirrors };
+  var tools = { onEnd: onEnd, onEnds: onEnds, onSide: onSide, onTop: onTop, onArch: onArch, onRail: onRail, onHandle: onHandle, mirrors: mirrors };
   // Everything needed to put one version of a car in the scene: its shapes, and where its wheels are.
   function kit(THREE, id, trimId, lite) {
     var key = id + "/" + trimId + (lite ? "/lite" : "");

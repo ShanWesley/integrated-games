@@ -25,7 +25,13 @@
     if (o.arch) [sh.axF, sh.axR].forEach(function (ax) { on.onArch(p, sh, o.arch, ax, sh.Ra - 0.005, sh.Ra + (o.band || 0.05), 0, o.square); });
     if (o.badge) on.onSide(p, sh, "black", sh.axF + sh.Ra + 0.1, sh.axF + sh.Ra + 0.24, o.badge - 0.022, o.badge + 0.022, 2, 1, 0.008, o.badge - 0.004, o.badge + 0.004);      // the small dark side camera behind the front wheel
     o.seams.forEach(function (u) { on.onSide(p, sh, "seam", u - 0.005, u + 0.005, sh.bot(u) + 0.13, sh.belt(u) - 0.02, 1, 6, 0.003); });
-    o.handles.forEach(function (h) { on.onSide(p, sh, o.handle || "seam", h[0], h[0] + 0.19, h[1], h[1] + (o.handle ? 0.03 : 0.018), 3, 1, o.handle ? 0.011 : 0.004); });
+    // Door handles. Flush ones are just a dark line in the door. Pull handles (o.handle names what they are made of)
+    // are a bar standing off the door, over a dark cup for the fingers, so they catch the light and show from any side.
+    o.handles.forEach(function (h) {
+      if (!o.handle) { on.onSide(p, sh, "seam", h[0], h[0] + 0.19, h[1], h[1] + 0.018, 3, 1, 0.004); return; }
+      on.onSide(p, sh, "seam", h[0] - 0.01, h[0] + 0.22, h[1] - 0.04, h[1] + 0.034, 3, 1, 0.004);      // the cup shows as a shadow under the bar
+      on.onHandle(p, sh, o.handle, h[0], h[0] + 0.21, h[1] + 0.022, 0.046, 0.034);
+    });
     on.mirrors(p, sh, o.mirror[0], o.mirror[1], o.cap || "paintParts");
     on.onTop(p, sh, "black", sh.S.cowl - 0.06, sh.S.cowl + 0.02, -sh.hw * 0.76, sh.hw * 0.76, 8, 1, 0.006);      // the dark strip at the foot of the windscreen
     if (o.brow) on.onSide(p, sh, o.brow, sh.S.sg[0], sh.S.sg[1], 0, 0, 14, 1, 0.006, 0, 0);
