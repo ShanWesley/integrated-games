@@ -2,6 +2,13 @@
 // colours each version comes in, and how each one is shaped and dressed.
 // All sizes are in metres. "u" is measured back from the nose of the car.
 //
+// The lamps were measured from photographs by the makers and are laid on the nose and tail like a
+// paper pattern. Each spot is [s, y]: s is how far it is from the middle of the car, measured along
+// the skin and on round the corner, and y is its height. An outline is a list of [s, bottom, top],
+// from its inner end to its outer end; one that starts at s = 0 runs right across the car. Each piece
+// of a lamp sits a few millimetres in front of the last: the dark housing, the soft parts, the light
+// itself, and the amber turn signal over that, which only shows while it is flashing.
+//
 // The makes and models are made up: the names are changed on purpose from the well-known cars
 // whose size and style these follow, but kept close enough that players can tell which is which.
 // The version names are made up too. Paint colours are matched by eye.
@@ -24,7 +31,7 @@
   function sides(p, sh, on, o) {
     if (o.arch) [sh.axF, sh.axR].forEach(function (ax) { on.onArch(p, sh, o.arch, ax, sh.Ra - 0.005, sh.Ra + (o.band || 0.05), 0, o.square); });
     if (o.badge) on.onSide(p, sh, "black", sh.axF + sh.Ra + 0.1, sh.axF + sh.Ra + 0.24, o.badge - 0.022, o.badge + 0.022, 2, 1, 0.008, o.badge - 0.004, o.badge + 0.004);      // the small dark side camera behind the front wheel
-    o.seams.forEach(function (u) { on.onSide(p, sh, "seam", u - 0.005, u + 0.005, sh.bot(u) + 0.13, sh.belt(u) - 0.02, 1, 6, 0.003); });
+    o.seams.forEach(function (u) { on.onSide(p, sh, "seam", u - 0.005, u + 0.005, sh.bot(u) + 0.13, sh.belt(u) - 0.02, 1, 10, 0.005); });
     // Door handles. Flush ones are just a dark line in the door. Pull handles (o.handle names what they are made of)
     // are a bar standing off the door, over a dark cup for the fingers, so they catch the light and show from any side.
     o.handles.forEach(function (h) {
@@ -36,16 +43,30 @@
     on.onTop(p, sh, "black", sh.S.cowl - 0.06, sh.S.cowl + 0.02, -sh.hw * 0.76, sh.hw * 0.76, 8, 1, 0.006);      // the dark strip at the foot of the windscreen
     if (o.brow) on.onSide(p, sh, o.brow, sh.S.sg[0], sh.S.sg[1], 0, 0, 14, 1, 0.006, 0, 0);
   }
-  // The fine dark gaps round the bonnet (x0: half its width at the nose, x1: at the windscreen) and, at the back, round the boot lid or tailgate.
+  // The fine dark gaps between the panels. nose: the front edge of the bonnet, as [how far out it goes, its height];
+  // bonnet: the line back from there to the windscreen, as [distance from the nose, distance from the middle];
+  // lid: round the boot lid or tailgate, as spots on the pattern of the tail.
   function gaps(p, sh, on, o) {
-    var S = sh.S;
-    if (o.bonnet) [1, -1].forEach(function (sx) { on.onTop(p, sh, "seam", o.bonnet[0], S.cowl - 0.07, sx * o.bonnet[1], sx * (o.bonnet[1] + 0.008), 1, 10, 0.003, sx * o.bonnet[2], sx * (o.bonnet[2] + 0.008)); });
-    if (o.bonnet) on.onTop(p, sh, "seam", o.bonnet[0] - 0.008, o.bonnet[0], -o.bonnet[1], o.bonnet[1], 10, 1, 0.003);
-    if (o.lid) {                                           // [half width, bottom, top]
-      on.onEnds(p, sh, "seam", true, [[o.lid[0], o.lid[1]], [o.lid[0] + 0.008, o.lid[1]], [o.lid[0] + 0.008, o.lid[2]], [o.lid[0], o.lid[2]]], 1, 6, 0.004);
-      on.onEnd(p, sh, "seam", true, [[-o.lid[0], o.lid[1] - 0.008], [o.lid[0], o.lid[1] - 0.008], [o.lid[0], o.lid[1]], [-o.lid[0], o.lid[1]]], 10, 1, 0.004);
-    }
-    if (o.flap) on.onSide(p, sh, "seam", o.flap[0], o.flap[0] + 0.006, o.flap[1], o.flap[1] + 0.13, 1, 2, 0.003);      // the edge of the charging or fuel flap
+    if (o.nose) on.onStrip(p, sh, "seam", false, [[0, o.nose[1]], o.nose], 0.006, 0.005);
+    (o.bonnet || []).forEach(function (a, i, all) {
+      var b = all[i + 1];
+      if (b) [0, -0.008].forEach(function (left) { var sx = left ? -1 : 1; on.onTop(p, sh, "seam", a[0], b[0], sx * a[1] + left, sx * a[1] + left + 0.008, 1, 5, 0.003, sx * b[1] + left, sx * b[1] + left + 0.008); });
+    });
+    if (o.lid) on.onStrip(p, sh, "seam", true, o.lid, 0.006, 0.006, 0.03);
+    if (o.flap) p.grid("seam", [0.075, 0.07].map(function (r) {      // the fuel flap: a rounded square on the left-hand side
+      var row = [];
+      for (var k = 0; k <= 24; k++) {
+        var a = Math.PI * 2 * k / 24, c = Math.cos(a), d = Math.sin(a), far = r / Math.pow(Math.pow(c, 4) + Math.pow(d, 4), 0.25), u = o.flap[0] + far * c, y = o.flap[1] + far * d;
+        row.push([-sh.sideX(u, y) - 0.004, y, sh.z(u)]);
+      }
+      return row;
+    }), false);
+  }
+  // The number plate at the back: a flat plate in a thin dark frame. y: the height of its middle; w, h: its width and its height.
+  function plate(p, sh, y, w, h) {
+    [["black", 0.007, 0.012], ["plate", 0, 0.015]].forEach(function (k) {
+      p.grid(k[0], [y - h / 2 - k[1], y + h / 2 + k[1]].map(function (at) { var q = sh.off(0, at, true, k[2]), half = w / 2 + k[1]; return [[-half, q[1], q[2]], [half, q[1], q[2]]]; }), false);
+    });
   }
   // A thin bright or dark line along the foot of the side windows.
   function waist(p, sh, on, name) {
@@ -61,9 +82,9 @@
   // (Tezla: 201, Performance 250 for the Type Y and 261 for the Type 3, over 400 for the Roadstar. Toyoka: held to 180.)
   // ======== Tezla Type Y ========
   car("y", {
-    make: "Tezla", name: "Type Y", ev: true, top: 201, colours: T, lampY: 1.03, headY: 0.78,
+    make: "Tezla", name: "Type Y", ev: true, top: 201, colours: T, lampY: 1.06, headY: 0.62,
     trims: [
-      { id: "standard", name: "Standard", sub: "Rear-wheel drive", cost: 0, paint: ["black", "grey", "white"], bars: false, lampKey: "plain",
+      { id: "standard", name: "Standard", sub: "Rear-wheel drive", cost: 0, paint: ["black", "grey", "white"], bars: false, headY: 0.8,
         wheel: wheelOf(18, 0.716, 0.235, { kind: "cover", colour: "#1d2023", blade: "#4c5056", rim: "#2b2e32", spokes: 5, wide: 0.62, tip: 0.34, sweep: 0.55 }) },
       { id: "premium-rwd", name: "Premium", sub: "Rear-wheel drive", cost: 250, paint: ["grey", "white", "black", "marine", "glacier", "quick", "red"], bars: true,
         wheel: wheelOf(19, 0.714, 0.255, { kind: "twin", colour: "#b4b8bd", pocket: "#484b50", hub: "#1b1d20", spokes: 5, wide: 0.1, tip: 0.29, spread: 0.3, sweep: 0.5 }) },      // the 19-inch aero wheel: five pairs of broad silver blades swept round a dark hub, with only narrow gaps between them
@@ -72,17 +93,6 @@
       { id: "performance", name: "Performance", sub: "All-wheel drive", cost: 450, paint: ["grey", "white", "black", "marine", "frost", "glacier", "quick", "red"], bars: true, perf: true, drop: 0.014, top: 250,
         wheel: wheelOf(21, 0.72, 0.265, { kind: "spokes", colour: "#34363a", spokes: 10, wide: 0.13, tip: 0.17, caliper: "#c8141c", matt: true, dish: 0.055 }) }
     ],
-    // Lamp pictures. Standard: slim lamps at the corners. The others: three small lenses in a dark slot under the light bar.
-    lamps: {
-      head: function (d, trim) {
-        if (trim.bars) { d.shape([[0, 0.12], [0.1, 0.04], [0.92, 0.1], [1, 0.22], [1, 0.96], [0, 0.88]]); d.lens(0.29, 0.52, 0.3, 0.46, 0.7); d.lens(0.69, 0.55, 0.3, 0.46, 0.7); d.line([[0.08, 0.86], [0.92, 0.92]], 0.05, 0.5); }
-        else { d.shape([[0, 0.3], [0.55, 0.1], [1, 0.28], [1, 0.95], [0.5, 0.82], [0, 0.6]]); d.line([[0.05, 0.48], [0.5, 0.7], [0.95, 0.84]], 0.13); d.lens(0.56, 0.38, 0.11, 0.24); d.lens(0.74, 0.42, 0.11, 0.24); }
-      },
-      tail: function (d) {                                 // a C-shaped strip of light round each corner lamp
-        d.shape([[0, 0.3], [0.75, 0.08], [1, 0.25], [1, 0.95], [0.6, 0.98], [0, 0.72]], 0.46);
-        d.line([[0.06, 0.6], [0.6, 0.82], [0.92, 0.8], [0.92, 0.32], [0.72, 0.24], [0.1, 0.42]], 0.12); d.stripes(0.3, 0.8, [0.5, 0.6], 0.03, 0.7);
-      }
-    },
     shape: function (trim) {
       return {
         L: 4.79, W: 1.92, wb: 2.89, fo: 0.89, R: trim.wheel.R, tw: trim.wheel.width, track: 1.66, gh: 0.57, roofW: 0.57, archGap: 0.032,
@@ -91,51 +101,76 @@
         bot: [[0, 0.3], [0.03, 0.245], [0.1, 0.21], [0.3, 0.192], [0.6, 0.19], [4.1, 0.19], [4.45, 0.22], [4.68, 0.27], [4.76, 0.3], [4.79, 0.34]],
         plan: [[0, 0.5], [0.03, 0.62], [0.08, 0.73], [0.16, 0.83], [0.28, 0.905], [0.42, 0.95], [0.6, 0.98], [0.85, 1], [3.85, 1], [4.2, 0.985], [4.45, 0.955], [4.62, 0.905], [4.73, 0.83], [4.79, 0.7]],
         roofPlan: [[0, 1], [2.6, 1], [4, 0.95], [4.6, 0.88]], tuck: 0.04, shoulder: 0.78, glassDrop: 0.1,
-        cowl: 1.19, roofA: 2.1, roofB: 3.35, glassEnd: 4.44, sg: [1.5, 4.02], pillars: [[2.47, 2.57, "black"], [3.42, 3.48, "black"]], roof: "glass", clad: "clad"
+        cowl: 1.19, roofA: 2.1, roofB: 3.35, glassEnd: 4.44, sg: [1.5, 4.02], pillars: [[2.47, 2.57, "black"], [3.42, 3.48, "black"]], roof: "glass", clad: "clad",
+        skirt: [[0, 0.283], [0.45, 0.283], [1.5, 0.31], [3.3, 0.33], [4.3, 0.35], [4.79, 0.4]]
       };
     },
     dress: function (p, sh, trim, on) {
-      var L = sh.L;
-      // Front. Standard: slim one-piece lamps. The others: a light bar right across, with the main lamps set lower.
+      var L = sh.L, fine = !sh.lite;
+      // ---- The front. Every version has one slim black blade at each corner, sweeping up and back to a sharp tip.
+      var blade = [[0.592, 0.7385, 0.772], [0.7, 0.743, 0.7885], [0.82, 0.753, 0.805], [0.912, 0.76, 0.8175], [1, 0.7655, 0.829], [1.06, 0.77, 0.836], [1.104, 0.777, 0.841], [1.128, 0.788, 0.8445], [1.14, 0.808, 0.8465], [1.15, 0.838, 0.849]];
       if (trim.bars) {
-        // The light bar: level across the middle, lifting a little towards each end.
-        on.onEnd(p, sh, "lamp", false, [[-0.5, 0.758], [0.5, 0.758], [0.5, 0.798], [-0.5, 0.798]], 12, 1, 0.005);
-        on.onEnds(p, sh, "lamp", false, [[0.5, 0.758], [0.88, 0.782], [0.88, 0.822], [0.5, 0.798]], 8, 1, 0.005);
-        on.onEnd(p, sh, "head", false, [[-0.5, 0.77], [0.5, 0.77], [0.5, 0.787], [-0.5, 0.787]], 12, 1, 0.01);
-        on.onEnds(p, sh, "head", false, [[0.5, 0.77], [0.86, 0.793], [0.86, 0.81], [0.5, 0.787]], 8, 1, 0.01);
-        // Under each end of it: a tall dark slot down the corner of the bumper, with the main lamp at its top.
-        on.onEnds(p, sh, "black", false, [[0.75, 0.32], [0.84, 0.35], [0.85, 0.62], [0.72, 0.6]], 4, 6, 0.006);
-        on.onEnds(p, sh, "headUnit", false, [[0.6, 0.59], [0.86, 0.614], [0.86, 0.712], [0.6, 0.684]], 6, 3, 0.011, [0, 0, 1, 1]);
-        on.onEnds(p, sh, "blinkR", false, [[0.62, 0.668], [0.85, 0.692], [0.85, 0.706], [0.62, 0.682]], 5, 1, 0.016);      // the front turn signal: a strip along the top of the lamp
+        // The others: a bar of white light right across under the bonnet, a slanted gap, and the blades lit white all the way.
+        on.onPanel(p, sh, "black", false, [[0, 0.7335, 0.7745], [0.5, 0.735, 0.7745]].concat(blade), 0.006);
+        on.onPanel(p, sh, "head", false, [[0, 0.7455, 0.7675], [0.516, 0.7465, 0.7685], [0.5385, 0.7475, 0.7485]], 0.012);
+        on.onPanel(p, sh, "head", false, [[0.535, 0.7635, 0.7645], [0.558, 0.7465, 0.765], [0.69, 0.7515, 0.7795], [0.82, 0.7615, 0.7965], [0.9, 0.768, 0.807], [1, 0.7745, 0.819], [1.06, 0.779, 0.8255], [1.085, 0.79, 0.828], [1.096, 0.814, 0.829]], 0.012);
+        on.onPanel(p, sh, "blinkR", false, [[0.8, 0.7595, 0.7945], [0.9, 0.7675, 0.8075], [1, 0.774, 0.8195], [1.06, 0.7785, 0.826], [1.085, 0.7895, 0.8285], [1.098, 0.814, 0.8295]], 0.016);
+        // The headlights sit lower, in a dark slot, with a thin dark line that runs down from it and in under the bumper.
+        on.onPanel(p, sh, "black", false, [[0.668, 0.6365, 0.6375], [0.716, 0.594, 0.638], [0.748, 0.583, 0.6385], [0.884, 0.581, 0.643], [0.996, 0.58, 0.651], [1.095, 0.58, 0.655], [1.108, 0.652, 0.656]], 0.006);
+        on.onStrip(p, sh, "black", false, trim.perf ? [[1.064, 0.585], [1.032, 0.47]] : [[1.068, 0.585], [1.038, 0.456], [1.005, 0.35], [0.85, 0.343], [0.7, 0.337]], trim.perf ? 0.048 : [0.05, 0.003], 0.006, 0.075);
+        on.onLenses(p, sh, [[0.945, 0.613, 0.056, 0.042]], 0.009);
+        if (fine) on.onPanel(p, sh, "headSoft", false, [[0.815, 0.595, 0.63], [0.865, 0.594, 0.632]], 0.01);
+        // The opening under the bumper. Performance has a big duct at each side of it as well.
+        on.onPanel(p, sh, "black", false, [[0, 0.275, 0.411], [0.5, 0.276, 0.412], [0.545, 0.277, 0.404], [0.58, 0.278, 0.386], [0.655, 0.283, 0.292]], 0.006);
+        if (trim.perf) on.onPanel(p, sh, "black", false, [[0.7, 0.418, 0.422], [0.74, 0.375, 0.43], [0.78, 0.35, 0.437], [0.83, 0.335, 0.447], [0.93, 0.33, 0.463], [1, 0.335, 0.475], [1.02, 0.37, 0.48], [1.045, 0.455, 0.485]], 0.006);
       } else {
-        on.onEnds(p, sh, "headUnit", false, [[0.36, 0.71], [0.9, 0.742], [0.9, 0.84], [0.36, 0.8]], 9, 3, 0.008, [0, 0, 1, 1]);
-        on.onEnds(p, sh, "blinkR", false, [[0.42, 0.749], [0.88, 0.806], [0.88, 0.826], [0.42, 0.769]], 8, 1, 0.014);      // the front turn signal: the strip of light itself turns amber
+        // Standard: no bar. Seen from in front, the inner three quarters of the blade is the white light and the
+        // outer quarter is the headlight, with a slanted amber strip between them.
+        on.onPanel(p, sh, "black", false, [[0.545, 0.7365, 0.739]].concat(blade), 0.006);
+        on.onPanel(p, sh, "head", false, [[0.583, 0.745, 0.748], [0.612, 0.747, 0.765], [0.7, 0.7515, 0.7795], [0.82, 0.7615, 0.7955], [0.862, 0.765, 0.8015], [0.884, 0.794, 0.8045]], 0.012);
+        if (fine) on.onPanel(p, sh, "headSoft", false, [[0.65, 0.7605, 0.7645], [0.72, 0.764, 0.7765], [0.8, 0.771, 0.787], [0.83, 0.788, 0.791]], 0.014);
+        on.onPanel(p, sh, "lamp", false, [[0.9, 0.7675, 0.7725], [0.932, 0.77, 0.8125], [1, 0.7735, 0.824], [1.06, 0.778, 0.831], [1.1, 0.785, 0.836], [1.122, 0.797, 0.8385], [1.134, 0.815, 0.84], [1.141, 0.835, 0.8425]], 0.009);
+        on.onLenses(p, sh, [[0.975, 0.798, 0.036, 0.029], [1.05, 0.805, 0.036, 0.029]], 0.012);
+        on.onStrip(p, sh, "orange", false, [[0.878, 0.7645], [0.9145, 0.8105]], 0.015, 0.012);
+        on.onPanel(p, sh, "blinkR", false, [[0.8, 0.7595, 0.7935], [0.89, 0.7665, 0.807], [0.926, 0.795, 0.8125]], 0.018);
+        // The wide black opening under the bumper, with its flat side panels and the slats in the middle.
+        on.onPanel(p, sh, "black", false, [[0, 0.283, 0.4225], [0.5, 0.283, 0.42], [0.835, 0.283, 0.416], [0.925, 0.283, 0.412], [0.946, 0.283, 0.403], [0.973, 0.284, 0.357], [0.995, 0.284, 0.287]], 0.006);
+        if (fine) [0.318, 0.343, 0.368, 0.393].forEach(function (y) { on.onPanel(p, sh, "clad", false, [[0, y, y + 0.009], [0.42, y, y + 0.009]], 0.009); });
       }
-      on.onEnd(p, sh, "black", false, trim.perf ? [[-0.72, 0.26], [0.72, 0.26], [0.62, 0.45], [-0.62, 0.45]] : [[-0.6, 0.3], [0.6, 0.3], [0.5, 0.43], [-0.5, 0.43]], 12, 3);
       if (trim.perf) p.wing("black", 0, 0.215, sh.z(0.09), { w: 1.56, c: 0.2, t: 0.03, sweep: -0.1 });      // the longer front lip
-      // Rear. Premium and Performance: a red band right across the tailgate. Standard: a lamp at each corner, joined by a plain black strip.
-      on.onEnd(p, sh, "lamp", true, [[-0.68, 0.99], [0.68, 0.99], [0.68, 1.06], [-0.68, 1.06]], 16, 1, 0.005);
-      if (trim.bars) on.onEnd(p, sh, "tail", true, [[-0.66, 1.005], [0.66, 1.005], [0.66, 1.045], [-0.66, 1.045]], 16, 1, 0.01);
-      on.onEnds(p, sh, "tailUnit", true, [[0.54, 0.935], [0.93, 0.955], [0.93, 1.12], [0.54, 1.085]], 8, 3, 0.011, [0, 0, 1, 1]);
-      on.onEnds(p, sh, "blinkR", true, [[0.74, 0.955], [0.905, 0.968], [0.905, 1.0], [0.74, 0.99]], 5, 1, 0.015);
-      on.onEnds(p, sh, "reverse", true, [[0.48, 0.955], [0.6, 0.96], [0.6, 0.995], [0.48, 0.99]], 3, 1, 0.013);
-      on.onEnd(p, sh, "black", true, [[-0.8, 0.28], [0.8, 0.28], [0.86, 0.5], [-0.86, 0.5]], 12, 3);
-      on.onEnd(p, sh, "plate", true, [[-0.26, 0.72], [0.26, 0.72], [0.26, 0.84], [-0.26, 0.84]], 3, 1, 0.012);
-      on.onEnds(p, sh, "tail", true, [[0.6, 0.4], [0.8, 0.4], [0.8, 0.43], [0.6, 0.43]], 3, 1, 0.012);
+      // ---- The back. A slim black band right across the tailgate opens out into a black lamp at each corner, whose
+      // sharp tip points forward along the wing. In each lamp a line of red runs level, turns straight down at the
+      // corner, and turns in again at the foot. On the others the line runs right across, glowing on the band below it.
+      on.onPanel(p, sh, "black", true, [[0, 1.0375, 1.0915], [0.42, 1.042, 1.096], [0.6, 1.05, 1.105], [0.7, 1.055, 1.112], [0.75, 1.055, 1.1165], [0.763, 0.97, 1.1175], [0.816, 0.967, 1.121], [0.888, 0.969, 1.128], [0.936, 0.984, 1.129], [0.972, 1.026, 1.127], [0.992, 1.073, 1.126], [1.006, 1.121, 1.1255]], 0.006);
+      on.onStrip(p, sh, "tail", true, (trim.bars ? [[0, 1.077], [0.4, 1.0805], [0.62, 1.0885]] : [[0.62, 1.0885]]).concat([[0.835, 1.0885], [0.835, 0.9845], [0.772, 0.9845]]), 0.024, 0.012, 0.012);
+      on.onPanel(p, sh, "tail", true, [[0.813, 0.973, 1.1], [0.857, 0.973, 1.1]], 0.013);
+      if (trim.bars) on.onPanel(p, sh, "tailSoft", true, [[0, 1.042, 1.0665], [0.4, 1.0465, 1.07], [0.62, 1.055, 1.078], [0.74, 1.0585, 1.0775]], 0.009);
+      if (fine) {                                          // on the wing: a dark red glass, with a hair-line of light along its top
+        on.onPanel(p, sh, "ruby", true, [[0.872, 1.03, 1.1], [0.93, 1.05, 1.108], [0.985, 1.107, 1.118]], 0.009);
+        on.onStrip(p, sh, "tail", true, [[0.868, 1.1105], [0.982, 1.1205]], 0.007, 0.012);
+      }
+      on.onStrip(p, sh, "blinkR", true, [[trim.bars ? 0.7 : 0.617, 1.0885], [0.835, 1.0885], [0.835, 0.9845], [0.772, 0.9845]], 0.027, 0.017, 0.012);      // the turn signal: the whole hook turns amber
+      on.onPanel(p, sh, "blinkR", true, [[0.811, 0.9715, 1.1015], [0.859, 0.9715, 1.1015]], 0.018);
+      on.onPanel(p, sh, "reverse", true, [[0.5, 1.052, 1.074], [0.6, 1.056, 1.077]], 0.016);
+      // Under the tailgate: a tall black bumper with the number plate and two low reflectors.
+      on.onPanel(p, sh, "clad", true, [[0, 0.36, 0.6435], [0.56, 0.36, 0.646], [0.66, 0.36, 0.656], [0.73, 0.36, 0.648], [0.8, 0.36, 0.572], [0.9, 0.36, 0.395], [0.925, 0.36, 0.365]], 0.006);
+      if (fine) on.onPanel(p, sh, "black", true, [[0, 0.402, 0.412], [0.72, 0.404, 0.414]], 0.009);
+      plate(p, sh, 0.505, 0.52, 0.12);
+      on.onPanel(p, sh, "ruby", true, [[0.375, 0.589, 0.614], [0.64, 0.591, 0.616]], 0.012);
       on.onTop(p, sh, "high", 4.46, 4.5, -0.3, 0.3, 6, 1, 0.01);
       if (trim.perf) {
         p.wing("black", 0, sh.top(4.5) + 0.035, sh.z(4.53), { w: 1.3, c: 0.15, t: 0.028, tilt: -0.12, bow: 0.03, sweep: 0.05 });      // the carbon-fibre spoiler
         p.wing("black", 0, 0.27, sh.z(L - 0.08), { w: 1.36, c: 0.16, t: 0.05, sweep: 0.08 });
       }
       sides(p, sh, on, { arch: "clad", band: 0.04, seams: [1.5, 2.52, 3.5], handles: [[2.28, 0.95], [3.24, 0.98]], mirror: [1.58, 1.1], badge: 0.86 });
-      gaps(p, sh, on, { bonnet: [0.2, 0.62, 0.8], lid: [0.62, 0.56, 0.96], flap: [4.2, 0.9] });
+      gaps(p, sh, on, { nose: [0.55, 0.7705], bonnet: [[0.055, 0.56], [0.16, 0.645], [0.35, 0.705], [0.7, 0.76], [1.12, 0.8]], lid: [[0.652, 1.052], [0.66, 0.95], [0.632, 0.818], [0.585, 0.655]] });
       waist(p, sh, on, "black");
     }
   });
 
   // ======== Tezla Type 3 ========
   car("3", {
-    make: "Tezla", name: "Type 3", ev: true, top: 201, colours: T, lampY: 0.95, headY: 0.65,
+    make: "Tezla", name: "Type 3", ev: true, top: 201, colours: T, lampY: 0.94, headY: 0.69,
     trims: [
       { id: "standard", name: "Standard", sub: "Rear-wheel drive", cost: 180, paint: ["grey", "white", "black"],
         wheel: wheelOf(18, 0.672, 0.235, { kind: "cover", colour: "#1d2023", blade: "#44484d", rim: "#2b2e32", spokes: 9, wide: 0.36, tip: 0.24, sweep: 0.6 }) },
@@ -146,40 +181,54 @@
       { id: "performance", name: "Performance", sub: "All-wheel drive", cost: 400, paint: ["grey", "white", "black", "marine", "frost", "glacier", "quick", "red"], perf: true, drop: 0.01, top: 261,
         wheel: wheelOf(20, 0.672, 0.255, { kind: "twin", colour: "#34363a", spokes: 5, wide: 0.13, tip: 0.13, spread: 0.24, caliper: "#c8141c", matt: true, dish: 0.055 }) }
     ],
-    lamps: {
-      head: function (d) { d.shape([[0, 0.36], [0.7, 0.06], [1, 0.3], [1, 0.94], [0.55, 0.8], [0, 0.58]]); d.line([[0.04, 0.48], [0.55, 0.7], [0.95, 0.84]], 0.12); d.lens(0.58, 0.38, 0.11, 0.24); d.lens(0.76, 0.42, 0.11, 0.24); },
-      tail: function (d) { d.shape([[0, 0.14], [0.8, 0.04], [1, 0.16], [1, 0.9], [0.8, 0.98], [0, 0.86]], 0.44); d.line([[0.1, 0.74], [0.86, 0.78], [0.88, 0.24], [0.1, 0.28]], 0.17); d.stripes(0.2, 0.68, [0.51], 0.05, 0.68); }      // the C-shaped strip
-    },
     shape: function (trim) {
       return {
         L: 4.72, W: 1.85, wb: 2.875, fo: 0.868, R: trim.wheel.R, tw: trim.wheel.width, track: 1.6, gh: 0.5, roofW: 0.53, archGap: 0.03,
         top: [[0, 0.56], [0.015, 0.62], [0.05, 0.663], [0.12, 0.694], [0.4, 0.765], [0.9, 0.865], [1.28, 0.92], [1.7, 1.2], [2.05, 1.375], [2.4, 1.433], [2.7, 1.441], [3.2, 1.4], [3.7, 1.275], [4.1, 1.125], [4.3, 1.065], [4.62, 1.07], [4.675, 1.01], [4.705, 0.9], [4.72, 0.74]],
         belt: [[0, 0.55], [0.06, 0.635], [0.4, 0.72], [1, 0.83], [1.35, 0.895], [2.5, 0.935], [3.6, 0.985], [4.2, 1.03], [4.6, 1.045], [4.68, 0.95], [4.72, 0.72]],
-        bot: [[0, 0.26], [0.03, 0.21], [0.1, 0.176], [0.3, 0.158], [0.6, 0.155], [4.1, 0.16], [4.4, 0.2], [4.62, 0.25], [4.7, 0.28], [4.72, 0.32]],
+        bot: [[0, 0.215], [0.03, 0.188], [0.1, 0.168], [0.3, 0.157], [0.6, 0.155], [4.1, 0.16], [4.4, 0.2], [4.62, 0.25], [4.7, 0.28], [4.72, 0.32]], skirt: [[0, 0], [5, 0]],
         plan: [[0, 0.48], [0.03, 0.6], [0.08, 0.71], [0.16, 0.81], [0.28, 0.89], [0.42, 0.94], [0.6, 0.972], [0.9, 0.994], [1.2, 1], [3.75, 1], [4.15, 0.985], [4.4, 0.955], [4.56, 0.905], [4.66, 0.83], [4.72, 0.7]],
         roofPlan: [[0, 1], [2.6, 1], [3.9, 0.95], [4.4, 0.9]], tuck: 0.045, shoulder: 0.78, glassDrop: 0.09,
         cowl: 1.3, roofA: 2.12, roofB: 3.15, glassEnd: 4.28, sg: [1.58, 3.95], pillars: [[2.44, 2.54, "black"], [3.32, 3.38, "black"]], roof: "glass"
       };
     },
     dress: function (p, sh, trim, on) {
-      var L = sh.L;
-      on.onEnds(p, sh, "headUnit", false, [[0.34, 0.58], [0.86, 0.612], [0.86, 0.72], [0.34, 0.668]], 9, 3, 0.008, [0, 0, 1, 1]);
-      on.onEnds(p, sh, "blinkR", false, [[0.4, 0.619], [0.84, 0.684], [0.84, 0.703], [0.4, 0.638]], 8, 1, 0.014);        // the front turn signal: the strip of light itself turns amber
-      on.onEnd(p, sh, "black", false, trim.perf ? [[-0.7, 0.22], [0.7, 0.22], [0.6, 0.4], [-0.6, 0.4]] : [[-0.55, 0.25], [0.55, 0.25], [0.45, 0.37], [-0.45, 0.37]], 12, 3);
-      if (trim.perf) { p.wing("black", 0, 0.175, sh.z(0.09), { w: 1.5, c: 0.2, t: 0.03, sweep: -0.1 }); on.onEnds(p, sh, "black", false, [[0.62, 0.36], [0.8, 0.38], [0.8, 0.52], [0.62, 0.5]], 4, 3); }
-      // Rear: a C-shaped lamp at each corner, and the number plate low in the bumper.
-      on.onEnds(p, sh, "tailUnit", true, [[0.42, 0.885], [0.9, 0.885], [0.9, 1.005], [0.42, 0.995]], 8, 3, 0.01, [0, 0, 1, 1]);
-      on.onEnds(p, sh, "blinkR", true, [[0.72, 0.905], [0.885, 0.905], [0.885, 0.94], [0.72, 0.94]], 5, 1, 0.018);
-      on.onEnds(p, sh, "reverse", true, [[0.52, 0.93], [0.62, 0.93], [0.62, 0.96], [0.52, 0.96]], 3, 1, 0.018);
-      on.onEnd(p, sh, "black", true, [[-0.7, 0.24], [0.7, 0.24], [0.76, 0.4], [-0.76, 0.4]], 12, 3);
-      on.onEnd(p, sh, "plate", true, [[-0.26, 0.5], [0.26, 0.5], [0.26, 0.62], [-0.26, 0.62]], 3, 1, 0.012);
+      var L = sh.L, fine = !sh.lite;
+      // ---- The front: a long black lamp at each corner that rises from a low inner tip, with a J of white light in it.
+      // The J runs along the foot of the lamp and curls up round its outer end. The headlights look out over it.
+      on.onPanel(p, sh, "black", false, [[0.496, 0.619, 0.621], [0.542, 0.622, 0.654], [0.58, 0.625, 0.677], [0.648, 0.629, 0.701], [0.716, 0.634, 0.72], [0.794, 0.638, 0.731], [0.892, 0.643, 0.737], [0.95, 0.646, 0.7385], [0.976, 0.649, 0.739], [1, 0.659, 0.727], [1.015, 0.67, 0.705], [1.021, 0.682, 0.69]], 0.006);
+      on.onPanel(p, sh, "lamp", false, [[0.58, 0.666, 0.6725], [0.65, 0.669, 0.696], [0.716, 0.673, 0.715], [0.794, 0.674, 0.7255], [0.89, 0.674, 0.731], [0.93, 0.679, 0.725], [0.955, 0.686, 0.708]], 0.009);
+      on.onLenses(p, sh, [[0.768, 0.699, 0.044, 0.032], [0.858, 0.703, 0.05, 0.036]], 0.012);
+      var hook = [[0.555, 0.648], [0.669, 0.652], [0.773, 0.6575], [0.81, 0.653], [0.931, 0.655], [0.982, 0.663], [0.996, 0.688], [0.96, 0.733]];
+      on.onStrip(p, sh, "head", false, hook, [0.008, 0.021], 0.014, 0.014);
+      on.onStrip(p, sh, "blinkR", false, hook.slice(3), [0.015, 0.024], 0.018, 0.014);      // the turn signal: the outer part of the J turns amber
+      if (trim.perf) {                                     // a black duct down each corner of the bumper, and a taller opening in the middle
+        on.onPanel(p, sh, "black", false, [[0, 0.235, 0.337], [0.3, 0.23, 0.335], [0.45, 0.225, 0.325], [0.564, 0.215, 0.297], [0.62, 0.205, 0.25], [0.652, 0.192, 0.2]], 0.006);
+        on.onPanel(p, sh, "black", false, [[0.915, 0.457, 0.46], [0.965, 0.425, 0.465], [1.012, 0.372, 0.4675], [1.052, 0.462, 0.4695]], 0.006);
+        on.onStrip(p, sh, "black", false, [[0.995, 0.42], [0.974, 0.36], [0.93, 0.289], [0.87, 0.258], [0.8, 0.25], [0.69, 0.236]], [0.064, 0.003], 0.006, 0.03);
+        p.wing("black", 0, 0.175, sh.z(0.09), { w: 1.5, c: 0.2, t: 0.03, sweep: -0.1 });
+      } else {                                             // one slim black slot low down, pointed at each end
+        on.onPanel(p, sh, "black", false, [[0, 0.2525, 0.311], [0.3, 0.2585, 0.317], [0.47, 0.262, 0.319], [0.556, 0.262, 0.302], [0.622, 0.259, 0.261]], 0.006);
+        if (fine) [0.276, 0.294].forEach(function (y) { on.onPanel(p, sh, "clad", false, [[0, y - 0.004, y + 0.002], [0.5, y, y + 0.006]], 0.009); });
+      }
+      // ---- The back: a black wedge of a lamp at each corner of the boot lid, sharp at its inner end, with a C of red
+      // light in it: along the top, down the outer side, and back along the foot.
+      on.onPanel(p, sh, "black", true, [[0.43, 0.868, 0.871], [0.5, 0.866, 0.915], [0.6, 0.866, 0.962], [0.68, 0.867, 0.99], [0.78, 0.868, 1.003], [0.88, 0.872, 1.004], [0.95, 0.885, 0.999], [1.02, 0.922, 0.984], [1.06, 0.955, 0.967]], 0.006);
+      on.onPanel(p, sh, "tailSoft", true, [[0.63, 0.895, 0.942], [0.68, 0.895, 0.965], [0.84, 0.895, 0.978]], 0.009);
+      on.onStrip(p, sh, "tail", true, [[0.52, 0.912], [0.685, 0.978], [0.84, 0.988], [0.85, 0.887], [0.61, 0.884]], 0.021, 0.013, 0.016);
+      on.onStrip(p, sh, "blinkR", true, [[0.7, 0.9795], [0.84, 0.988], [0.85, 0.887], [0.7, 0.8845]], 0.026, 0.018, 0.016);      // the turn signal: the closed end of the C turns amber
+      on.onPanel(p, sh, "reverse", true, [[0.64, 0.902, 0.934], [0.73, 0.902, 0.942]], 0.016);
+      if (fine) on.onPanel(p, sh, "ruby", true, [[0.88, 0.89, 0.99], [0.95, 0.902, 0.985], [1.02, 0.936, 0.972]], 0.009);      // dark red glass where the lamp runs out on the wing
+      plate(p, sh, 0.755, 0.52, 0.12);
+      on.onPanel(p, sh, "black", true, [[0, 0.3, 0.42], [0.44, 0.3, 0.42], [0.5, 0.3, 0.4], [0.61, 0.297, 0.305]], 0.006);
+      on.onPanel(p, sh, "ruby", true, [[0.54, 0.425, 0.445], [0.76, 0.427, 0.447]], 0.008);
       on.onTop(p, sh, "high", 4.2, 4.24, -0.28, 0.28, 6, 1, 0.012);
       if (trim.perf) {
         p.wing("black", 0, sh.top(4.62) + 0.028, sh.z(4.63), { w: 1.24, c: 0.12, t: 0.025, tilt: -0.14, bow: 0.02, sweep: 0.04 });      // the carbon-fibre lip on the boot lid
         p.wing("black", 0, 0.24, sh.z(L - 0.08), { w: 1.26, c: 0.16, t: 0.055, sweep: 0.08 });
       }
       sides(p, sh, on, { seams: [1.55, 2.5, 3.45], handles: [[2.25, 0.86], [3.2, 0.89]], mirror: [1.64, 0.97], badge: 0.74 });
-      gaps(p, sh, on, { bonnet: [0.2, 0.58, 0.77], lid: [0.6, 0.66, 0.88], flap: [4.15, 0.8] });
+      gaps(p, sh, on, { nose: [0.47, 0.645], bonnet: [[0.06, 0.49], [0.16, 0.6], [0.35, 0.67], [0.7, 0.73], [1.23, 0.77]], lid: [[0.74, 0.868], [0.7, 0.76], [0.64, 0.675], [0.56, 0.655], [0, 0.65]] });
       waist(p, sh, on, "black");
     }
   });
@@ -187,18 +236,11 @@
   // ======== Tezla Roadstar ========
   // The new design shown in October 2026: a low wedge of flat planes, white over a black lower body.
   car("roadster", {
-    make: "Tezla", name: "Roadstar", ev: true, top: 400, colours: { ano: col("Ano White", "#e3e5e4", "satin") }, lampY: 0.75, headY: 0.42,
+    make: "Tezla", name: "Roadstar", ev: true, top: 400, colours: { ano: col("Ano White", "#e3e5e4", "satin") }, lampY: 0.75, headY: 0.36,
     trims: [
       { id: "performance", name: "Performance", sub: "Rear-wheel drive", cost: 900, paint: ["ano"],
         wheel: wheelOf(20, 0.69, 0.3, { kind: "spokes", colour: "#2b2d30", spokes: 12, wide: 0.09, tip: 0.13, matt: true, dish: 0.06 }) }
     ],
-    lamps: {
-      head: function (d) {                                 // a sharp sliver: a hair-line of light over two small lenses
-        d.shape([[0, 0.2], [0.6, 0.05], [1, 0.45], [1, 0.98], [0.45, 0.7], [0, 0.45]]);
-        d.line([[0.04, 0.36], [0.5, 0.6], [0.95, 0.88]], 0.1); d.lens(0.55, 0.32, 0.12, 0.2); d.lens(0.74, 0.44, 0.12, 0.2);
-      },
-      tail: function (d) { d.shape([[0, 0.62], [0.7, 0.62], [0.74, 0.05], [1, 0.05], [1, 0.9], [0, 0.9]], 0.4); d.line([[0.03, 0.75], [0.86, 0.75], [0.86, 0.14]], 0.12); }
-    },
     shape: function (trim) {
       return {
         L: 4.5, W: 2.0, wb: 2.825, fo: 0.9, R: trim.wheel.R, tw: trim.wheel.width, track: 1.69, gh: 0.34, roofW: 0.5, archGap: 0.028, flare: 0.024,
@@ -207,24 +249,31 @@
         bot: [[0, 0.24], [0.04, 0.17], [0.15, 0.13], [0.5, 0.12], [4, 0.12], [4.3, 0.17], [4.46, 0.24], [4.5, 0.3]],
         plan: [[0, 0.7], [0.1, 0.82], [0.6, 0.92], [1.6, 0.96], [3.2, 1], [4.2, 0.99], [4.45, 0.94], [4.5, 0.88]],
         roofPlan: [[0, 1], [2.8, 1], [3.5, 0.86], [4.1, 0.66]], tuck: 0.06, shoulder: 0.84, shelf: 0.07, crease: [6],
-        cowl: 1.56, roofA: 2.35, roofB: 2.95, glassEnd: 4.12, sg: [1.85, 3.15], pillars: [], roof: "glass", clad: "black"
+        cowl: 1.56, roofA: 2.35, roofB: 2.95, glassEnd: 4.12, sg: [1.85, 3.15], pillars: [], roof: "glass", clad: "black", skirt: [[0, 0.27], [0.6, 0.27], [1.3, 0.4], [4.5, 0.6]]
       };
     },
     dress: function (p, sh, trim, on) {
-      on.onEnds(p, sh, "headUnit", false, [[0.36, 0.425], [0.86, 0.47], [0.86, 0.575], [0.36, 0.5]], 9, 3, 0.008, [0, 0, 1, 1]);
-      on.onEnds(p, sh, "blinkR", false, [[0.4, 0.453], [0.84, 0.541], [0.84, 0.558], [0.4, 0.47]], 8, 1, 0.014);          // the front turn signal
-      on.onEnd(p, sh, "black", false, [[-0.8, 0.14], [0.8, 0.14], [0.74, 0.34], [-0.74, 0.34]], 12, 3);
-      on.onEnd(p, sh, "lamp", true, [[-0.9, 0.722], [0.9, 0.722], [0.9, 0.778], [-0.9, 0.778]], 18, 1, 0.006);
-      on.onEnd(p, sh, "tail", true, [[-0.86, 0.735], [0.86, 0.735], [0.86, 0.765], [-0.86, 0.765]], 18, 1, 0.011);
-      on.onEnds(p, sh, "tailUnit", true, [[0.62, 0.63], [0.93, 0.63], [0.93, 0.79], [0.62, 0.79]], 6, 4, 0.013, [0, 0, 1, 1]);      // the strip turns down at each corner
-      on.onEnds(p, sh, "blinkR", true, [[0.66, 0.735], [0.88, 0.735], [0.88, 0.765], [0.66, 0.765]], 5, 1, 0.016);
-      on.onEnds(p, sh, "reverse", true, [[0.3, 0.68], [0.42, 0.68], [0.42, 0.7], [0.3, 0.7]], 3, 1, 0.014);
-      on.onEnd(p, sh, "black", true, [[-0.86, 0.14], [0.86, 0.14], [0.9, 0.62], [-0.9, 0.62]], 12, 4);
-      on.onEnd(p, sh, "plate", true, [[-0.26, 0.42], [0.26, 0.42], [0.26, 0.54], [-0.26, 0.54]], 3, 1, 0.014);
+      // ---- The front: one hair-line of white light low across the nose, and a small dark opening under each end of it
+      // that the headlights look out of.
+      on.onPanel(p, sh, "black", false, [[0, 0.215, 0.273], [0.78, 0.215, 0.273]], 0.006);
+      on.onPanel(p, sh, "black", false, [[0, 0.392, 0.422], [0.84, 0.398, 0.428], [0.93, 0.412, 0.43]], 0.006);
+      on.onStrip(p, sh, "head", false, [[0, 0.407], [0.84, 0.413], [0.905, 0.42]], 0.012, 0.012);
+      on.onStrip(p, sh, "blinkR", false, [[0.56, 0.411], [0.84, 0.413], [0.905, 0.42]], 0.018, 0.016);      // the turn signal: each end of the line turns amber
+      on.onPanel(p, sh, "black", false, [[0.56, 0.362, 0.364], [0.62, 0.318, 0.37], [0.84, 0.322, 0.378], [0.92, 0.37, 0.384]], 0.006);
+      on.onLenses(p, sh, [[0.69, 0.345, 0.05, 0.026], [0.78, 0.348, 0.05, 0.026]], 0.009);
+      // ---- The back: a black recess right across under the sharp edge of the tail, with one thin straight line of red in it.
+      on.onPanel(p, sh, "black", true, [[0, 0.712, 0.784], [0.86, 0.712, 0.784], [0.95, 0.722, 0.78]], 0.006);
+      on.onStrip(p, sh, "tail", true, [[0, 0.757], [0.925, 0.757]], 0.015, 0.012);
+      on.onPanel(p, sh, "tailSoft", true, [[0.5, 0.721, 0.734], [0.915, 0.721, 0.734]], 0.01);
+      on.onStrip(p, sh, "blinkR", true, [[0.6, 0.757], [0.925, 0.757]], 0.02, 0.016);
+      on.onPanel(p, sh, "reverse", true, [[0.3, 0.72, 0.736], [0.44, 0.72, 0.736]], 0.014);
+      // Below that a band of the body colour, and then black right down to the ground, reaching higher at the corners.
+      on.onPanel(p, sh, "black", true, [[0, 0.28, 0.535], [0.46, 0.28, 0.535], [0.5, 0.28, 0.547], [0.6, 0.28, 0.605], [0.67, 0.28, 0.668], [0.95, 0.275, 0.69], [1.08, 0.25, 0.67], [1.24, 0.22, 0.56]], 0.006);
+      plate(p, sh, 0.55, 0.32, 0.16);
       on.onTop(p, sh, "high", 3.8, 3.83, -0.25, 0.25, 6, 1, 0.012);
-      // Under the tail: a black diffuser with a row of round nozzles, as on the show car.
-      [-0.39, -0.13, 0.13, 0.39].forEach(function (x) { p.tube("silver", [[x, 0.27, sh.z(sh.L) - 0.16], [x, 0.27, sh.z(sh.L) - 0.05], [x, 0.27, sh.z(sh.L) + 0.02]], function (t) { return 0.04 + 0.012 * t; }, true); });
-      [-0.62, 0.62].forEach(function (x) { p.wing("black", x, 0.24, sh.z(sh.L) - 0.02, { w: 0.03, c: 0.3, t: 0.2 }); });      // the fins at each side of it
+      // Low down in the black part, a row of round nozzles, as on the show car.
+      [-0.39, -0.13, 0.13, 0.39].forEach(function (x) { var z = sh.z(sh.L); p.tube("silver", [[x, 0.36, z - 0.1], [x, 0.36, z], [x, 0.36, z + 0.05]], function (t) { return 0.04 + 0.012 * t; }, true); p.pod("clad", x, 0.36, z + 0.036, 0.04, 0.04, 0.008); });
+      [-0.62, 0.62].forEach(function (x) { p.wing("black", x, 0.28, sh.z(sh.L) - 0.02, { w: 0.03, c: 0.3, t: 0.24 }); });      // the fins at each side of it
       on.onTop(p, sh, "paintParts", 2.36, 2.96, -0.07, 0.07, 2, 4, 0.008);                         // the spine down the middle of the roof
       sides(p, sh, on, { seams: [1.75, 3.0], handles: [], mirror: [1.95, 0.84], cap: "black" });
       on.onSide(p, sh, "black", 1.0, 3.5, 0.12, 0.3, 10, 3, 0.006, 0.12, 0.42);                    // the black lower body, rising towards the back
@@ -245,7 +294,7 @@
   // Toyoka sells three looks under different names in each country. Here they are called Core,
   // Sport (dark trims and a black roof), Trail (the rugged one) and GZ Sport.
   car("rav4", {
-    make: "Toyoka", name: "RAW4", ev: false, top: 180, colours: Y, lampY: 1.06, headY: 0.95,
+    make: "Toyoka", name: "RAW4", ev: false, top: 180, colours: Y, lampY: 1.13, headY: 0.96,
     trims: [
       { id: "core", name: "Core", sub: "Hybrid", cost: 150, paint: ["ice", "pearl", "black", "storm", "meteor", "blue", "ruby"], look: "core",
         wheel: wheelOf(19, 0.74, 0.235, { kind: "twin", colour: "#d6d9dc", pocket: "#17181a", spokes: 5, wide: 0.17, tip: 0.21, spread: 0.29 }) },
@@ -256,16 +305,6 @@
       { id: "gr", name: "GZ Sport", sub: "Plug-in hybrid", cost: 330, paint: ["hot", "pearl", "black", "storm"], look: "gr", blackRoof: true, drop: 0.015,
         wheel: wheelOf(20, 0.742, 0.235, { kind: "twin", colour: "#2a2c2f", spokes: 5, wide: 0.13, tip: 0.14, spread: 0.25, caliper: "#c8141c", dish: 0.055 }) }
     ],
-    lamps: {
-      head: function (d) {                                 // the light strip runs along the top and hooks down at the outer end
-        d.shape([[0, 0.25], [1, 0.12], [1, 0.95], [0, 0.82]]); d.line([[0.04, 0.68], [0.8, 0.8], [0.94, 0.7], [0.94, 0.28]], 0.12);
-        d.lens(0.3, 0.42, 0.1, 0.26); d.lens(0.45, 0.42, 0.1, 0.26); d.lens(0.6, 0.42, 0.1, 0.26);
-      },
-      tail: function (d) {                                 // three fine lines of light, ending in a tall hook at the corner
-        d.shape([[0, 0.38], [0.68, 0.34], [0.8, 0.02], [1, 0.02], [1, 0.98], [0.78, 0.98], [0.66, 0.72], [0, 0.68]], 0.42);
-        d.stripes(0.03, 0.72, [0.45, 0.53, 0.61], 0.045, 1); d.line([[0.82, 0.9], [0.93, 0.9], [0.93, 0.1], [0.84, 0.1]], 0.09);
-      }
-    },
     shape: function (trim) {
       var wide = trim.look === "core" ? 0 : 0.025, nose = trim.look === "gr" ? 0.045 : trim.look === "trail" ? 0.02 : 0, L = 4.6 + nose;
       function sl(pts) { return pts.map(function (q) { return [q[0] === 0 ? 0 : q[0] + nose, q[1]]; }); }      // a longer nose moves everything else back
@@ -278,48 +317,78 @@
         roofPlan: [[0, 1], [3.6, 1], [4.6, 0.93]], tuck: 0.035, shoulder: 0.86, shelf: 0.062, glassDrop: 0.09, crease: [6],
         cowl: 1.27 + nose, roofA: 2.02 + nose, roofB: 4.22 + nose, glassEnd: 4.5 + nose, sg: [1.52 + nose, 4.0 + nose],
         pillars: [[2.36 + nose, 2.46 + nose, "black"], [3.26 + nose, 3.32 + nose, "black"], [3.72 + nose, 3.8 + nose, "black"]],
-        roof: trim.blackRoof ? "black" : "paint", rail: trim.blackRoof ? "black" : "paint", clad: "clad", nose: nose
+        roof: trim.blackRoof ? "black" : "paint", rail: trim.blackRoof ? "black" : "paint", clad: "clad", nose: nose,
+        skirt: sl([[0, 0.375], [0.5, 0.365], [1.5, 0.37], [3.9, 0.4], [4.6, 0.52]])
       };
     },
     dress: function (p, sh, trim, on) {
-      var n = sh.S.nose, hw = sh.hw, look = trim.look;
-      // Front: slim lamps set high at the corners of a blunt nose.
-      on.onEnds(p, sh, "headUnit", false, [[0.36, 0.895], [hw - 0.03, 0.912], [hw - 0.03, 1.008], [0.36, 0.988]], 9, 3, 0.008, [0, 0, 1, 1]);
-      on.onEnds(p, sh, "blinkR", false, [[0.4, 0.953], [hw - 0.12, 0.976], [hw - 0.12, 0.993], [0.4, 0.97]], 8, 1, 0.014);      // the front turn signal: the strip of light itself turns amber
-      if (look === "trail") {                              // a split black grille and a tall bumper with a pale plate under it
-        on.onEnd(p, sh, "clad", false, [[-0.52, 0.74], [0.52, 0.74], [0.5, 0.9], [-0.5, 0.9]], 12, 3);
-        [-0.3, 0.3].forEach(function (x) { on.onEnd(p, sh, "head", false, [[x - 0.1, 0.76], [x + 0.1, 0.76], [x + 0.1, 0.785], [x - 0.1, 0.785]], 2, 1, 0.012); });      // the two light strips in the grille
-        on.onEnd(p, sh, "clad", false, [[-0.82, 0.34], [0.82, 0.34], [0.8, 0.66], [-0.8, 0.66]], 12, 4);
-        on.onEnd(p, sh, "silver", false, [[-0.42, 0.3], [0.42, 0.3], [0.48, 0.4], [-0.48, 0.4]], 8, 2, 0.014);
-      } else if (look === "gr") {                          // a wide honeycomb grille with a duct at each side, and a lip under it
-        on.onEnd(p, sh, "black", false, [[-0.62, 0.36], [0.62, 0.36], [0.52, 0.9], [-0.52, 0.9]], 12, 6);
-        on.onEnds(p, sh, "black", false, [[0.66, 0.4], [0.84, 0.42], [0.84, 0.66], [0.66, 0.68]], 4, 3);
+      var n = sh.S.nose, hw = sh.hw, look = trim.look, fine = !sh.lite, i;
+      // ---- The front lamps, set high at the corners of a blunt nose: two black blades, one above the other, with a tongue
+      // of the body colour between them, that join at the outer end. Each holds a slanted white light; the headlight is
+      // where they meet, and the corner is amber. A plain black bar joins the lamps across the nose.
+      on.onPanel(p, sh, "black", false, [[0.505, 1.014, 1.016], [0.56, 0.986, 1.019], [0.65, 0.99, 1.025], [0.756, 0.9945, 1.029], [0.835, 0.998, 1.0315], [0.862, 0.985, 1.032]], 0.006);
+      on.onPanel(p, sh, "black", false, [[0, 0.8495, 0.8985], [0.25, 0.85, 0.899], [0.482, 0.853, 0.901], [0.528, 0.857, 0.901], [0.643, 0.867, 0.91], [0.76, 0.876, 0.922], [0.818, 0.881, 0.929], [0.852, 0.884, 0.944], [0.862, 0.885, 1.032], [0.94, 0.887, 1.033], [1.02, 0.889, 1.033], [1.108, 0.9, 1.034], [1.168, 0.934, 1.034], [1.205, 0.958, 1.034], [1.235, 0.979, 1.012], [1.242, 0.985, 0.99]], 0.006);
+      on.onPanel(p, sh, "head", false, [[0.55, 1.003, 1.006], [0.57, 0.998, 1.0085], [0.7, 1.0025, 1.0135], [0.8, 1.007, 1.0165], [0.825, 1.006, 1.021], [0.88, 1, 1.023], [0.98, 1.002, 1.025], [1.04, 1.004, 1.025], [1.055, 1.01, 1.02]], 0.012);
+      on.onPanel(p, sh, "head", false, [[0.49, 0.884, 0.8865], [0.51, 0.868, 0.889], [0.648, 0.8805, 0.903], [0.798, 0.894, 0.916], [0.833, 0.897, 0.93], [0.948, 0.902, 0.935], [1.01, 0.91, 0.936], [1.046, 0.922, 0.937]], 0.012);
+      on.onPanel(p, sh, "lamp", false, [[0.88, 0.946, 0.99], [1.03, 0.946, 0.994], [1.07, 0.955, 0.99]], 0.009);
+      on.onLenses(p, sh, [[0.972, 0.969, 0.07, 0.034]], 0.012);
+      var corner = [[1.06, 1.021, 1.028], [1.095, 0.946, 1.029], [1.108, 0.944, 1.029], [1.172, 0.958, 1.028], [1.196, 0.968, 1.005], [1.215, 0.978, 0.985]];
+      on.onPanel(p, sh, "orange", false, corner, 0.011);
+      on.onPanel(p, sh, "blinkR", false, corner, 0.015);
+      if (fine) on.onStrip(p, sh, "clear", false, [[1.1, 0.908], [1.168, 0.943], [1.226, 0.984]], 0.011, 0.011);
+      // A tall black vent at each corner; on all but GZ Sport a small square fog lamp sits in it.
+      on.onPanel(p, sh, "black", false, [[0.785, 0.585, 0.6], [0.81, 0.55, 0.67], [0.835, 0.535, 0.745], [0.85, 0.53, 0.783], [0.91, 0.52, 0.781], [1, 0.52, 0.777], [1.03, 0.52, 0.67], [1.045, 0.521, 0.53]], 0.006);
+      if (look !== "gr") on.onLenses(p, sh, [[0.975, 0.644, 0.058, 0.056]], 0.009);
+      on.onPanel(p, sh, "clad", false, [[0, 0.325, 0.39], [0.86, 0.325, 0.39]], 0.005);      // the black lower edge of the sides runs on across the nose
+      if (look === "trail") {                              // a black grille with two light strips in it, and a tall black bumper with a pale plate under it
+        on.onPanel(p, sh, "clad", false, [[0, 0.69, 0.846], [0.43, 0.69, 0.846], [0.5, 0.715, 0.847], [0.54, 0.8, 0.848]], 0.006);
+        on.onPanel(p, sh, "head", false, [[0.2, 0.755, 0.78], [0.4, 0.755, 0.78]], 0.012);
+        on.onPanel(p, sh, "clad", false, [[0, 0.34, 0.64], [0.7, 0.34, 0.64], [0.8, 0.345, 0.615], [0.86, 0.35, 0.525], [1.06, 0.36, 0.525]], 0.01);
+        on.onPanel(p, sh, "silver", false, [[0, 0.275, 0.41], [0.42, 0.275, 0.41], [0.5, 0.29, 0.4], [0.56, 0.31, 0.33]], 0.014);
+      } else if (look === "gr") {                          // a wide black opening from the lamps to the ground, and a lip under it
+        on.onPanel(p, sh, "black", false, [[0, 0.365, 0.846], [0.46, 0.365, 0.846], [0.5, 0.365, 0.8], [0.62, 0.366, 0.47], [0.645, 0.367, 0.375]], 0.006);
+        if (fine) for (i = 0; i < 9; i++) { var gy = 0.41 + i * 0.045, half = gy < 0.47 ? 0.6 : 0.6 - (gy - 0.47) * 0.35; on.onPanel(p, sh, "clad", false, [[0, gy, gy + 0.014], [half, gy, gy + 0.014]], 0.009); }      // the slats in it
         p.wing("black", 0, 0.3, sh.z(0.06), { w: 1.66, c: 0.18, t: 0.035, sweep: -0.08 });
       } else {                                             // a grille in the body colour pierced by rows of six-sided slots, over a black lower intake
-        [0.7, 0.755, 0.81, 0.865].forEach(function (y, row) {
-          for (var k = -5; k <= 5; k++) { var x = (k + (row % 2 ? 0.5 : 0)) * 0.108; if (Math.abs(x) < 0.56) on.onEnd(p, sh, "black", false, [[x - 0.036, y], [x + 0.036, y], [x + 0.046, y + 0.034], [x - 0.046, y + 0.034]], 1, 1, 0.006); }
-        });
-        on.onEnd(p, sh, "black", false, [[-0.62, 0.36], [0.62, 0.36], [0.56, 0.62], [-0.56, 0.62]], 12, 4);
-        on.onEnds(p, sh, "black", false, [[0.64, 0.5], [hw - 0.06, 0.56], [hw - 0.05, 0.8], [0.62, 0.7]], 4, 4);      // a tall vent at each corner, with a small fog lamp in it
-        on.onEnds(p, sh, "head", false, [[0.7, 0.6], [0.76, 0.6], [0.76, 0.65], [0.7, 0.65]], 1, 1, 0.012);
-        if (!trim.darkTrim) on.onEnd(p, sh, "silver", false, [[-0.5, 0.3], [0.5, 0.3], [0.56, 0.39], [-0.56, 0.39]], 8, 2, 0.014);      // a pale guard plate under the nose
+        for (var row = 0; row < 7; row++) for (var x = row % 2 ? 0.1 : 0; x < 0.45; x += 0.2) {
+          var y = 0.772 - row * 0.0285, from = x ? [[x - 0.049, y + 0.0205, y + 0.021], [x - 0.036, y, y + 0.021]] : [[0, y, y + 0.021]];
+          on.onPanel(p, sh, "black", false, from.concat([[x + 0.036, y, y + 0.021], [x + 0.049, y + 0.0205, y + 0.021]]), 0.006);
+          if (fine) on.onPanel(p, sh, "silver", false, [[Math.max(0, x - 0.036), y - 0.002, y + 0.002], [x + 0.036, y - 0.002, y + 0.002]], 0.009);      // the lower lip of each slot catches the light
+        }
+        on.onPanel(p, sh, "black", false, [[0, 0.385, 0.54], [0.41, 0.385, 0.54], [0.5, 0.385, 0.459], [0.56, 0.387, 0.392]], 0.006);
+        if (!trim.darkTrim) on.onPanel(p, sh, "silver", false, [[0, 0.275, 0.36], [0.52, 0.275, 0.358], [0.56, 0.29, 0.343], [0.572, 0.305, 0.31]], 0.014);      // a pale guard plate under the nose
       }
-      // Rear: a lamp at each corner with a dark panel between them, under a sloping window.
-      on.onEnd(p, sh, "black", true, [[-0.5, 1.03], [0.5, 1.03], [0.5, 1.1], [-0.5, 1.1]], 10, 1);
-      on.onEnds(p, sh, "tailUnit", true, [[0.26, 0.975], [hw - 0.03, 0.955], [hw - 0.03, 1.155], [0.26, 1.135]], 9, 3, 0.011, [0, 0, 1, 1]);
-      on.onEnds(p, sh, "blinkR", true, [[0.66, 0.985], [hw - 0.03, 0.975], [hw - 0.03, 1.02], [0.66, 1.025]], 5, 1, 0.016);
-      on.onEnds(p, sh, "reverse", true, [[0.48, 1.01], [0.6, 1.01], [0.6, 1.04], [0.48, 1.04]], 3, 1, 0.016);
-      on.onEnd(p, sh, "clad", true, [[-0.84, 0.34], [0.84, 0.34], [0.86, 0.62], [-0.86, 0.62]], 12, 4);
-      if (look === "trail" || (look === "core" && !trim.darkTrim)) on.onEnd(p, sh, "silver", true, [[-0.5, 0.33], [0.5, 0.33], [0.56, 0.44], [-0.56, 0.44]], 8, 2, 0.014);
+      // ---- The back: a black panel right across under the window, with a lamp at each end that runs out to a sharp tip on
+      // the wing. The red light is a row of leaning dashes that grow taller outwards, then eight curved ones at the corner.
+      on.onPanel(p, sh, "black", true, [[0, 1.064, 1.163], [0.4, 1.064, 1.17], [0.6, 1.066, 1.19], [0.66, 1.0665, 1.2], [0.7, 1.067, 1.2], [0.856, 1.068, 1.18], [0.95, 1.066, 1.166], [1.084, 1.064, 1.141], [1.176, 1.061, 1.121], [1.212, 1.076, 1.114], [1.226, 1.098, 1.108]], 0.006);
+      for (i = 0; i < 22; i++) {
+        var ds = 0.31 + i * 0.0178, grow = i / 21, tall = 0.014 + 0.018 * grow + 0.022 * Math.pow(grow, 4);
+        on.onStrip(p, sh, "tail", true, [[ds, 1.1045], [ds + tall * 0.45, 1.1045 + tall]], 0.0095, 0.012);
+      }
+      for (i = 0; i < 8; i++) {                            // each arc starts upright and leans outwards as it climbs
+        var as = 0.738 + i * 0.0285, out = 0.02 + 0.0025 * i, up = i < 5 ? 0.056 : 0.056 - 0.005 * (i - 4);
+        on.onStrip(p, sh, "tail", true, [[as, 1.109], [as + out * 0.12, 1.109 + up * 0.45], [as + out * 0.45, 1.109 + up * 0.78], [as + out * 1.3, 1.109 + up]], [0.014, 0.011], 0.012);
+      }
+      on.onPanel(p, sh, "tail", true, [[0.98, 1.1105, 1.1185], [1, 1.1105, 1.1185]], 0.012);
+      if (fine) {
+        on.onPanel(p, sh, "ruby", true, [[0.345, 1.076, 1.0925], [0.49, 1.076, 1.093]], 0.01);
+        on.onPanel(p, sh, "clear", true, [[0.5, 1.076, 1.093], [0.7, 1.0765, 1.093]], 0.01);
+        on.onPanel(p, sh, "ruby", true, [[0.99, 1.078, 1.104], [1.1, 1.076, 1.1], [1.19, 1.084, 1.1]], 0.009);      // dark red glass out to the tip
+      }
+      on.onPanel(p, sh, "reverse", true, [[0.5, 1.075, 1.094], [0.7, 1.0755, 1.094]], 0.014);
+      on.onPanel(p, sh, "blinkR", true, [[0.72, 1.0755, 1.104], [0.95, 1.075, 1.104], [1.05, 1.077, 1.1]], 0.016);      // the turn signal: a bar of amber under the arcs
+      // The black bumper, high at the corners, with two low reflectors and (on some) a pale guard plate across it.
+      on.onPanel(p, sh, "clad", true, [[0, 0.4, 0.655], [0.5, 0.4, 0.66], [0.61, 0.4, 0.68], [0.7, 0.4, 0.715], [0.86, 0.38, 0.705], [1.08, 0.36, 0.6], [1.28, 0.34, 0.46]], 0.006);
+      if (look === "trail" || (look === "core" && !trim.darkTrim)) on.onPanel(p, sh, "silver", true, [[0, 0.395, 0.606], [0.5, 0.42, 0.602], [0.56, 0.425, 0.592], [0.7, 0.43, 0.48], [0.745, 0.432, 0.44]], 0.014);
       if (look === "gr") p.wing("black", 0, 0.37, sh.z(sh.L - 0.05), { w: 1.36, c: 0.16, t: 0.07, sweep: 0.06 });
-      on.onEnd(p, sh, "plate", true, [[-0.26, 0.76], [0.26, 0.76], [0.26, 0.88], [-0.26, 0.88]], 3, 1, 0.012);
-      on.onEnds(p, sh, "tail", true, [[0.6, 0.5], [0.8, 0.5], [0.8, 0.53], [0.6, 0.53]], 3, 1, 0.014);
+      on.onPanel(p, sh, "ruby", true, [[0.4, 0.621, 0.645], [0.57, 0.621, 0.647]], 0.012);
+      plate(p, sh, 0.96, 0.52, 0.12);
       on.onTop(p, sh, "high", 4.17 + n, 4.21 + n, -0.3, 0.3, 6, 1, 0.012);
       // The roof: rails (tall ones with cross bars on Trail), and on GZ Sport a wing over the window instead.
       if (look === "gr") p.wing("black", 0, sh.top(4.2 + n) + 0.04, sh.z(4.28 + n), { w: 1.24, c: 0.22, t: 0.03, tilt: -0.14, bow: 0.02, sweep: 0.03 });
       else on.onRail(p, sh, "black", 1.98 + n, 4.1 + n, 0.52, look === "trail" ? 0.07 : 0.026, look === "trail" ? 0.022 : 0.016);
       if (look === "trail") [2.5, 3.6].forEach(function (u) { p.wing("black", 0, sh.topY(u + n, 0.52) + 0.09, sh.z(u + n), { w: 1.16, c: 0.08, t: 0.028 }); });
-      gaps(p, sh, on, { bonnet: [0.16 + n, 0.74, 0.84], lid: [0.66, 0.66, 1.0], flap: [4.05 + n, 0.9] });
+      gaps(p, sh, on, { nose: [0.5, 1.018], bonnet: [[0.09 + n, 0.54], [0.2 + n, 0.7], [0.5 + n, 0.79], [1.2 + n, 0.83]], lid: [[0.69, 1.064], [0.685, 1], [0.7, 0.85], [0.675, 0.755], [0.615, 0.675], [0.5, 0.659], [0, 0.657]], flap: [4.13 + n, 0.97] });
       sides(p, sh, on, { arch: "clad", square: true, band: look === "core" ? 0.07 : 0.085, seams: [1.5 + n, 2.42 + n, 3.32 + n], handles: [[2.14 + n, 0.98], [3.04 + n, 1.02]], handle: look === "core" && !trim.darkTrim ? "paintParts" : "black", mirror: [1.62 + n, 1.13], cap: "black" });
       waist(p, sh, on, "black");
     }
@@ -329,7 +398,7 @@
   // Four made-up version names, for the four looks Toyoka sells under other names around the world.
   // Which wheels drive each one is made up too: the two hybrids drive all four, the two petrol ones the front pair.
   car("corolla", {
-    make: "Toyoka", name: "Carolla", ev: false, top: 180, colours: Y, lampY: 0.93, headY: 0.67,
+    make: "Toyoka", name: "Carolla", ev: false, top: 180, colours: Y, lampY: 0.89, headY: 0.66,
     trims: [
       { id: "base", name: "Base", sub: "Front-wheel drive", fuel: "petrol", cost: 80, paint: ["ice", "silver", "celest", "under", "inked", "blue", "bluem", "massive", "bronze"],
         wheel: wheelOf(16, 0.632, 0.205, { kind: "cover", colour: "#b6babe", blade: "#8f9398", spokes: 8, wide: 0.3, tip: 0.3 }) },
@@ -340,51 +409,69 @@
       { id: "sport-plus", name: "Sport Plus", sub: "All-wheel drive", fuel: "hybrid", cost: 180, paint: ["hot", "ice", "pearl", "silver", "celest", "under", "blue", "ruby"], sport: true, blackRoof: true, wing: true,
         wheel: wheelOf(18, 0.637, 0.225, { kind: "twin", colour: "#2a2c2f", spokes: 5, wide: 0.14, tip: 0.16, spread: 0.26 }) }
     ],
-    lamps: {
-      head: function (d) {                                 // a J of light along the bottom and up the outer end, over three small lenses
-        d.shape([[0, 0.4], [0.6, 0.08], [1, 0.3], [1, 0.95], [0.5, 0.8], [0, 0.62]]); d.line([[0.05, 0.5], [0.6, 0.24], [0.92, 0.4], [0.94, 0.8]], 0.1);
-        d.lens(0.5, 0.56, 0.1, 0.22); d.lens(0.65, 0.6, 0.1, 0.22); d.lens(0.8, 0.64, 0.1, 0.22);
-      },
-      tail: function (d) { d.shape([[0, 0.3], [0.85, 0.06], [1, 0.2], [1, 0.96], [0, 0.78]], 0.44); d.line([[0.05, 0.64], [0.88, 0.8], [0.92, 0.28], [0.55, 0.3]], 0.14); d.stripes(0.1, 0.5, [0.47], 0.05, 0.7); }
-    },
-    pics: { grille: function (d) { d.mesh([[0.18, 1], [0.82, 1], [1, 0.12], [0.96, 0], [0.04, 0], [0, 0.12]], 0.2, 0.24); d.line([[0.2, 0.985], [0.8, 0.985]], 0.03, 0.02); } },
+    pics: { grille: function (d) { d.mesh(0.2, 0.17); } },
     shape: function (trim) {
       return {
         L: 4.635, W: 1.78, wb: 2.7, fo: 0.935, R: trim.wheel.R, tw: trim.wheel.width, track: 1.55, gh: 0.5, roofW: 0.5, archGap: 0.03,
         top: [[0, 0.56], [0.015, 0.63], [0.05, 0.675], [0.12, 0.706], [0.4, 0.78], [0.9, 0.87], [1.3, 0.93], [1.7, 1.2], [2.05, 1.375], [2.4, 1.428], [2.7, 1.435], [3.2, 1.39], [3.65, 1.25], [4, 1.105], [4.15, 1.06], [4.55, 1.05], [4.6, 0.99], [4.625, 0.88], [4.635, 0.74]],
         belt: [[0, 0.55], [0.06, 0.655], [0.4, 0.74], [1, 0.84], [1.35, 0.9], [2.5, 0.935], [3.5, 0.975], [4.1, 1.02], [4.5, 1.03], [4.6, 0.95], [4.635, 0.72]],
-        bot: [[0, 0.26], [0.03, 0.21], [0.1, 0.18], [0.3, 0.16], [0.7, 0.15], [3.9, 0.155], [4.3, 0.2], [4.53, 0.25], [4.61, 0.28], [4.635, 0.32]],
+        bot: [[0, 0.215], [0.03, 0.195], [0.1, 0.176], [0.3, 0.16], [0.7, 0.15], [3.9, 0.155], [4.3, 0.2], [4.53, 0.25], [4.61, 0.28], [4.635, 0.32]],
         plan: [[0, 0.5], [0.03, 0.62], [0.08, 0.73], [0.16, 0.825], [0.28, 0.9], [0.42, 0.945], [0.6, 0.975], [0.9, 0.995], [1.2, 1], [3.75, 1], [4.1, 0.985], [4.33, 0.955], [4.48, 0.905], [4.58, 0.83], [4.635, 0.7]],
         roofPlan: [[0, 1], [2.6, 1], [3.8, 0.95], [4.3, 0.9]], tuck: 0.045, shoulder: 0.82, shelf: 0.055, glassDrop: 0.085, crease: [6],
         cowl: 1.32, roofA: 2.1, roofB: 3.1, glassEnd: 4.13, sg: [1.62, 3.82], pillars: [[2.46, 2.56, "black"], [3.32, 3.38, "black"]],
-        roof: trim.blackRoof ? "black" : "paint", rail: trim.blackRoof ? "black" : "paint"
+        roof: trim.blackRoof ? "black" : "paint", rail: trim.blackRoof ? "black" : "paint", skirt: [[0, 0], [5, 0]]
       };
     },
     dress: function (p, sh, trim, on) {
-      var L = sh.L;
-      // Front: slim swept-back lamps over a wide grille that fills most of the bumper.
-      on.onEnds(p, sh, "headUnit", false, [[0.3, 0.605], [0.86, 0.642], [0.86, 0.745], [0.3, 0.695]], 9, 3, 0.008, [0, 0, 1, 1]);
-      on.onEnds(p, sh, "blinkR", false, [[0.34, 0.642], [0.66, 0.642], [0.66, 0.66], [0.34, 0.66]], 6, 1, 0.014);          // the front turn signal: the strip of light itself turns amber
-      if (trim.sport) {                                    // the sporty versions: a mesh grille the width of the bumper, and a slim slot at each corner
-        on.onEnd(p, sh, "grille", false, [[-0.7, 0.21], [0.7, 0.21], [0.7, 0.585], [-0.7, 0.585]], 14, 10, 0.012, [0, 0, 1, 1]);
-        on.onEnds(p, sh, "black", false, [[0.74, 0.3], [0.82, 0.33], [0.84, 0.52], [0.78, 0.5]], 3, 6, 0.012);
+      var L = sh.L, fine = !sh.lite;
+      // ---- The front: a thick black bar across the nose that runs on into a long black lamp at each corner. The lamp climbs
+      // to a tip on the wing and drops a hook down the corner. In it: a bright headlight, a J of light round the
+      // hook, a hair-line of light along the top, and amber at the outer edge.
+      on.onPanel(p, sh, "black", false, [[0, 0.608, 0.66], [0.2, 0.611, 0.664], [0.3, 0.6165, 0.671], [0.324, 0.618, 0.673], [0.432, 0.626, 0.688], [0.504, 0.6305, 0.708], [0.624, 0.64, 0.722], [0.7, 0.639, 0.744], [0.72, 0.628, 0.749], [0.726, 0.552, 0.751], [0.808, 0.572, 0.785], [0.822, 0.5755, 0.789], [0.86, 0.59, 0.782], [0.904, 0.62, 0.749], [0.93, 0.655, 0.715], [0.948, 0.688, 0.692]], 0.006);
+      on.onPanel(p, sh, "lamp", false, [[0.4, 0.634, 0.667], [0.504, 0.64, 0.683], [0.64, 0.65, 0.699], [0.8, 0.645, 0.723], [0.825, 0.66, 0.715]], 0.009);
+      on.onLenses(p, sh, [[0.748, 0.66, 0.062, 0.046], [0.64, 0.668, 0.05, 0.026]], 0.012);
+      on.onStrip(p, sh, "head", false, [[0.828, 0.727], [0.871, 0.663], [0.854, 0.6235], [0.808, 0.604], [0.738, 0.5915]], [0.028, 0.024], 0.014, 0.014);
+      if (fine) on.onStrip(p, sh, "head", false, [[0.332, 0.667], [0.476, 0.683], [0.636, 0.704], [0.76, 0.725], [0.835, 0.749]], 0.006, 0.014);
+      var edge = [[0.89, 0.738], [0.927, 0.688], [0.892, 0.628]];
+      on.onStrip(p, sh, "orange", false, edge, 0.027, 0.013, 0.012);
+      on.onStrip(p, sh, "blinkR", false, edge, 0.034, 0.018, 0.012);
+      on.onStrip(p, sh, "blinkR", false, [[0.854, 0.6235], [0.808, 0.604], [0.738, 0.5915]], 0.028, 0.018);      // the turn signal: the corner and the foot of the J turn amber
+      if (trim.sport) {                                    // the sporty versions: a wide mesh grille, and two black slots at each corner with a white fang between them
+        on.onPanel(p, sh, "grille", false, [[0, 0.235, 0.566], [0.35, 0.236, 0.562], [0.378, 0.236, 0.556], [0.396, 0.236, 0.51], [0.468, 0.237, 0.43], [0.505, 0.24, 0.345], [0.52, 0.248, 0.312]], 0.009, true);
+        on.onPanel(p, sh, "black", false, [[0.5, 0.43, 0.447], [0.56, 0.412, 0.452], [0.632, 0.38, 0.457], [0.74, 0.372, 0.463], [0.85, 0.366, 0.468], [0.9, 0.36, 0.445], [0.935, 0.325, 0.385], [0.965, 0.3, 0.32]], 0.008);
+        on.onPanel(p, sh, "black", false, [[0.5, 0.246, 0.318], [0.67, 0.266, 0.326], [0.83, 0.276, 0.334], [0.93, 0.283, 0.338], [0.965, 0.295, 0.32]], 0.008);
       } else {
-        on.onEnd(p, sh, "black", false, [[-0.56, 0.25], [0.56, 0.25], [0.4, 0.55], [-0.4, 0.55]], 12, 10, 0.012);
-        [0.34, 0.42, 0.5].forEach(function (y) { on.onEnd(p, sh, trim.chrome ? "chrome" : "clad", false, [[-0.44, y], [0.44, y], [0.42, y + 0.018], [-0.42, y + 0.018]], 10, 1, 0.018); });
+        // The plainer versions: a smaller black grille that widens downwards, with three bars across it.
+        on.onPanel(p, sh, "black", false, [[0, 0.24, 0.55], [0.4, 0.24, 0.55], [0.55, 0.242, 0.27], [0.56, 0.243, 0.25]], 0.006);
+        [0.32, 0.4, 0.48].forEach(function (y) { var half = 0.4 + (0.535 - y) * 0.5; on.onPanel(p, sh, trim.chrome ? "chrome" : "clad", false, [[0, y, y + 0.018], [half, y, y + 0.018]], 0.011); });
       }
-      on.onEnd(p, sh, "black", false, [[-0.3, 0.615], [0.3, 0.615], [0.3, 0.64], [-0.3, 0.64]], 8, 1, 0.01);      // the thin slot between the lamps
-      // Rear: slim lamps that wrap round the corners and run on to the boot lid.
-      on.onEnds(p, sh, "tailUnit", true, [[0.28, 0.885], [0.88, 0.868], [0.88, 0.99], [0.28, 0.968]], 10, 3, 0.01, [0, 0, 1, 1]);
-      on.onEnds(p, sh, "blinkR", true, [[0.68, 0.89], [0.865, 0.885], [0.865, 0.925], [0.68, 0.93]], 5, 1, 0.016);
-      on.onEnds(p, sh, "reverse", true, [[0.34, 0.91], [0.46, 0.91], [0.46, 0.94], [0.34, 0.94]], 3, 1, 0.016);
-      on.onEnd(p, sh, "plate", true, [[-0.26, 0.7], [0.26, 0.7], [0.26, 0.82], [-0.26, 0.82]], 3, 1, 0.012);
-      on.onEnd(p, sh, "black", true, trim.sport ? [[-0.7, 0.23], [0.7, 0.23], [0.74, 0.42], [-0.74, 0.42]] : [[-0.6, 0.24], [0.6, 0.24], [0.64, 0.34], [-0.64, 0.34]], 12, 3);
-      if (trim.sport) [-0.52, -0.42].forEach(function (x) { p.tube("chrome", [[x, 0.3, sh.z(L) - 0.1], [x, 0.3, sh.z(L) - 0.02], [x, 0.3, sh.z(L) + 0.025]], function (t) { return 0.03 + 0.006 * t; }, true); });      // twin tailpipes
-      if (trim.chrome) on.onEnd(p, sh, "chrome", true, [[-0.3, 0.955], [0.3, 0.955], [0.3, 0.97], [-0.3, 0.97]], 6, 1, 0.014);
+      // ---- The back: slim lamps that wrap round the corners and run on to the boot lid, joined by a black band. Red above,
+      // clear glass below, and in the outer half a bright line of light with a kink in it like a hockey stick.
+      on.onPanel(p, sh, "black", true, [[0, 0.8885, 0.914], [0.24, 0.889, 0.915], [0.362, 0.885, 0.919], [0.41, 0.873, 0.93], [0.458, 0.852, 0.944], [0.498, 0.831, 0.9435], [0.544, 0.81, 0.943], [0.623, 0.809, 0.942], [0.745, 0.817, 0.941], [0.819, 0.8245, 0.941], [0.876, 0.829, 0.94], [0.95, 0.839, 0.938], [1.031, 0.848, 0.931], [1.1, 0.858, 0.912], [1.15, 0.8655, 0.886], [1.176, 0.868, 0.871]], 0.006);
+      on.onPanel(p, sh, "tailSoft", true, [[0.372, 0.893, 0.8965], [0.39, 0.89, 0.9035], [0.438, 0.889, 0.925], [0.527, 0.887, 0.932], [0.645, 0.884, 0.931]], 0.009);
+      on.onPanel(p, sh, "tailSoft", true, [[0.663, 0.888, 0.93], [0.819, 0.8865, 0.93], [0.876, 0.873, 0.929], [0.931, 0.843, 0.927], [0.97, 0.846, 0.925], [1.031, 0.853, 0.917], [1.084, 0.861, 0.904], [1.13, 0.868, 0.883]], 0.009);
+      on.onStrip(p, sh, "tail", true, [[0.663, 0.893], [0.809, 0.891], [0.87, 0.876], [0.928, 0.847]], 0.0125, 0.013, 0.012);
+      on.onStrip(p, sh, "tail", true, [[0.4, 0.8955], [0.527, 0.893], [0.645, 0.8905]], 0.0125, 0.013);
+      on.onPanel(p, sh, "clear", true, [[0.47, 0.861, 0.88], [0.55, 0.8215, 0.878], [0.645, 0.82, 0.876]], 0.009);
+      on.onPanel(p, sh, "clear", true, [[0.663, 0.822, 0.879], [0.745, 0.826, 0.878], [0.8, 0.83, 0.876], [0.86, 0.835, 0.861], [0.895, 0.839, 0.845]], 0.009);
+      on.onPanel(p, sh, "reverse", true, [[0.556, 0.827, 0.872], [0.635, 0.826, 0.87]], 0.014);
+      on.onPanel(p, sh, "blinkR", true, [[0.668, 0.825, 0.877], [0.745, 0.829, 0.876], [0.8, 0.833, 0.874], [0.855, 0.837, 0.861]], 0.016);      // the turn signal shines through the clear glass
+      on.onStrip(p, sh, "seam", true, [[0.672, 0.944], [0.655, 0.905], [0.651, 0.882], [0.655, 0.812]], 0.006, 0.015);
+      plate(p, sh, 0.76, 0.52, 0.12);
+      if (trim.sport) {                                    // a tall black diffuser, twin tailpipes on the right, and an upright reflector at each corner
+        on.onPanel(p, sh, "black", true, [[0, 0.28, 0.511], [0.4, 0.285, 0.512], [0.5, 0.29, 0.505], [0.56, 0.292, 0.485], [0.62, 0.294, 0.44], [0.7, 0.295, 0.36], [0.765, 0.296, 0.3]], 0.006);
+        if (fine) [0.1, 0.3, 0.5].forEach(function (x) { on.onStrip(p, sh, "clad", true, [[x, 0.3], [x - 0.012, 0.495]], 0.012, 0.012); });
+        on.onStrip(p, sh, "ruby", true, [[0.872, 0.505], [0.934, 0.33]], 0.02, 0.008);
+        [0.5, 0.59].forEach(function (x) { p.tube("chrome", [[x, 0.275, sh.z(L) - 0.12], [x, 0.275, sh.z(L) - 0.02], [x, 0.275, sh.z(L) + 0.03]], function (t) { return 0.03 + 0.007 * t; }, true); p.pod("seam", x, 0.275, sh.z(L) + 0.022, 0.033, 0.033, 0.006); });
+      } else {
+        on.onPanel(p, sh, "black", true, [[0, 0.3, 0.375], [0.56, 0.3, 0.375], [0.64, 0.3, 0.35], [0.72, 0.297, 0.305]], 0.006);
+        on.onPanel(p, sh, "ruby", true, [[0.6, 0.4, 0.425], [0.76, 0.402, 0.427]], 0.008);
+      }
+      if (trim.chrome) on.onPanel(p, sh, "chrome", true, [[0, 0.922, 0.935], [0.33, 0.922, 0.935]], 0.009);
       on.onTop(p, sh, "high", 4.06, 4.1, -0.28, 0.28, 6, 1, 0.012);
       if (trim.sport) p.wing(trim.wing ? "black" : "paintParts", 0, sh.top(4.55) + 0.03, sh.z(4.56), { w: 1.2, c: 0.11, t: 0.024, tilt: -0.14, bow: 0.02, sweep: 0.04 });
       if (trim.wing) on.onSide(p, sh, "silver", 1.6, 3.5, 0.17, 0.22, 8, 1, 0.006);                 // grey metallic sills
-      gaps(p, sh, on, { bonnet: [0.22, 0.56, 0.74], lid: [0.58, 0.68, 0.9], flap: [4.05, 0.82] });
+      gaps(p, sh, on, { nose: [0.44, 0.712], bonnet: [[0.13, 0.46], [0.2, 0.55], [0.32, 0.625], [0.55, 0.675], [1.25, 0.74]], lid: [[0.655, 0.812], [0.61, 0.73], [0.56, 0.668], [0.47, 0.6475], [0, 0.6475]], flap: [4.08, 0.85] });
       sides(p, sh, on, { seams: [1.58, 2.52, 3.42], handles: [[2.26, 0.86], [3.18, 0.89]], handle: trim.chrome ? "chrome" : "paintParts", mirror: [1.66, 0.98], cap: trim.blackRoof ? "black" : "paintParts" });
       waist(p, sh, on, trim.chrome ? "chrome" : "black");
     }

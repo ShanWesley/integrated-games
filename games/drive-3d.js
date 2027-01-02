@@ -368,7 +368,7 @@
       var frameShape = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
       function buildCar(mine, id, trimId) {
         // The body, glass, lamps and wheels come sculpted and painted from the car list (drive-cars.js).
-        var car = CARS.build(THREE, id + "/" + trimId, { env: skyCube, near: mine }), u = car.userData, kit = u.kit, S = kit.S, half = u.half, lampY = kit.def.lampY || 0.95, headY = kit.def.headY || 0.7;
+        var car = CARS.build(THREE, id + "/" + trimId, { env: skyCube, near: mine }), u = car.userData, kit = u.kit, S = kit.S, half = u.half, lampY = kit.def.lampY || 0.95, headY = kit.trim.headY || kit.def.headY || 0.7;
         // Other cars' turn signals get a soft glow round them, so that they show from a distance.
         if (!mine) [[u.blinkL, -1], [u.blinkR, 1]].forEach(function (b) {
           var glow = new THREE.Mesh(dotShape, dotGlow); glow.position.set(b[1] * (kit.sh.hw * kit.sh.plan(S.L - 0.12) - 0.16), lampY, half + 0.06); b[0].add(glow);

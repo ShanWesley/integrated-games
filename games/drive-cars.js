@@ -31,11 +31,11 @@
   }
 
   var NC = 13, NJ = 2 * NC - 1;                            // 13 shaping points in half a cross-section, rounded off into 25
-  var WRAP = 0.4;                                          // how far round a corner a lamp or grille may reach along the car's side, in metres
   var UV = 2.1;                                            // how often the paint's flake pattern repeats, per metre
   // The measured shape of one car, as functions you can ask anywhere along it.
-  function shapeOf(S) {
-    var L = S.L, top = curve(S.top), belt = curve(S.belt), bot = curve(S.bot), plan = curve(S.plan), roofP = curve(S.roofPlan || [[0, 1], [L, 1]]);
+  // lite: for the plainer cars on the road, whose skin has longer, flatter stretches: what is laid on it stands a little further off.
+  function shapeOf(S, lite) {
+    var L = S.L, top = curve(S.top), belt = curve(S.belt), bot = curve(S.bot), plan = curve(S.plan), skirt = S.skirt ? curve(S.skirt) : null, roofP = curve(S.roofPlan || [[0, 1], [L, 1]]);
     var hw = S.W / 2, axF = S.fo, axR = S.fo + S.wb, Ra = S.R + (S.archGap === undefined ? 0.05 : S.archGap), yc = S.R - 0.02, flare = S.flare === undefined ? 0.016 : S.flare;
     var tuck = S.tuck === undefined ? 0.03 : S.tuck, shoulder = S.shoulder === undefined ? 0.8 : S.shoulder, shelf = S.shelf === undefined ? 0.048 : S.shelf, gd = S.glassDrop === undefined ? 0.06 : S.glassDrop;
     function arch(u) { var d = Math.min(Math.abs(u - axF), Math.abs(u - axR)); return d < Ra ? yc + Math.sqrt(Ra * Ra - d * d) : 0; }
@@ -48,7 +48,10 @@
       var x9 = lerp(0.925 * w, Math.min(0.925 * w, wr + 0.03 + (gd - 0.06) * 0.9), f), x10 = lerp(0.9 * w, Math.min(0.9 * w, wr - 0.02), f);
       var hood = [[0.8 * w, ys + 0.5 * rise], [0.6 * w, ys + 0.82 * rise], [0.4 * w, ys + 0.95 * rise], [0.2 * w, yt]];
       var cab = [[(1 - shelf - 0.024) * w, ys + 0.018], [x9, yt - gd * f], [x10, yt - 0.014 * f], [0.5 * x10, yt + 0.003]];
-      var c = [[0, yb], [0.55 * w, yb], [(0.93 - tuck) * w, yb + 0.012], [(1 - tuck) * wf, yb + Math.min(0.06, side * 0.2)], [(1 - tuck * 0.55) * wf, yb + Math.min(0.16, side * 0.36)], [(1 - tuck * 0.1 - 0.004) * wf, yb + 0.5 * side], [wf, yb + shoulder * side], [(1 - shelf) * w * (1 + (fl - 1) * 0.5), ys - 0.008]];
+      // The two points that mark off the black lower edge. A car may give the height where that edge ends ("skirt"; 0: painted all the way down).
+      var y3 = yb + Math.min(0.06, side * 0.2), y4 = yb + Math.min(0.16, side * 0.36);
+      if (skirt) { y4 = Math.max(yb + 0.035, Math.min(y4, skirt(u))); y3 = Math.min(y3, (yb + y4) / 2); }
+      var c = [[0, yb], [0.55 * w, yb], [(0.93 - tuck) * w, yb + Math.min(0.012, (y3 - yb) / 2)], [(1 - tuck) * wf, y3], [(1 - tuck * 0.55) * wf, y4], [(1 - tuck * 0.1 - 0.004) * wf, yb + 0.5 * side], [wf, yb + shoulder * side], [(1 - shelf) * w * (1 + (fl - 1) * 0.5), ys - 0.008]];
       for (var i = 0; i < 4; i++) c.push([lerp(hood[i][0], cab[i][0], k), lerp(hood[i][1], cab[i][1], k)]);
       c.push([0, yt]);
       // Round it off: a point is added half-way along every stretch, on a smooth curve through the shaping points.
@@ -62,37 +65,93 @@
       return p;
     }
     // How far out the skin is at a given height, and how high it is a given distance from the middle.
-    function sideX(u, y) {
-      var p = ring(u), best = -1;
+    function reach(p, y) {                                 // (p: one cross-section)
+      var best = -1;
       for (var j = 0; j < NJ - 1; j++) { var a = p[j], b = p[j + 1]; if ((y - a[1]) * (y - b[1]) <= 0 && a[1] !== b[1]) best = Math.max(best, lerp(a[0], b[0], (y - a[1]) / (b[1] - a[1]))); }
       return best;
     }
+    function sideX(u, y) { return reach(ring(u), y); }
     function topY(u, x) {
       var p = ring(u), best = -1; x = Math.abs(x);
       for (var j = 10; j < NJ - 1; j++) { var a = p[j], b = p[j + 1]; if ((x - a[0]) * (x - b[0]) <= 0 && a[0] !== b[0]) best = Math.max(best, lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0]))); }
       return best;
     }
-    // Looking at the car from in front or from behind: how far along is the skin at this spot?
-    function endU(x, y, rear) {
-      var u, step = 0.02, found = -1; x = Math.abs(x);
-      for (u = 0; u <= 1.5; u += step) { if (sideX(rear ? L - u : u, y) >= x) { found = u; break; } }
-      if (found < 0) return null;
-      var lo = Math.max(0, found - step), hi = found;
-      for (var i = 0; i < 10; i++) { var mid = (lo + hi) / 2; if (sideX(rear ? L - mid : mid, y) >= x) hi = mid; else lo = mid; }
-      return rear ? L - hi : hi;
-    }
-    // The nose and the tail end in a shallow dome (see bodyGeometry): how far it stands out at this spot.
-    var DOME = [[1, 0], [0.86, 0.012], [0.6, 0.021], [0.3, 0.026], [0, 0.028]], ends = {};
-    function endBulge(x, y, rear) {
+    // The nose and the tail end in a shallow dome: rings that shrink towards the middle, rounding off into ovals on the
+    // way, so that the light runs smoothly over it. DOME: the size of each ring, and how far out it stands.
+    var DOME = [[1, 0], [0.93, 0.0075], [0.82, 0.0135], [0.66, 0.0195], [0.45, 0.024], [0.22, 0.0272], [0.001, 0.028]], ends = {};
+    function endOf(rear) {
       var e = ends[rear ? 1 : 0];
-      if (!e) { var p = ring(rear ? L : 0), mid = (p[0][1] + p[NJ - 1][1]) / 2, a = 0, b = 0; p.forEach(function (q) { a = Math.max(a, q[0]); b = Math.max(b, Math.abs(q[1] - mid)); }); e = ends[rear ? 1 : 0] = { mid: mid, a: a, b: b }; }
-      if (e.a <= 0 || e.b <= 0) return 0;
-      var k = Math.max(Math.abs(x) / e.a, Math.abs(y - e.mid) / e.b);
-      if (k >= 1) return 0;
-      for (var i = 1; i < DOME.length; i++) if (k >= DOME[i][0]) return lerp(DOME[i][1], DOME[i - 1][1], (k - DOME[i][0]) / (DOME[i - 1][0] - DOME[i][0]));
+      if (e) return e;
+      var p = ring(rear ? L : 0), mid = (p[0][1] + p[NJ - 1][1]) / 2, a = 0, b = 0;
+      p.forEach(function (q) { a = Math.max(a, q[0]); b = Math.max(b, Math.abs(q[1] - mid)); });
+      // Each point of the ring as seen from the middle: its direction (the oval's own angle), and how far out it is (1: on the oval).
+      var at = p.map(function (q) { var x = q[0] / a, y = (q[1] - mid) / b; return { x: x, y: y, turn: Math.atan2(y, x) }; });
+      return (ends[rear ? 1 : 0] = { mid: mid, a: a, b: b, at: at });
+    }
+    function oval(size) { return smooth((1 - size) / 0.55); }      // how far a ring of this size has rounded off
+    function domeRings(rear) {                             // the rings themselves, from the outside in: { p: its points, out: how far it stands out }
+      var e = endOf(rear);
+      return DOME.slice(1).map(function (d) {
+        var m = oval(d[0]);
+        return { out: d[1], p: e.at.map(function (q) { return [d[0] * e.a * lerp(q.x, Math.cos(q.turn), m), e.mid + d[0] * e.b * lerp(q.y, Math.sin(q.turn), m)]; }) };
+      });
+    }
+    function endBulge(x, y, rear) {                        // how far the dome stands out at this spot
+      var e = endOf(rear), nx = Math.abs(x) / e.a, ny = (y - e.mid) / e.b, r = Math.sqrt(nx * nx + ny * ny), turn = Math.atan2(ny, nx), c = nx / (r || 1), d = ny / (r || 1), edge = 1;
+      if (r < 1e-4) return 0.028;
+      for (var j = 0; j < NJ - 1; j++) {                   // how far out the edge of the end is, in this direction
+        var p = e.at[j], q = e.at[j + 1];
+        if (turn <= q.turn || j === NJ - 2) { var k = c * (q.y - p.y) - d * (q.x - p.x); if (Math.abs(k) > 1e-6) edge = (p.x * q.y - p.y * q.x) / k; break; }
+      }
+      if (r >= edge) return 0;
+      for (var i = 1, last = edge; i < DOME.length; i++) {
+        var here = DOME[i][0] * lerp(edge, 1, oval(DOME[i][0]));
+        if (r >= here) return lerp(DOME[i][1], DOME[i - 1][1], (r - here) / (last - here));
+        last = here;
+      }
       return 0.028;
     }
-    return { S: S, L: L, top: top, belt: belt, bot: bot, plan: plan, ring: ring, sideX: sideX, topY: topY, endU: endU, endBulge: endBulge, DOME: DOME, arch: arch, axF: axF, axR: axR, Ra: Ra, hw: hw,
+    // The nose and the tail, unrolled flat like a paper pattern. s: how far a spot is from the middle of the car,
+    // measured along the skin, level, outwards and on round the corner. y: its height. Lamps are drawn in these two
+    // measures and laid back on the body here, so their edges stay true however the body curves.
+    // The outline of the body seen from above is worked out once for each centimetre of height, and kept.
+    var cuts = {}, rings = {}, HUB = 0.8;
+    function within(x, d, y, rear) {                       // is this spot inside the body? d: how far it is from the end of the car
+      if (d < 0) return -d <= endBulge(x, y, rear);
+      var k = Math.floor(d * 100), two = [k, k + 1].map(function (n) { var id = rear ? -1 - n : n; return reach(rings[id] || (rings[id] = ring(rear ? L - n / 100 : n / 100)), y); });
+      return lerp(two[0], two[1], d * 100 - k) >= x;
+    }
+    function outline(k, rear) {                            // at a height of k centimetres: a list of [s, x, d]
+      var id = (rear ? "r" : "f") + k, out = cuts[id], run = 0;
+      if (out) return out;
+      out = cuts[id] = [];
+      // We look out from a spot in the middle of the car, a little further round each time. It is HUB from the end, or nearer where a wheel arch is in the way.
+      var up = k / 100 - yc, hub = up < Ra ? Math.min(HUB, (rear ? L - axR : axF) - (up > 0 ? Math.sqrt(Ra * Ra - up * up) : Ra) - 0.03) : HUB;
+      for (var i = 0; i <= 70; i++) {
+        var a = i * 1.6 * Math.PI / 180, sx = Math.sin(a), cx = Math.cos(a), lo = 0, hi = 1.4;
+        for (var n = 0; n < 12; n++) { var r = (lo + hi) / 2; if (within(r * sx, hub - r * cx, k / 100, rear)) lo = r; else hi = r; }
+        var x = lo * sx, d = hub - lo * cx, was = out[i - 1];
+        if (was) run += Math.sqrt((x - was[1]) * (x - was[1]) + (d - was[2]) * (d - was[2]));
+        out.push([run, x, d]);
+      }
+      return out;
+    }
+    function spot(s, y, rear) {                            // where a spot of the pattern lies in the model: [x, y, z]
+      var m = Math.abs(s), k = Math.floor(y * 100), two = [k, k + 1].map(function (n) {
+        var c = outline(n, rear), i = 1; while (i < c.length - 1 && c[i][0] < m) i++;
+        var a = c[i - 1], b = c[i], w = clamp((m - a[0]) / ((b[0] - a[0]) || 1), 0, 1);
+        return [lerp(a[1], b[1], w), lerp(a[2], b[2], w)];
+      }), t = y * 100 - k, d = lerp(two[0][1], two[1][1], t);
+      return [(s < 0 ? -1 : 1) * lerp(two[0][0], two[1][0], t), y, rear ? L / 2 - d : d - L / 2];
+    }
+    function off(s, y, rear, lift) {                       // the same spot, lifted straight off the skin
+      if (lite) lift *= 1.6;
+      var e = 0.012, p = spot(s, y, rear), a = spot(s - e, y, rear), b = spot(s + e, y, rear), c = spot(s, y - e, rear), d = spot(s, y + e, rear);
+      var ux = b[0] - a[0], uz = b[2] - a[2], vx = d[0] - c[0], vy = d[1] - c[1], vz = d[2] - c[2];      // along the skin, and up it
+      var nx = -uz * vy, ny = uz * vx - ux * vz, nz = ux * vy, len = (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1) * (rear ? 1 : -1);
+      return [p[0] + nx / len * lift, p[1] + ny / len * lift, p[2] + nz / len * lift];
+    }
+    return { S: S, L: L, lite: lite, top: top, belt: belt, bot: bot, plan: plan, ring: ring, sideX: sideX, topY: topY, domeRings: domeRings, spot: spot, off: off, arch: arch, axF: axF, axR: axR, Ra: Ra, hw: hw,
       z: function (u) { return u - L / 2; } };               // u (from the nose) to z in the model: the nose points to minus z
   }
   // Which paint or glass covers each patch of the skin. j counts the stretches between shaping points.
@@ -197,14 +256,11 @@
     us = kept;
     if (us[us.length - 1] < L - 0.001) us.push(L);
     // The nose and the tail close in a small dome, not a flat end: a few more rings that shrink to a point.
-    var rings = us.map(function (v) { return sh.ring(v); }), zs = us.map(function (v) { return sh.z(v); });
-    function dome(p, z0, way) {
-      var mid = (p[0][1] + p[NJ - 1][1]) / 2, out = [];
-      sh.DOME.slice(1).map(function (s) { return [Math.max(s[0], 0.001), s[1]]; }).forEach(function (s) { out.push({ p: p.map(function (q) { return [q[0] * s[0], mid + (q[1] - mid) * s[0]]; }), z: z0 + way * s[1] }); });
-      return out;
-    }
-    dome(rings[0], zs[0], -1).forEach(function (d) { rings.unshift(d.p); zs.unshift(d.z); us.unshift(0); });
-    dome(rings[rings.length - 1], zs[zs.length - 1], 1).forEach(function (d) { rings.push(d.p); zs.push(d.z); us.push(L); });
+    var rings = us.map(function (v) { return sh.ring(v); }), zs = us.map(function (v) { return sh.z(v); }), CAP = 0;
+    [[false, 0, -1, "unshift"], [true, L, 1, "push"]].forEach(function (e) {
+      var z0 = e[0] ? zs[zs.length - 1] : zs[0], list = sh.domeRings(e[0]); CAP = list.length;
+      list.forEach(function (d) { rings[e[3]](d.p); zs[e[3]](z0 + e[2] * d.out); us[e[3]](e[1]); });
+    });
     // A crease is made by giving the skin two sets of points along that line: one for the panel
     // below and one for the panel above, so the light breaks there as it does on pressed steel.
     var full = 2 * NJ - 2, pos = [], uv = [], twin = {}, twins = [], wide = full;
@@ -220,8 +276,8 @@
     });
     var groups = {}, add = function (name, a, b, c) { (groups[name] || (groups[name] = [])).push(a, b, c); };
     for (i = 0; i < rings.length - 1; i++) for (j = 0; j < full; j++) {
-      var jn = (j + 1) % full, seg = (j < NJ - 1 ? j : full - 1 - j) >> 1, ended = i < 4 || i >= rings.length - 5;
-      var name = ended ? (seg < 3 ? "black" : "paint") : skinOf(sh, (us[i] + us[i + 1]) / 2, seg);
+      var jn = (j + 1) % full, seg = (j < NJ - 1 ? j : full - 1 - j) >> 1, ended = i < CAP || i >= rings.length - 1 - CAP;
+      var name = ended ? "paint" : skinOf(sh, (us[i] + us[i + 1]) / 2, seg);
       var from = twin[j] === undefined ? j : twin[j];       // (a stretch that starts on a crease uses the crease's second set of points)
       var a = i * wide + from, b = i * wide + jn, c = (i + 1) * wide + from, d = (i + 1) * wide + jn;
       add(name, a, b, c); add(name, b, d, c);
@@ -235,70 +291,77 @@
 
   // Things laid on the skin. Each takes the pile of triangles, the shape, and where to put it.
   var LIFT = 0.007;
-  // pic: [u0, v0, u1, v1], the part of the lamp picture this patch shows (from its first corner to the one opposite).
-  function onEnd(pile, sh, name, rear, q, nx, ny, lift, pic) {   // q: four corners [x, y] as seen from outside: bottom left, bottom right, top right, top left
-    var rows = [], r, c, way = rear ? 1 : -1, up = lift || LIFT;
-    function at(s, t) {
-      var x = lerp(lerp(q[0][0], q[1][0], s), lerp(q[3][0], q[2][0], s), t), y = lerp(lerp(q[0][1], q[1][1], s), lerp(q[3][1], q[2][1], s), t);
-      var u = sh.endU(x, y, rear);
-      // A patch may wrap round the corner on to the car's side, but only so far: a spot wider than the car is there is brought in to the skin.
-      if (u === null || (rear ? sh.L - u : u) > WRAP) { var uw = rear ? sh.L - WRAP : WRAP, w = sh.sideX(uw, y); x = (x < 0 ? -1 : 1) * Math.max(0, Math.min(Math.abs(x), w - 0.003)); u = sh.endU(x, y, rear); if (u === null || (rear ? sh.L - u : u) > WRAP) u = uw; }
-      // The patch stands just off the skin. On the end of the car that is forwards or backwards; round
-      // the corner it has to be sideways, so it goes along the skin's own outward direction, seen from above.
-      var d = rear ? sh.L - u : u, ox = 0, oz = 1;
-      if (d > 0.004) {
-        var e = 0.02, d0 = Math.max(0, d - e), w1 = sh.sideX(rear ? sh.L - (d + e) : d + e, y), w0 = Math.max(0, sh.sideX(rear ? sh.L - d0 : d0, y));
-        if (w1 >= 0) { var slope = Math.max(0, (w1 - w0) / (d + e - d0)), len = Math.sqrt(1 + slope * slope); ox = 1 / len; oz = slope / len; }
-      }
-      var pt = [x + (x < 0 ? -1 : 1) * up * ox, y, sh.z(u) + way * (up * oz + sh.endBulge(x, y, rear))];
-      if (pic) pt.push(lerp(pic[0], pic[2], s), lerp(pic[1], pic[3], t));
-      return { pt: pt, u: u };
-    }
-    // Round a corner, equal steps across the patch become long steps along the car, and long flat
-    // pieces would cut through the curved skin: more columns are added wherever that happens.
-    var ss = [], pass;
-    for (c = 0; c <= nx; c++) ss.push(c / nx);
-    for (pass = 0; pass < 4; pass++) {
-      var next = [ss[0]], prev = at(ss[0], 0.5).u;
-      for (c = 1; c < ss.length; c++) { var here = at(ss[c], 0.5).u; if (Math.abs(here - prev) > 0.045 && next.length + ss.length - c < 48) next.push((ss[c - 1] + ss[c]) / 2); next.push(ss[c]); prev = here; }
-      if (next.length === ss.length) break;
-      ss = next;
-    }
-    for (r = 0; r <= ny; r++) rows.push(ss.map(function (sv) { return at(sv, r / ny).pt; }));
-    pile.grid(name, rows, !rear);
+  // ---- Lamps, grilles and bumpers, cut from a pattern (see "unrolled" above). Each takes the right-hand side and lays the left one to match.
+  function layBoth(pile, name, rows, rear, whole) {
+    var left = rows.map(function (row) { return row.map(function (q) { return [-q[0]].concat(q.slice(1)); }).reverse(); });
+    if (whole) pile.grid(name, rows.map(function (row, i) { return left[i].slice(0, -1).concat(row); }), !rear);
+    else { pile.grid(name, rows, !rear); pile.grid(name, left, !rear); }
   }
-  function onEnds(pile, sh, name, rear, q, nx, ny, lift, pic) {   // the same on both sides of the car: q is given for the right-hand side (x > 0)
-    onEnd(pile, sh, name, rear, q, nx, ny, lift, pic);
-    onEnd(pile, sh, name, rear, [[-q[1][0], q[1][1]], [-q[0][0], q[0][1]], [-q[3][0], q[3][1]], [-q[2][0], q[2][1]]], nx, ny, lift, pic && [pic[2], pic[1], pic[0], pic[3]]);
+  // Any outline: a list of [s, bottom, top] from its inner end to its outer end, in metres. One that starts at s = 0 runs right across the car.
+  // pic: the part wears a picture (a grille's mesh), spread evenly from its inner end to its outer end and from its lowest point to its highest.
+  function onPanel(pile, sh, name, rear, shape, lift, pic) {
+    var cols = [], tall = 0, rows = [], first = shape[0][0], last = shape[shape.length - 1][0], low = 9, high = 0, step = sh.lite ? 0.07 : 0.03;
+    shape.forEach(function (a, i) {
+      var b = shape[i + 1], n = b ? Math.max(1, Math.ceil((b[0] - a[0]) / step)) : 1;
+      tall = Math.max(tall, a[2] - a[1]); low = Math.min(low, a[1]); high = Math.max(high, a[2]);
+      for (var c = 0; c < n; c++) cols.push(c ? [lerp(a[0], b[0], c / n), lerp(a[1], b[1], c / n), lerp(a[2], b[2], c / n)] : a);
+    });
+    for (var r = 0, nr = Math.max(1, Math.ceil(tall / step)); r <= nr; r++) rows.push(cols.map(function (q) {
+      var y = lerp(q[1], q[2], r / nr), pt = sh.off(q[0], y, rear, lift || LIFT);
+      return pic ? pt.concat((q[0] - first) / (last - first), (y - low) / (high - low)) : pt;
+    }));
+    layBoth(pile, name, rows, rear, first === 0);
   }
-  // ---- Lamp pictures. A lamp is more than a coloured patch: it has an outline, a dark housing, light
-  // strips and separate little lenses. Each car draws its own, in greys, and the lamp's colour and
-  // brightness (white, or red that brightens when braking) are laid over that when the car is lit.
-  // Everything is given in parts of the picture: x from the inner end (0) to the outer end (1), y from the bottom (0) to the top (1).
-  var lampPics = {};
-  function lampPicture(THREE, key, draw) {
-    if (lampPics[key]) return lampPics[key];
+  // A strip of even width along a path of [s, y] points: a line of light, or a dark gap. wide: its width, or [at the start, at the end].
+  // bend: how far back from each corner of the path it starts to curve (0: a sharp corner).
+  function onStrip(pile, sh, name, rear, path, wide, lift, bend) {
+    var pts = [], run = [0], i, k, step = sh.lite ? 0.07 : 0.03, turn = sh.lite ? 2 : 5, far = function (a, b) { return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])) || 1e-6; };
+    path.forEach(function (p, n) {
+      var a = path[n - 1], b = path[n + 1];
+      if (!a || !b || !bend) { pts.push(p); return; }
+      var la = far(a, p), lb = far(p, b), c = Math.min(bend, la / 2, lb / 2);
+      for (k = 0; k <= turn; k++) { var t = k / turn, w0 = (1 - t) * (1 - t), w2 = t * t, w1 = 1 - w0 - w2; pts.push([0, 1].map(function (m) { return w0 * (p[m] + (a[m] - p[m]) * c / la) + w1 * p[m] + w2 * (p[m] + (b[m] - p[m]) * c / lb); })); }
+    });
+    pts = pts.filter(function (p, n) { return !n || far(pts[n - 1], p) > 0.0005; });      // (where two bends meet, the same spot comes twice)
+    for (i = 1, k = [pts[0]]; i < pts.length; i++) { var n = Math.ceil(far(pts[i - 1], pts[i]) / step); for (var c = 1; c <= n; c++) k.push([lerp(pts[i - 1][0], pts[i][0], c / n), lerp(pts[i - 1][1], pts[i][1], c / n)]); }
+    pts = k;
+    for (i = 1; i < pts.length; i++) run.push(run[i - 1] + far(pts[i - 1], pts[i]));
+    var w0 = wide.length ? wide[0] : wide, w1 = wide.length ? wide[1] : wide, nr = Math.max(1, Math.ceil(Math.max(w0, w1) / step)), rows = [];
+    for (var r = 0; r <= nr; r++) rows.push(pts.map(function (p, n) {
+      var a = pts[Math.max(0, n - 1)], b = pts[Math.min(pts.length - 1, n + 1)], la = far(a, p), lb = far(p, b);
+      // Square to the path; at a corner, half-way between the two directions and a little longer, so that the strip keeps its width.
+      var ax = (p[0] - a[0]) / la, ay = (p[1] - a[1]) / la, bx = (b[0] - p[0]) / lb, by = (b[1] - p[1]) / lb, mx = ax + bx, my = ay + by, ml = Math.sqrt(mx * mx + my * my) || 1, mitre = a === p || b === p ? 1 : 1 / Math.max(0.5, ml / 2);
+      var o = (r / nr - 0.5) * lerp(w0, w1, run[n] / run[run.length - 1]) * mitre;
+      return sh.off(p[0] - my / ml * o, p[1] + mx / ml * o, rear, lift || LIFT);
+    }));
+    layBoth(pile, name, rows, rear, false);
+  }
+  // The headlights themselves: small square lenses, each in a dark frame, soft at the rim and bright in the middle. list: [s, y, width, height] for each.
+  function onLenses(pile, sh, list, lift) {
+    list.forEach(function (q) {
+      [["black", 1, 0.005, 0], ["headSoft", 1, 0, 0.003], ["head", 0.56, 0, 0.005]].forEach(function (k) {
+        var w = q[2] / 2 * k[1] + k[2], h = q[3] / 2 * k[1] + k[2];
+        onPanel(pile, sh, k[0], false, [[q[0] - w, q[1] - h, q[1] + h], [q[0] + w, q[1] - h, q[1] + h]], lift + k[3]);
+      });
+    });
+  }
+  // ---- Pictures, for parts that are too fine to build, such as the mesh in a grille. Drawn in greys.
+  // Everything is given in parts of the picture: x from one side (0) to the other (1), y from the bottom (0) to the top (1).
+  var pictures = {};
+  function picture(THREE, key, draw) {
+    if (pictures[key]) return pictures[key];
     var W = 256, H = 128, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     var x = cv.getContext("2d"), grey = function (g) { var v = Math.round(clamp(g, 0, 1) * 255); return "rgb(" + v + "," + v + "," + v + ")"; };
-    var path = function (pts) { x.beginPath(); pts.forEach(function (q, i) { if (i) x.lineTo(q[0] * W, (1 - q[1]) * H); else x.moveTo(q[0] * W, (1 - q[1]) * H); }); };
     draw({
-      shape: function (pts, g) { path(pts); x.closePath(); x.fillStyle = grey(g === undefined ? 0.07 : g); x.fill(); },      // the lamp's outline, filled with its dark housing
-      line: function (pts, w, g) { path(pts); x.lineWidth = w * H; x.lineCap = "round"; x.lineJoin = "round"; x.strokeStyle = grey(g === undefined ? 1 : g); x.stroke(); },      // a light strip
-      lens: function (cx, cy, w, h, g) {                   // one small square lens, with a bright middle
-        x.fillStyle = grey(0.3); x.fillRect((cx - w / 2) * W - 2, (1 - cy - h / 2) * H - 2, w * W + 4, h * H + 4);
-        x.fillStyle = grey(g === undefined ? 0.62 : g); x.fillRect((cx - w / 2) * W, (1 - cy - h / 2) * H, w * W, h * H);
-        x.fillStyle = grey(1); x.beginPath(); x.arc(cx * W, (1 - cy) * H, Math.min(w * W, h * H) * 0.24, 0, 7); x.fill();
-      },
-      mesh: function (pts, cell, g, bg) {                  // a grille: a dark opening filled with a diamond mesh
-        x.save(); path(pts); x.closePath(); x.fillStyle = grey(bg === undefined ? 0.03 : bg); x.fill(); x.clip();
+      mesh: function (cell, g, bg) {                       // a dark opening filled with a diamond mesh
+        x.fillStyle = grey(bg === undefined ? 0.03 : bg); x.fillRect(0, 0, W, H);
         x.strokeStyle = grey(g === undefined ? 0.2 : g); x.lineWidth = 1.6; x.beginPath();
-        for (var m = -H; m < W + H; m += cell * H) { x.moveTo(m, 0); x.lineTo(m + H * 1.7, H); x.moveTo(m, 0); x.lineTo(m - H * 1.7, H); }
-        x.stroke(); x.restore();
-      },
-      stripes: function (x0, x1, ys, w, g) { ys.forEach(function (y) { path([[x0, y], [x1, y]]); x.lineWidth = w * H; x.lineCap = "butt"; x.strokeStyle = grey(g === undefined ? 0.5 : g); x.stroke(); }); }
+        for (var m = -H * 2; m < W + H * 2; m += cell * H) { x.moveTo(m, 0); x.lineTo(m + H * 1.7, H); x.moveTo(m, 0); x.lineTo(m - H * 1.7, H); }
+        x.stroke();
+      }
     });
     var t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
-    return (lampPics[key] = t);
+    return (pictures[key] = t);
   }
   function onSide(pile, sh, name, u0, u1, y0, y1, nx, ny, lift, y0b, y1b) {   // a patch on both flanks; y0b, y1b: the heights at the far end, if it slants
     [1, -1].forEach(function (sx) {
@@ -348,7 +411,6 @@
       pile.tube(name, pts, r);
     });
   }
-  // A door mirror on each side: a rounded housing on a short stalk.
   // A pull handle standing proud of a door, on both flanks: a rounded bar that is fattest in the middle and
   // runs into the door at each end. out: how far it stands off; tall: its height.
   function onHandle(pile, sh, name, u0, u1, y, tall, out) {
@@ -366,6 +428,7 @@
       pile.grid(name, rows, sx > 0);
     });
   }
+  // A door mirror on each side: a rounded housing on a short stalk.
   function mirrors(pile, sh, u, y, cap) {
     [1, -1].forEach(function (sx) {
       var x = sh.sideX(u, y - 0.04);
@@ -435,13 +498,13 @@
   var CARS = {}, ORDER = [];
   function car(id, def) { def.id = id; CARS[id] = def; ORDER.push(id); }
   var kits = {};
-  var tools = { onEnd: onEnd, onEnds: onEnds, onSide: onSide, onTop: onTop, onArch: onArch, onRail: onRail, onHandle: onHandle, mirrors: mirrors };
+  var tools = { onPanel: onPanel, onStrip: onStrip, onLenses: onLenses, onSide: onSide, onTop: onTop, onArch: onArch, onRail: onRail, onHandle: onHandle, mirrors: mirrors };
   // Everything needed to put one version of a car in the scene: its shapes, and where its wheels are.
   function kit(THREE, id, trimId, lite) {
     var key = id + "/" + trimId + (lite ? "/lite" : "");
     if (kits[key]) return kits[key];
     var def = CARS[id], trim = def.trims.filter(function (t) { return t.id === trimId; })[0] || def.trims[0];
-    var S = def.shape(trim), sh = shapeOf(S), pile = new Pile();
+    var S = def.shape(trim), sh = shapeOf(S, !!lite), pile = new Pile();
     def.dress(pile, sh, trim, tools);
     if (pile.pos.blinkR) {                                 // the turn signals were laid on both sides at once: part them into left and right
       var bp = pile.pos.blinkR, bi = pile.idx.blinkR, keepR = [], keepL = [];
@@ -516,7 +579,9 @@
       black: gloss(0x101214, 140, 0.22, 0xb4b9bf),          // gloss black trim
       clad: new THREE.MeshPhongMaterial({ color: 0x24272b, shininess: 12, specular: 0x33363a }),      // grained plastic
       seam: new THREE.MeshBasicMaterial({ color: 0x0a0b0d }),
-      lamp: gloss(0x14181d, 220, 0.45),                    // the clear cover over a lamp
+      lamp: gloss(0x14181d, 220, 0.3, 0xcfd8e4),          // the dark glass over a headlight
+      clear: gloss(0x8b9197, 200, 0.3), ruby: gloss(0x5c0f12, 180, 0.16, 0xd8a0a0), orange: gloss(0xc9741a, 150, 0.1, 0xe8c9a0),      // the unlit parts of a lamp: clear glass, a red reflector, and an amber one
+      dim: {},                                             // plain greys that hold a lamp's colour down, for its softer parts
       plate: new THREE.MeshPhongMaterial({ color: 0xf1f1ec, shininess: 30, specular: 0x444444 }),
       chrome: gloss(0xdfe4e8, 220, 0.75), silver: gloss(0xb4b8bd, 110, 0.3, 0xcccccc),
       amber: new THREE.MeshBasicMaterial({ color: 0xffb52e, fog: false }), reverse: new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }),
@@ -539,7 +604,7 @@
   // Day and night: how strongly glass, chrome and wheels mirror the sky (k: 0 at night to 1 under a bright sun).
   function shine(k) {
     if (!skins) return;
-    skins.glass.reflectivity = 0.12 + 0.3 * k; skins.lamp.reflectivity = 0.1 + 0.38 * k; skins.chrome.reflectivity = 0.25 + 0.5 * k; skins.black.reflectivity = 0.05 + 0.2 * k;
+    skins.glass.reflectivity = 0.12 + 0.3 * k; skins.lamp.reflectivity = 0.07 + 0.24 * k; skins.clear.reflectivity = 0.07 + 0.24 * k; skins.chrome.reflectivity = 0.25 + 0.5 * k; skins.black.reflectivity = 0.05 + 0.2 * k;
     skins.silver.reflectivity = 0.08 + 0.24 * k; skins.disc.reflectivity = 0.08 + 0.24 * k;
     for (var key in skins.alloy) skins.alloy[key].reflectivity = skins.alloy[key].userData.mirror * (0.25 + 0.75 * k);
   }
@@ -555,20 +620,20 @@
     u.tail = new THREE.MeshBasicMaterial({ color: 0x8f2019, fog: false });
     u.head = new THREE.MeshBasicMaterial({ color: 0xf4f1dc, fog: false });
     u.high = new THREE.MeshBasicMaterial({ color: 0x3a0d0c, fog: false });      // the high-mount brake light, lit only when braking
-    // The lamp units: each car's own lamp picture, tinted by the same colours as above, under a glassy cover that mirrors a little sky.
-    var lampsOf = f.def.lamps || {}, unit = function (which, tint) {
-      if (!lampsOf[which]) return tint;
-      var m = new THREE.MeshBasicMaterial({ map: lampPicture(THREE, f.def.id + "/" + which + "/" + (k.trim.lampKey || ""), function (d) { lampsOf[which](d, k.trim); }), alphaTest: 0.5, fog: false, envMap: o.env, combine: THREE.MixOperation, reflectivity: 0.1 });
-      m.color = tint.color; return m;                      // (the very same colour, so the unit brightens and dims with the plain lamps)
+    // The softer parts of a lamp, such as a glow beside a line of light: the very same colour, held down a little,
+    // so that they brighten and dim with the lamp.
+    var softer = function (tint, k) {
+      var t = sk.dim[k] || (sk.dim[k] = new THREE.DataTexture(new Uint8Array([k, k, k, 255]), 1, 1, THREE.RGBAFormat)), m = new THREE.MeshBasicMaterial({ map: t, fog: false });
+      t.needsUpdate = true; m.color = tint.color; return m;
     };
-    u.headUnit = unit("head", u.head); u.tailUnit = unit("tail", u.tail);
-    // Other pictured parts (a grille's mesh): drawn the same way, but lit by the scene like any trim.
+    u.headSoft = softer(u.head, 128); u.tailSoft = softer(u.tail, 138);
+    // Parts with a picture on them (a grille's mesh), lit by the scene like any trim.
     var pics = f.def.pics || {}, pictured = {};
     for (n in pics) (function (nm) {
-      var pk = f.def.id + "/pic/" + nm + "/" + (k.trim.lampKey || "");
-      pictured[nm] = sk.pics[pk] || (sk.pics[pk] = new THREE.MeshPhongMaterial({ map: lampPicture(THREE, pk, function (d) { pics[nm](d, k.trim); }), color: 0xffffff, shininess: 50, specular: 0x666666, alphaTest: 0.5 }));
+      var pk = f.def.id + "/" + nm;
+      pictured[nm] = sk.pics[pk] || (sk.pics[pk] = new THREE.MeshPhongMaterial({ map: picture(THREE, pk, pics[nm]), color: 0xffffff, shininess: 50, specular: 0x666666, alphaTest: 0.5 }));
     })(n);
-    var map = { paint: u.body, paintParts: u.body, glass: sk.glass, black: sk.black, clad: sk.clad, seam: sk.seam, tail: u.tail, head: u.head, tailUnit: u.tailUnit, headUnit: u.headUnit, lamp: sk.lamp, high: u.high, plate: sk.plate, chrome: sk.chrome, silver: sk.silver, blinkL: sk.amber, blinkR: sk.amber, reverse: sk.reverse };
+    var map = { paint: u.body, paintParts: u.body, glass: sk.glass, black: sk.black, clad: sk.clad, seam: sk.seam, tail: u.tail, head: u.head, tailSoft: u.tailSoft, headSoft: u.headSoft, lamp: sk.lamp, clear: sk.clear, ruby: sk.ruby, orange: sk.orange, high: u.high, plate: sk.plate, chrome: sk.chrome, silver: sk.silver, blinkL: sk.amber, blinkR: sk.amber, reverse: sk.reverse };
     for (n in pictured) map[n] = pictured[n];
     hull.add(new THREE.Mesh(k.body.geometry, k.body.names.map(function (nm) { return map[nm] || sk.black; })));
     u.blinkL = new THREE.Group(); u.blinkR = new THREE.Group(); u.reverse = new THREE.Group();

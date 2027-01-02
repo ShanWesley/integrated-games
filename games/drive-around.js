@@ -1015,13 +1015,16 @@
       var ZONE_OVER = { rain: "The heavy rain has passed", fog: "Out of the thick fog", lines: "The lane lines are clear again" };
       var zones = {}, FOG_BANKS = 450;                       // fog banks (and their take-over alarm) come only when you can see less than this many metres
       function zoneOf(k) {
-        if (zones[k] !== undefined) return zones[k];
+        // Remembered for this weather only. The road is already on show behind the page where you choose the weather, so
+        // without this a cloudburst worked out for the last drive's rain stayed on the road after you had picked Clear.
+        var id = bank.weather + k;
+        if (zones[id] !== undefined) return zones[id];
         var h = hash(k * 4.7 + n * 2.9 + 11.1), kind = "";
         if (bank.weather === "rain" && h < 0.2) kind = "rain";
         else if (bank.weather === "fog" && h < 0.27 && g.fogVis < FOG_BANKS) kind = "fog";      // only a thick day has banks of dense fog
         else if (h > 0.93 && !residentialAt(junctionAt(k) + 200)) kind = "lines";
         var from = junctionAt(k) + 125 + hash(k * 1.9 + 5) * 40, to = junctionAt(k + 1) - 140;
-        return (zones[k] = kind && k >= 0 && to - from > 90 ? { k: k, kind: kind, from: from, to: to } : null);
+        return (zones[id] = kind && k >= 0 && to - from > 90 ? { k: k, kind: kind, from: from, to: to } : null);
       }
       function zoneNear(s) {                                 // the bad stretch on this road, if it has one
         if (g.noZones) return null;
@@ -1193,9 +1196,9 @@
       // five of those. Their sign is the white disc with black stripes across it.
       var NO_LIMIT = 999, freeRoads = {};
       function unlimitedAt(s) {
-        var r = roadIndex(s);
-        if (freeRoads[r] === undefined) freeRoads[r] = r >= 1 && bank.place !== "city" && !residentialAt(s) && lanesAt(s) >= 3 && hash(r * 6.3 + n * 2.1 + 4.4) < 0.4;
-        return freeRoads[r];
+        var r = roadIndex(s), id = bank.place + r;           // remembered for this place only: the city has none, whatever the last drive was
+        if (freeRoads[id] === undefined) freeRoads[id] = r >= 1 && bank.place !== "city" && !residentialAt(s) && lanesAt(s) >= 3 && hash(r * 6.3 + n * 2.1 + 4.4) < 0.4;
+        return freeRoads[id];
       }
       function limitAt(s) { return unlimitedAt(s) ? NO_LIMIT : (mph() ? LIMITS_MPH[limitIndex(s)] * MILE : LIMITS[limitIndex(s)]); }      // always in km/h
       function limitShown(s) { return unlimitedAt(s) ? -1 : (mph() ? LIMITS_MPH[limitIndex(s)] : LIMITS[limitIndex(s)]); }           // the number on the sign (-1: no limit)
