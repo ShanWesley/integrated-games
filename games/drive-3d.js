@@ -415,6 +415,7 @@
         // With the headlights off the tail lamps are unlit until you brake. With them on, by day or
         // after dark, the tail lamps are on at half strength, and braking takes them to full.
         u.tail.color.set(brake ? 0xff3b2f : (tailsOn ? (dark ? 0x8c2119 : 0xc92b20) : 0xaa261c));
+        u.lit.visible = tailsOn || !!brake;                 // (lamps that are clear glass while they are off)
         u.high.color.set(brake ? 0xff3b2f : 0x3a0d0c);
         u.haze.visible = tailsOn || !!brake; u.haze.material.opacity = tailsOn ? (dark ? (brake ? 0.9 : 0.45) : (brake ? 0.7 : 0.3)) : 0.55;      // by day the lamps throw a smaller glow
         u.head.color.set(lampsOn0 > 0 ? 0xfff6c9 : 0xe9e6d2);

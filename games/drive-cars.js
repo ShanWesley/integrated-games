@@ -38,14 +38,22 @@
     var L = S.L, top = curve(S.top), belt = curve(S.belt), bot = curve(S.bot), plan = curve(S.plan), skirt = S.skirt ? curve(S.skirt) : null, roofP = curve(S.roofPlan || [[0, 1], [L, 1]]);
     var hw = S.W / 2, axF = S.fo, axR = S.fo + S.wb, Ra = S.R + (S.archGap === undefined ? 0.05 : S.archGap), yc = S.R - 0.02, flare = S.flare === undefined ? 0.016 : S.flare;
     var tuck = S.tuck === undefined ? 0.03 : S.tuck, shoulder = S.shoulder === undefined ? 0.8 : S.shoulder, shelf = S.shelf === undefined ? 0.048 : S.shelf, gd = S.glassDrop === undefined ? 0.06 : S.glassDrop;
+    // Towards the back a car may give its own widths, in metres from the middle: cabX, the edge of the roof and then of the
+    // boot; backX, the edge of the rear window. They take over smoothly from where each list begins.
+    var cabX = S.cabX ? curve(S.cabX) : null, backX = S.backX ? curve(S.backX) : null;
+    // lean: how much narrower the side is at the top than lower down (0.08: 8 percent). It starts to lean in at the height
+    // leanY and has done so after leanH more; without leanH it leans evenly all the way up to the foot of the windows.
+    var lean = S.lean ? curve(S.lean) : null;
     function arch(u) { var d = Math.min(Math.abs(u - axF), Math.abs(u - axR)); return d < Ra ? yc + Math.sqrt(Ra * Ra - d * d) : 0; }
-    function ring(u) {
-      var w = hw * plan(u), yt = top(u), ys = Math.min(belt(u), yt + 0.14), yb = Math.max(bot(u), arch(u));      // (the wings may stand a little higher than the middle of a low bonnet)
+    function ring(u, whole) {                              // one cross-section (whole: as if no wheel arches were cut out)
+      var w = hw * plan(u), yt = top(u), ys = Math.min(belt(u), yt + 0.14), yb = Math.max(bot(u), whole ? 0 : arch(u));      // (the wings may stand a little higher than the middle of a low bonnet)
       if (yb > ys - 0.05) yb = ys - 0.05;
       var f = clamp((yt - ys) / S.gh, 0, 1), k = smooth(f / 0.28), wr = S.roofW * roofP(u), side = ys - yb, rise = yt - ys;
       // The wings swell a little over each wheel.
       var near = Math.min(Math.abs(u - axF), Math.abs(u - axR)) / (Ra * 1.7), fl = 1 + flare * (near < 1 ? Math.pow(Math.cos(near * Math.PI / 2), 2) : 0), wf = w * fl;
       var x9 = lerp(0.925 * w, Math.min(0.925 * w, wr + 0.03 + (gd - 0.06) * 0.9), f), x10 = lerp(0.9 * w, Math.min(0.9 * w, wr - 0.02), f);
+      if (cabX) x9 = lerp(x9, cabX(u), smooth((u - S.cabX[0][0]) / 0.6));
+      if (backX) x10 = lerp(x10, backX(u), smooth((u - S.backX[0][0]) / 0.6));
       var hood = [[0.8 * w, ys + 0.5 * rise], [0.6 * w, ys + 0.82 * rise], [0.4 * w, ys + 0.95 * rise], [0.2 * w, yt]];
       var cab = [[(1 - shelf - 0.024) * w, ys + 0.018], [x9, yt - gd * f], [x10, yt - 0.014 * f], [0.5 * x10, yt + 0.003]];
       // The two points that mark off the black lower edge. A car may give the height where that edge ends ("skirt"; 0: painted all the way down).
@@ -54,6 +62,7 @@
       var c = [[0, yb], [0.55 * w, yb], [(0.93 - tuck) * w, yb + Math.min(0.012, (y3 - yb) / 2)], [(1 - tuck) * wf, y3], [(1 - tuck * 0.55) * wf, y4], [(1 - tuck * 0.1 - 0.004) * wf, yb + 0.5 * side], [wf, yb + shoulder * side], [(1 - shelf) * w * (1 + (fl - 1) * 0.5), ys - 0.008]];
       for (var i = 0; i < 4; i++) c.push([lerp(hood[i][0], cab[i][0], k), lerp(hood[i][1], cab[i][1], k)]);
       c.push([0, yt]);
+      if (lean) { var much = lean(u); for (var q = 3; q < 9; q++) c[q][0] *= 1 - much * clamp((c[q][1] - S.leanY) / (S.leanH || ys - S.leanY), 0, 1); }
       // Round it off: a point is added half-way along every stretch, on a smooth curve through the shaping points.
       var p = [], at = function (j) { return j < 0 ? [-c[1][0], c[1][1]] : j >= NC ? [-c[NC - 2][0], c[NC - 2][1]] : c[j]; };
       for (var j = 0; j < NC - 1; j++) {
@@ -265,6 +274,10 @@
     // below and one for the panel above, so the light breaks there as it does on pressed steel.
     var full = 2 * NJ - 2, pos = [], uv = [], twin = {}, twins = [], wide = full;
     (S.crease || []).forEach(function (k) { [2 * k, full - 2 * k].forEach(function (col) { twin[col] = wide++; twins.push(col); }); });
+    // The side windows (the stretch from shaping point 8 to 9) get points of their own too: each pane then shines as one
+    // smooth piece of glass, and does not take on the bend of the paint round it.
+    var pane = {};
+    [16, 17, 18, full - 18, full - 17, full - 16].forEach(function (col) { pane[col] = wide++; twins.push(col); });
     rings.forEach(function (p, k) {
       var run = 0, row = [];
       for (j = 0; j < full; j++) {
@@ -279,6 +292,7 @@
       var jn = (j + 1) % full, seg = (j < NJ - 1 ? j : full - 1 - j) >> 1, ended = i < CAP || i >= rings.length - 1 - CAP;
       var name = ended ? "paint" : skinOf(sh, (us[i] + us[i + 1]) / 2, seg);
       var from = twin[j] === undefined ? j : twin[j];       // (a stretch that starts on a crease uses the crease's second set of points)
+      if (seg === 8 && name !== "paint") { from = pane[j]; jn = pane[jn]; }
       var a = i * wide + from, b = i * wide + jn, c = (i + 1) * wide + from, d = (i + 1) * wide + jn;
       add(name, a, b, c); add(name, b, d, c);
     }
@@ -286,6 +300,37 @@
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     for (nm in groups) { g.addGroup(at, groups[nm].length, names.length); names.push(nm); index = index.concat(groups[nm]); at += groups[nm].length; }
     g.setIndex(index); g.computeVertexNormals();
+    // Which way the skin faces at each point is then worked out from the shape itself, not from the triangles: those are of
+    // very uneven width round the wheel arches, and made the mirrored sky and trees look ragged there.
+    var nor = g.attributes.normal, H = 0.02, spots = [], ringAt = function (p, n) { n = (n + full) % full; return n < NJ ? p[n] : [-p[full - n][0], p[full - n][1]]; };
+    for (j = 6; j <= full - 6; j++) spots.push([j, j, j - 1, twin[j] === undefined ? j + 1 : j]);      // [its place in the list of points, its place on the ring, the two neighbours it lies between] (not the underside: that is the inside of the wheel arches as well)
+    for (j in twin) spots.push([twin[j], +j, +j, +j + 1]);
+    for (j in pane) spots.push([pane[j], +j, pane[+j - 1] === undefined ? +j : +j - 1, pane[+j + 1] === undefined ? +j : +j + 1]);
+    function gap(p, x, y, nx, ny, n) {                     // from this spot, looking straight out of the skin: how far away the ring p is
+      var best = null;
+      for (var k = n - 6; k < n + 6; k++) {
+        var a = ringAt(p, k), b = ringAt(p, k + 1), da = (a[0] - x) * ny - (a[1] - y) * nx, db = (b[0] - x) * ny - (b[1] - y) * nx;
+        if (da * db > 0 || da === db) continue;
+        var t = da / (da - db), far = (lerp(a[0], b[0], t) - x) * nx + (lerp(a[1], b[1], t) - y) * ny;
+        if (best === null || Math.abs(far) < Math.abs(best)) best = far;
+      }
+      return best;
+    }
+    for (i = CAP; i < rings.length - CAP; i++) {
+      var much = smooth((Math.min(us[i], L - us[i]) - 0.01) / 0.06);      // (the very ends close in a dome, and keep what the triangles say)
+      if (much <= 0) continue;
+      var before = sh.ring(us[i] - H, true), after = sh.ring(us[i] + H, true);      // (without the wheel arches: the paint should shine on evenly up to their edge)
+      spots.forEach(function (q) {
+        var here = rings[i], p = ringAt(here, q[1]), a = ringAt(here, q[2]), b = ringAt(here, q[3]), nx = b[1] - a[1], ny = a[0] - b[0], len = Math.sqrt(nx * nx + ny * ny), at = i * wide + q[0];
+        if (len < 1e-6) return;
+        nx /= len; ny /= len;
+        var s0 = gap(before, p[0], p[1], nx, ny, q[1]), s1 = gap(after, p[0], p[1], nx, ny, q[1]);
+        if (s0 === null && s1 === null) return;
+        var nz = s0 === null ? -s1 / H : s1 === null ? s0 / H : (s0 - s1) / (2 * H), size = Math.sqrt(1 + nz * nz);
+        nx = lerp(nor.getX(at), nx / size, much); ny = lerp(nor.getY(at), ny / size, much); nz = lerp(nor.getZ(at), nz / size, much); size = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        nor.setXYZ(at, nx / size, ny / size, nz / size);
+      });
+    }
     return { geometry: g, names: names };
   }
 
@@ -358,6 +403,10 @@
         x.strokeStyle = grey(g === undefined ? 0.2 : g); x.lineWidth = 1.6; x.beginPath();
         for (var m = -H * 2; m < W + H * 2; m += cell * H) { x.moveTo(m, 0); x.lineTo(m + H * 1.7, H); x.moveTo(m, 0); x.lineTo(m - H * 1.7, H); }
         x.stroke();
+      },
+      fade: function (low, high) {                         // a soft change of shade from the bottom to the top
+        var run = x.createLinearGradient(0, H, 0, 0); run.addColorStop(0, grey(low)); run.addColorStop(1, grey(high));
+        x.fillStyle = run; x.fillRect(0, 0, W, H);
       }
     });
     var t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
@@ -578,6 +627,7 @@
       glass: gloss(0x05080b, 220, 0.4, 0xe6eef5),          // dark tinted glass that mirrors the sky
       black: gloss(0x101214, 140, 0.22, 0xb4b9bf),          // gloss black trim
       clad: new THREE.MeshPhongMaterial({ color: 0x24272b, shininess: 12, specular: 0x33363a }),      // grained plastic
+      rim: new THREE.MeshPhongMaterial({ color: 0x565a60, shininess: 30, specular: 0x55595e }),      // a lighter grey plastic, for the edges round a dark bumper
       seam: new THREE.MeshBasicMaterial({ color: 0x0a0b0d }),
       lamp: gloss(0x14181d, 220, 0.3, 0xcfd8e4),          // the dark glass over a headlight
       clear: gloss(0x8b9197, 200, 0.3), ruby: gloss(0x5c0f12, 180, 0.16, 0xd8a0a0), orange: gloss(0xc9741a, 150, 0.1, 0xe8c9a0),      // the unlit parts of a lamp: clear glass, a red reflector, and an amber one
@@ -627,20 +677,23 @@
       t.needsUpdate = true; m.color = tint.color; return m;
     };
     u.headSoft = softer(u.head, 128); u.tailSoft = softer(u.tail, 138);
+    // Some lamps are clear glass until they are switched on. Their light is a layer of its own (the parts "litTail" and
+    // "litGlow"), which is only there while the tail lights or the brake lights are on. litGlow fades out downwards.
+    if (k.parts.litGlow) { u.tailGlow = new THREE.MeshBasicMaterial({ map: picture(THREE, "glow", function (d) { d.fade(0.2, 0.8); }), fog: false }); u.tailGlow.color = u.tail.color; }
     // Parts with a picture on them (a grille's mesh), lit by the scene like any trim.
     var pics = f.def.pics || {}, pictured = {};
     for (n in pics) (function (nm) {
       var pk = f.def.id + "/" + nm;
       pictured[nm] = sk.pics[pk] || (sk.pics[pk] = new THREE.MeshPhongMaterial({ map: picture(THREE, pk, pics[nm]), color: 0xffffff, shininess: 50, specular: 0x666666, alphaTest: 0.5 }));
     })(n);
-    var map = { paint: u.body, paintParts: u.body, glass: sk.glass, black: sk.black, clad: sk.clad, seam: sk.seam, tail: u.tail, head: u.head, tailSoft: u.tailSoft, headSoft: u.headSoft, lamp: sk.lamp, clear: sk.clear, ruby: sk.ruby, orange: sk.orange, high: u.high, plate: sk.plate, chrome: sk.chrome, silver: sk.silver, blinkL: sk.amber, blinkR: sk.amber, reverse: sk.reverse };
+    var map = { paint: u.body, paintParts: u.body, glass: sk.glass, black: sk.black, clad: sk.clad, rim: sk.rim, seam: sk.seam, tail: u.tail, head: u.head, tailSoft: u.tailSoft, headSoft: u.headSoft, lamp: sk.lamp, clear: sk.clear, ruby: sk.ruby, orange: sk.orange, high: u.high, plate: sk.plate, chrome: sk.chrome, silver: sk.silver, blinkL: sk.amber, blinkR: sk.amber, reverse: sk.reverse, litTail: u.tail, litGlow: u.tailGlow };
     for (n in pictured) map[n] = pictured[n];
     hull.add(new THREE.Mesh(k.body.geometry, k.body.names.map(function (nm) { return map[nm] || sk.black; })));
-    u.blinkL = new THREE.Group(); u.blinkR = new THREE.Group(); u.reverse = new THREE.Group();
-    [u.blinkL, u.blinkR, u.reverse].forEach(function (g) { g.visible = false; hull.add(g); });
+    u.blinkL = new THREE.Group(); u.blinkR = new THREE.Group(); u.reverse = new THREE.Group(); u.lit = new THREE.Group();
+    [u.blinkL, u.blinkR, u.reverse, u.lit].forEach(function (g) { g.visible = false; hull.add(g); });
     for (n in k.parts) {
       var part = new THREE.Mesh(k.parts[n], map[n] || sk.black);
-      if (n === "blinkL" || n === "blinkR" || n === "reverse") u[n].add(part); else hull.add(part);
+      if (n === "blinkL" || n === "blinkR" || n === "reverse") u[n].add(part); else (n === "litTail" || n === "litGlow" ? u.lit : hull).add(part);
     }
     // Wheels: the front pair turn with the steering, and all four roll.
     u.front = []; u.rolls = [];
