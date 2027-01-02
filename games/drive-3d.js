@@ -297,22 +297,6 @@
       var glass = new THREE.MeshPhongMaterial({ color: 0x0f1822, shininess: 200, specular: 0xdfe9f2, envMap: skyCube, reflectivity: 0.55 }), tyre = new THREE.MeshLambertMaterial({ color: 0x8b9199, map: treadTex });
       var rim = new THREE.MeshPhongMaterial({ color: 0xd4d9e0, shininess: 120, specular: 0xffffff, envMap: skyCube, reflectivity: 0.4 });
       var trim = new THREE.MeshPhongMaterial({ color: 0x1b1e24, shininess: 40, specular: 0x555555 }), chrome = new THREE.MeshPhongMaterial({ color: 0xe6eaee, shininess: 200, specular: 0xffffff, envMap: skyCube, reflectivity: 0.7 });
-      // The car's shape: a side view drawn as an outline, then pushed out sideways with rounded edges.
-      function sideView(points, width, round) {
-        var s = new THREE.Shape(); points.forEach(function (p, i) { if (i) s.lineTo(p[0], p[1]); else s.moveTo(p[0], p[1]); }); s.closePath();
-        var gm = new THREE.ExtrudeGeometry(s, { depth: width - round * 2, bevelEnabled: true, bevelSize: round, bevelThickness: round, bevelSegments: 5, curveSegments: 8 });
-        gm.translate(0, 0, -(width - round * 2) / 2); gm.rotateY(Math.PI / 2);      // nose towards minus z
-        return gm;
-      }
-      // A saloon car: long bonnet, a glass cabin that slopes down to a short boot, and a deep rear bumper.
-      var shellShape = sideView([[-2.22, 0.42], [-1.72, 0.3], [1.75, 0.3], [2.2, 0.4], [2.28, 0.62], [2.2, 0.8], [1.7, 0.93], [0.95, 1.0], [-1.3, 1.04], [-2.05, 1.03], [-2.26, 0.94], [-2.3, 0.7]], 1.92, 0.17);
-      var cabinShape = sideView([[0.98, 0.99], [0.3, 1.43], [-0.62, 1.47], [-1.5, 1.04]], 1.6, 0.1);
-      var roofShape = sideView([[0.24, 1.46], [0.3, 1.52], [-0.6, 1.545], [-0.66, 1.49]], 1.4, 0.05);
-      var pillarShape = sideView([[-0.56, 1.5], [-0.66, 1.5], [-1.52, 1.06], [-1.38, 1.06]], 1.64, 0.03);       // the rear pillars, in the body colour
-      var wheelShape = new THREE.CylinderGeometry(0.36, 0.36, 0.27, 26); wheelShape.rotateZ(Math.PI / 2);
-      var rimShape = new THREE.CylinderGeometry(0.23, 0.23, 0.29, 18); rimShape.rotateZ(Math.PI / 2);
-      var hubShape = new THREE.CylinderGeometry(0.07, 0.07, 0.31, 10); hubShape.rotateZ(Math.PI / 2);
-      var pipeShape = new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12); pipeShape.rotateX(Math.PI / 2);
       // Posts, poles and lamp arms: painted steel with a lacquered shine that picks up the sky.
       var steel = new THREE.MeshPhongMaterial({ color: 0x2a2f38, shininess: 90, specular: 0x8a9098, envMap: skyCube, reflectivity: 0.22 });
       var hazeShape = new THREE.PlaneGeometry(3.4, 1.5), hazeSkin = (function () {
@@ -357,82 +341,46 @@
         return list;
       }
       var lampDark = new THREE.MeshPhongMaterial({ color: 0x1a0d0e, shininess: 90, specular: 0x666666 }), reverseLamp = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
-      // Every car is drawn a little larger than life, so it sits well beside the people and trees.
-      // It is still narrower than a lane with room to spare: 2.07 m wide in a 3.5 m lane.
-      var CAR_SCALE = 1.08;
-      function buildCar(mine) {                             // nose towards minus z, so its tail lamps face a camera behind it
-        var car = new THREE.Group(), u = car.userData;
-        car.scale.setScalar(CAR_SCALE);
-        // Metallic paint under a clear coat: the colour and its flakes below, and over them a
-        // hard, glass-smooth layer of lacquer that mirrors the sky and throws a sharp glint off the sun.
-        u.body = new THREE.MeshPhysicalMaterial({ color: 0xc9483b, metalness: 0.22, roughness: 0.5, clearcoat: 0.55, clearcoatRoughness: 0.075, envMap: skyCube, envMapIntensity: 1, normalMap: flakeTex });
-        u.body.normalScale.set(0.07, 0.07);
-        u.tail = new THREE.MeshBasicMaterial({ color: 0x8f2019, fog: false });
-        u.head = new THREE.MeshBasicMaterial({ color: 0xf4f1dc, fog: false });
-        car.add(new THREE.Mesh(shellShape, u.body)); car.add(new THREE.Mesh(cabinShape, glass)); car.add(new THREE.Mesh(roofShape, u.body)); car.add(new THREE.Mesh(pillarShape, u.body));
-        u.front = [];                                       // the two front wheels, which turn when the car steers
-        [[-0.85, 1.4], [0.85, 1.4], [-0.85, -1.42], [0.85, -1.42]].forEach(function (w) {
-          var whole = new THREE.Group(); whole.position.set(w[0], 0.36, w[1]);
-          whole.add(new THREE.Mesh(wheelShape, tyre)); whole.add(new THREE.Mesh(rimShape, rim)); whole.add(new THREE.Mesh(hubShape, trim));
-          car.add(whole); if (w[1] < 0) u.front.push(whole);
+      // The cars come from the car list (drive-cars.js): each model and version has its own body,
+      // wheels and lamps, all at their real size. Nose towards minus z, so the tail lamps face a camera behind.
+      var CARS = window.DriveCars;
+      var dotShape = new THREE.PlaneGeometry(0.75, 0.55), dotGlow = new THREE.MeshBasicMaterial({ map: (function () {
+        var cv = document.createElement("canvas"); cv.width = cv.height = 64; var x = cv.getContext("2d"), gr = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+        gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.35, "rgba(255,255,255,0.75)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(cv);
+      })(), color: 0xffb52e, transparent: true, depthWrite: false, fog: false });
+      var frameShape = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+      function buildCar(mine, id, trimId) {
+        // The body, glass, lamps and wheels come sculpted and painted from the car list (drive-cars.js).
+        var car = CARS.build(THREE, id + "/" + trimId, { env: skyCube, near: mine }), u = car.userData, kit = u.kit, S = kit.S, half = u.half, lampY = kit.def.lampY || 0.95, headY = kit.def.headY || 0.7;
+        // Other cars' turn signals get a soft glow round them, so that they show from a distance.
+        if (!mine) [[u.blinkL, -1], [u.blinkR, 1]].forEach(function (b) {
+          var glow = new THREE.Mesh(dotShape, dotGlow); glow.position.set(b[1] * (kit.sh.hw * kit.sh.plan(S.L - 0.12) - 0.16), lampY, half + 0.06); b[0].add(glow);
         });
-        // Rear: wide lamps joined by a slim strip, a dark lower bumper, twin tailpipes and a number plate.
-        if (mine) {
-          // Your own car's tail lights are split across the back as 20 : 40 : 20, with a gap between
-          // each part. The middle 40 is three thin lines of light running left to right. The 20 at
-          // each end is a solid lamp with no lines: these are the brake lights, so braking is plain to see.
-          car.add(box(1.8, 0.2, 0.05, lampDark, 0, 0.9, 2.44));
-          [0.975, 0.905, 0.835].forEach(function (y) { car.add(box(0.72, 0.032, 0.05, u.tail, 0, y, 2.455)); });
-          [-0.72, 0.72].forEach(function (x) { car.add(box(0.36, 0.176, 0.05, u.tail, x, 0.905, 2.458)); });
-        } else {
-          car.add(box(0.62, 0.15, 0.08, u.tail, -0.6, 0.9, 2.46)); car.add(box(0.62, 0.15, 0.08, u.tail, 0.6, 0.9, 2.46));
-          car.add(box(0.6, 0.05, 0.06, u.tail, 0, 0.93, 2.47));
-        }
-        // The high-mount brake light: a slim strip at the foot of the rear window, just above the boot. Lit only when braking.
-        u.high = new THREE.MeshBasicMaterial({ color: 0x3a0d0c, fog: false });
-        car.add(box(0.5, 0.045, 0.05, u.high, 0, 1.262, 1.325));
         // After dark the tail lights throw a soft red glow, which doubles when the brakes go on.
         u.haze = new THREE.Mesh(hazeShape, new THREE.MeshBasicMaterial({ map: hazeSkin, color: 0xff3020, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-        u.haze.position.set(0, 0.88, 2.52); u.haze.visible = false; car.add(u.haze);
-        // The reversing lights: white, either side of the number plate, lit only in R.
-        u.reverse = new THREE.Group(); car.add(u.reverse); u.reverse.visible = false;
-        [-0.4, 0.4].forEach(function (x) { u.reverse.add(box(0.2, 0.09, 0.05, reverseLamp, x, 0.66, 2.49)); });
-        car.add(box(1.72, 0.2, 0.1, trim, 0, 0.41, 2.41));
-        [-0.58, 0.58].forEach(function (px) { var pipe = new THREE.Mesh(pipeShape, chrome); pipe.position.set(px, 0.37, 2.5); car.add(pipe); });
-        car.add(box(0.52, 0.14, 0.04, new THREE.MeshBasicMaterial({ color: 0xf1f1ec }), 0, 0.66, 2.49));       // number plate
-        car.add(box(0.3, 0.035, 0.03, chrome, 0, 1.0, 2.46));                                                   // badge strip
-        // Front: lamps, a grille and a dark lower lip.
-        car.add(box(0.5, 0.14, 0.08, u.head, -0.64, 0.76, -2.42)); car.add(box(0.5, 0.14, 0.08, u.head, 0.64, 0.76, -2.42));
-        car.add(box(0.7, 0.16, 0.06, trim, 0, 0.72, -2.44)); car.add(box(1.6, 0.14, 0.08, trim, 0, 0.42, -2.38));
-        // Door seams and handles on both sides.
-        [-1, 1].forEach(function (sx) {
-          [-0.7, 0.28, 1.18].forEach(function (z) { car.add(box(0.012, 0.5, 0.014, trim, sx * 0.963, 0.7, z)); });
-          [-0.08, 0.86].forEach(function (z) { car.add(box(0.03, 0.035, 0.17, chrome, sx * 0.968, 0.9, z)); });
-        });
+        u.haze.position.set(0, lampY, half + 0.07); u.haze.visible = false; car.add(u.haze);
         // Headlights: a pool of light on the road ahead, and the dazzle of the two lamps seen from
         // in front. Lit after dark, and dimmed in rain and fog by day.
         u.beam = new THREE.Mesh(beamShape, new THREE.MeshBasicMaterial({ map: beamSkin, color: 0xfff0cc, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
         // (The lamps' light sits in a holder at the nose of the car, which your own car turns with the steering: adaptive headlights.)
-        u.swivel = new THREE.Group(); u.swivel.position.set(0, 0, -2.3); car.add(u.swivel);
+        u.swivel = new THREE.Group(); u.swivel.position.set(0, 0, -half); car.add(u.swivel);
         u.beam.rotation.x = -Math.PI / 2; u.beam.position.set(0, 0.05, -(mine ? 15 : 9)); u.beam.scale.set(mine ? 1.9 : 1, mine ? 1.7 : 1, 1); u.beam.visible = false; u.beam.userData.fx = true; u.swivel.add(u.beam);
         if (mine) u.pixels = buildPixels(u.swivel);
         u.glare = new THREE.Mesh(hazeShape, new THREE.MeshBasicMaterial({ map: hazeSkin, color: 0xfff3d2, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-        u.glare.rotation.y = Math.PI; u.glare.position.set(0, 0.76, -2.5); u.glare.visible = false; u.glare.userData.fx = true; car.add(u.glare);
+        u.glare.rotation.y = Math.PI; u.glare.position.set(0, headY, -half - 0.1); u.glare.visible = false; u.glare.userData.fx = true; car.add(u.glare);
         // Spray: on a wet road the wheels throw up a mist behind the car, more of it the faster it goes.
         u.spray = new THREE.Mesh(sprayShape, new THREE.MeshBasicMaterial({ map: hazeSkin, color: 0xeef2f5, transparent: true, opacity: 0.3, depthWrite: false }));
-        u.spray.position.set(0, 0.62, 3.25); u.spray.visible = false; u.spray.userData.fx = true; car.add(u.spray);
-        u.spray2 = new THREE.Mesh(sprayShape, u.spray.material); u.spray2.position.set(0, 0.85, 4.7); u.spray2.scale.set(1.45, 1.5, 1); u.spray2.visible = false; u.spray2.userData.fx = true; car.add(u.spray2);
-        // Door mirrors, and a dark sill along each side.
-        car.add(box(0.2, 0.12, 0.14, u.body, -1.03, 1.06, -0.62)); car.add(box(0.2, 0.12, 0.14, u.body, 1.03, 1.06, -0.62));
-        car.add(box(0.04, 0.12, 2.5, trim, -0.95, 0.36, 0)); car.add(box(0.04, 0.12, 2.5, trim, 0.95, 0.36, 0));
-        u.blinkL = box(0.2, 0.15, 0.1, new THREE.MeshBasicMaterial({ color: 0xffb52e, fog: false }), -0.88, 0.9, 2.47);
-        u.blinkR = box(0.2, 0.15, 0.1, u.blinkL.material, 0.88, 0.9, 2.47);
-        u.blinkL.visible = false; u.blinkR.visible = false; car.add(u.blinkL); car.add(u.blinkR);
-        // A green frame, shown round the car that cruise is following.
-        u.frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.5, 1.9, 5)), new THREE.LineBasicMaterial({ color: 0x3ddc84, fog: false }));
-        u.frame.position.y = 0.95; u.frame.visible = false; car.add(u.frame);
+        u.spray.position.set(0, 0.62, half + 0.85); u.spray.visible = false; u.spray.userData.fx = true; car.add(u.spray);
+        u.spray2 = new THREE.Mesh(sprayShape, u.spray.material); u.spray2.position.set(0, 0.85, half + 2.3); u.spray2.scale.set(1.45, 1.5, 1); u.spray2.visible = false; u.spray2.userData.fx = true; car.add(u.spray2);
+        // A frame, shown round the car that cruise is following (green) or one in the way of a lane change (red).
+        u.frame = new THREE.LineSegments(frameShape, new THREE.LineBasicMaterial({ color: 0x3ddc84, fog: false }));
+        u.frame.scale.set(S.W + 0.55, 1.9, S.L + 0.35); u.frame.position.y = 0.95; u.frame.visible = false; car.add(u.frame);
         return car;
       }
+      function rollWheels(car, along) { car.userData.rolls.forEach(function (r) { r.spin.rotation.x = r.way * ((along / r.R) % (Math.PI * 2)); }); }
+      // The other cars on the road: a mix of the models, each kind kept in its own pool.
+      var TRAFFIC = CARS.TRAFFIC;
       var carShine = 0.4, lampsOn = 0, wetNow = 0, myLamps = 0, highK = 0, seen = [];
       // lamps, high: only for your own car, whose headlights follow its own switch (high: 0 low beam to 1 high beam).
       // tails: only for your own car too: are its tail lights on? (They go with the headlight switch, not with a flash of the high beams.)
@@ -443,8 +391,7 @@
           // The low beam stays as it is: the high beam is the fan of pixels on top of it, each as bright as it is lit now.
           u.pixels.forEach(function (px) { var o = lamps * (dark ? 0.62 : 0.22) * high * px.w * px.k; px.mesh.visible = o > 0.004; px.mesh.material.opacity = o; });
         }
-        u.body.color.set(colour); if (dim) u.body.color.multiplyScalar(1 - dim * 0.8);
-        u.body.envMapIntensity = carShine;                 // how much of the sky the lacquer mirrors: most under a bright sun, hardly any at night
+        CARS.paintCar(car, colour, dim, carShine);          // (carShine: how much of the sky the lacquer mirrors: most under a bright sun, hardly any at night)
         u.beam.visible = lampsOn0 > 0; u.beam.material.opacity = lampsOn0 * (dark ? 0.55 : 0.3) * (1 + 0.2 * (high || 0));
         u.glare.visible = lampsOn0 > 0; u.glare.material.opacity = lampsOn0 * (dark ? 0.95 : 0.6);
         var mist = wetNow * Math.min(1, (speed || 0) / 22);
@@ -910,8 +857,16 @@
         return g;
       }
       var people = pool(buildPerson), bikes = pool(buildBike), tables = pool(buildTable), camels = pool(buildCamel), oneWays = pool(buildOneWay), cacti = pool(buildCactus), towers = pool(buildTower), palms = pool(buildPalm), shops = pool(buildShop), lamps = pool(buildLamp), houses = pool(buildHouse);
-      var cars = pool(buildCar), trees = [pool(treeBuilder(0)), pool(treeBuilder(1)), pool(treeBuilder(2))], poleLights = pool(buildPoleLight), gantries = pool(buildGantry), signs = pool(buildSign), arrows = pool(buildArrows);
-      var me = casts(buildCar(true)); drawAfterGround(me, 6); scene.add(me);
+      var carPools = TRAFFIC.map(function (key) { var k = key.split("/"); return pool(function () { return buildCar(false, k[0], k[1]); }); });
+      var cars = { take: function (kind) { return carPools[(kind || 0) % carPools.length].take(); }, start: function () { carPools.forEach(function (p) { p.start(); }); }, finish: function () { carPools.forEach(function (p) { p.finish(); }); } };
+      var trees = [pool(treeBuilder(0)), pool(treeBuilder(1)), pool(treeBuilder(2))], poleLights = pool(buildPoleLight), gantries = pool(buildGantry), signs = pool(buildSign), arrows = pool(buildArrows);
+      var me = null;
+      function setMine(id, trimId) {                        // your own car: built again whenever you choose another
+        if (me && me.userData.key === id + "/" + trimId) return;
+        if (me) { scene.remove(me); ["body", "tail", "head", "high"].forEach(function (nm) { me.userData[nm].dispose(); }); }
+        me = casts(buildCar(true, id, trimId)); drawAfterGround(me, 6); scene.add(me);
+      }
+      setMine(CARS.ORDER[0], CARS.CARS[CARS.ORDER[0]].trims[0].id);
 
       // At night the headlights light a pool of road ahead: a soft glow laid on the ground.
       var glowCanvas = document.createElement("canvas"); glowCanvas.width = glowCanvas.height = 128;
@@ -970,6 +925,7 @@
           seen.length = 0;                                   // where the other cars are in this picture (x, z, x, z ...), for the headlamp pixels
           lampLight.intensity = dark ? 1.15 * Math.min(1, myLamps) * (1 + 0.8 * highK) : 0; lampLight.distance = 60 + 55 * highK; lampLight.position.z = -17 - 11 * highK;
           steel.reflectivity = dark ? 0.05 : 0.22;
+          CARS.shine(dark ? 0 : Math.min(1, 0.35 + 0.65 * L.sun));
           glass.reflectivity = dark ? 0.2 : Math.min(0.85, 0.4 + 0.5 * L.sun); chrome.reflectivity = dark ? 0.25 : 0.8; rim.reflectivity = dark ? 0.15 : 0.5;
           groundSkins.forEach(function (m) {
             var u = m.uniforms;
@@ -1038,20 +994,21 @@
             }
             else if (th.oneway) { var ow = oneWays.take(); place(ow, th.at, th.th); ow.userData.board.scale.x = th.oneway; }
             else if (th.arrows) { var a = arrows.take(); place(a, th.at, th.th); a.userData.paint.color.set(dark ? 0xd9dde3 : 0xf2f2ee); a.userData.marks.forEach(function (mk) { var c = th.dirs[mk.lane]; mk.mesh.visible = c != null && (c === 3 || mk.d === c || (Math.abs(c) === 2 && (mk.d === 0 || mk.d === c / 2))); }); }
-            else if (th.side) { var sc = cars.take(); place(sc, th.at, th.th); dressCar(sc, th.side, false, dark, dark ? 0.4 : 0, th.moving ? 8 : 0); sc.userData.frame.visible = false; sc.userData.body.emissive.set(0x000000); sc.userData.blinkL.visible = sc.userData.blinkR.visible = false; }
+            else if (th.side) { var sc = cars.take(th.kind); place(sc, th.at, th.th); dressCar(sc, th.paint || th.side, false, dark, dark ? 0.4 : 0, th.moving ? 8 : 0); sc.userData.frame.visible = false; sc.userData.body.emissive.set(0x000000); sc.userData.blinkL.visible = sc.userData.blinkR.visible = false; }
             else if (th.car) {
-              var c = cars.take(); place(c, th.at, th.th); seen.push(c.position.x, c.position.z);
-              dressCar(c, th.warn ? "#ff1e14" : th.car.colour, th.braking, dark, th.warn ? 0 : dark ? 0.45 * (1 - 0.85 * (L.flash || 0)) : 0, th.front ? 14 : th.car.v);      // (flashed with the high beams, it lights up)
+              var c = cars.take(th.car.kind); place(c, th.at, th.th); seen.push(c.position.x, c.position.z); rollWheels(c, th.car.s || 0);
+              dressCar(c, th.warn ? "#ff1e14" : (th.car.paint || th.car.colour), th.braking, dark, th.warn ? 0 : dark ? 0.45 * (1 - 0.85 * (L.flash || 0)) : 0, th.front ? 14 : th.car.v);      // (flashed with the high beams, it lights up)
               // A frame round the car: green for the one cruise is following, red for one that is in the way of your lane change (and that car is shown red all over).
               c.userData.frame.visible = !!th.locked || !!th.warn; c.userData.frame.material.color.set(th.warn ? 0xff2a1c : 0x3ddc84);
               c.userData.body.emissive.set(th.warn ? 0x7a0a06 : 0x000000);
               // Its turn signal: an amber lamp at the back corner, made large so that it shows from a distance.
               c.userData.blinkL.visible = th.sig === -1; c.userData.blinkR.visible = th.sig === 1;
-              c.userData.blinkL.scale.set(2, 2.2, 1.5); c.userData.blinkR.scale.set(2, 2.2, 1.5);
             }
           });
           [cars, trees[0], trees[1], trees[2], poleLights, gantries, signs, arrows, people, bikes, tables, camels, oneWays, cacti, towers, palms, shops, lamps, houses, fogWalls].forEach(function (p) { p.finish(); });
           // Your own car, at the middle of everything.
+          if (mine.car) setMine(mine.car[0], mine.car[1]);
+          rollWheels(me, mine.roll || 0);
           me.position.set(0, mine.lift, 0); me.rotation.y = -mine.lean - (mine.spin || 0); me.userData.reverse.visible = !!mine.reverse;      // (spin: the car turning round and round after a blowout)
           me.userData.front.forEach(function (w) { w.rotation.y = -(mine.wheel || 0); });
           // The camera stays behind the car as the car swings into a corner or a lane change, so
@@ -1061,6 +1018,10 @@
           // A wheel in a pothole dips the car, and the whole picture with it, towards that side.
           var tilt = mine.tilt || 0;
           camera.rotation.order = "YXZ"; camera.rotation.set(-0.192, -camTurn, tilt);
+          // Choosing a car: the camera comes round to the front corner and circles slowly, closer in, like a showroom turntable.
+          var fov = mine.show ? (mine.show.fov || 36) : 74.7;
+          if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+          if (mine.show) { var showFar = mine.show.far || 9.2; camera.position.set(Math.sin(mine.show.turn) * showFar, mine.show.high || 2.1, Math.cos(mine.show.turn) * showFar); camera.lookAt(0, mine.show.look === undefined ? -0.8 : mine.show.look, 0); }
           me.rotation.z = -tilt * 1.3; me.position.y = mine.lift - Math.abs(tilt) * 1.2;
           // The multi-beam headlamps: every pixel that would shine on another car is dimmed out, and
           // comes back once the car has gone. (L.matrix false: a flash, with every pixel lit.)
@@ -1071,7 +1032,7 @@
           if (L.matrix !== false && highK > 0.01) {
             var ry = me.rotation.y, cosY = Math.cos(ry), sinY = Math.sin(ry);
             for (var si = 0; si < seen.length; si += 2) {
-              var lx = seen[si] * cosY - seen[si + 1] * sinY, lz = seen[si] * sinY + seen[si + 1] * cosY, fwd = -lz - 2.3;      // where that car is, seen from your own car
+              var lx = seen[si] * cosY - seen[si + 1] * sinY, lz = seen[si] * sinY + seen[si + 1] * cosY, fwd = -lz - me.userData.half;      // where that car is, seen from your own car
               if (fwd < 3) continue;
               var far = Math.sqrt(lx * lx + fwd * fwd); if (far > PIX_FAR + 8) continue;
               var ang = Math.atan2(lx, fwd) - swivel, half = Math.atan2(1.7, Math.max(4, far - 2.6));
@@ -1081,9 +1042,13 @@
           for (pi = 0; pi < PIX; pi++) { var px = pixels[pi]; px.k += (px.want - px.k) * 0.3; if (Math.abs(px.want - px.k) < 0.01) px.k = px.want; litSum += px.k * px.w; wSum += px.w; }
           var litK = highK * litSum / wSum;                  // how much of the high beam is really shining: the lamp's own light on the scenery follows it
           lampLight.intensity = dark ? 1.15 * Math.min(1, myLamps) * (1 + 0.8 * litK) : 0; lampLight.distance = 60 + 55 * litK; lampLight.position.z = -17 - 11 * litK; lampLight.position.x = (17 + 11 * litK) * Math.tan(swivel);
+          var u0 = me.userData;
           dressCar(me, mine.colour, mine.braking, dark, 0, mine.speed, myLamps, highK, L.myTails === undefined ? myLamps : L.myTails);
           me.userData.blinkL.visible = mine.blink && mine.sides.indexOf(-1) >= 0; me.userData.blinkR.visible = mine.blink && mine.sides.indexOf(1) >= 0;
-          me.traverse(function (o) { if (o.material && o.material.opacity !== undefined && o !== me.userData.frame && o !== me.userData.haze && !o.userData.fx) { o.material.transparent = mine.faded; o.material.opacity = mine.faded ? 0.45 : 1; } });
+          me.traverse(function (o) {
+            if (!o.material || o === me.userData.frame || o === me.userData.haze || o.userData.fx) return;
+            (o.material.length ? o.material : [o.material]).forEach(function (m) { if (m === u0.body || m === u0.tail || m === u0.head || m === u0.high) { m.transparent = mine.faded; m.opacity = mine.faded ? 0.45 : 1; } });
+          });
           renderer.render(scene, camera);
           // If this device could not build one of the drawing programs (the ground would be missing),
           // say so, and the game falls back to its own flat drawing instead of showing a broken road.

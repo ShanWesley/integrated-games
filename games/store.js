@@ -44,10 +44,15 @@
       }, function () {});
     });
   }
+  var owner = false;
   try {
     if (window.claude && typeof window.claude.use === "function") {
       Promise.all([window.claude.use("db"), window.claude.use("user")]).then(function (got) {
         var db = got[0], user = got[1];
+        // Is this the person who made the page, signed in to their own account? (Drive around unlocks every car for them.)
+        if (user && typeof user.isOwner === "function") {
+          try { Promise.resolve(user.isOwner()).then(function (yes) { owner = !!yes; }, function () {}); } catch (e) {}
+        }
         if (!db || !user) return;
         return user.id().then(function (id) {
           if (!id) return;
@@ -59,5 +64,5 @@
     }
   } catch (e) {}
 
-  window.Store = { get: get, set: set, onChange: function (fn) { listeners.push(fn); }, usesDatabase: function () { return !!cloud; } };
+  window.Store = { get: get, set: set, onChange: function (fn) { listeners.push(fn); }, usesDatabase: function () { return !!cloud; }, isOwner: function () { return owner; } };
 })();
